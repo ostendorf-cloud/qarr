@@ -49,6 +49,7 @@ class DyingWorker extends BrokenWorker {
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
   BrokenWorker.created = 0
 })
 
@@ -84,12 +85,20 @@ describe('startBatch', () => {
 
   it('ends the batch of the fallback on a cancel', async () => {
     vi.stubGlobal('Worker', BrokenWorker)
-    const running = startBatch(job(), () => undefined)
+    // The fallback is the only thing here that owns an AbortController.
+    const abort = vi.spyOn(AbortController.prototype, 'abort')
+    const progress: [number, number][] = []
+    const running = startBatch(job(), (done, total) => progress.push([done, total]))
     // Let the worker fail, so the fallback runs, then cancel.
     await Promise.resolve()
     await Promise.resolve()
     running.cancel()
     await expect(running.result).rejects.toMatchObject({ code: 'cancelled' })
+    expect(abort).toHaveBeenCalledOnce()
+    // The rejection alone does not stop the fallback. Give it time to finish
+    // both rows if it were still running, then check it did not.
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(progress).not.toContainEqual([2, 2])
   })
 
   it('keeps the error of a worker that failed after it had answered', async () => {
