@@ -19,6 +19,7 @@ import (
 	"github.com/ostendorf-cloud/govue/health"
 	"github.com/ostendorf-cloud/govue/httpserver"
 	"github.com/ostendorf-cloud/govue/metrics"
+	"github.com/ostendorf-cloud/qarr/internal/api"
 	"github.com/ostendorf-cloud/qarr/internal/config"
 	"github.com/ostendorf-cloud/qarr/internal/logos"
 	"github.com/ostendorf-cloud/qarr/internal/webapp"
@@ -77,7 +78,19 @@ func run() error {
 		return fmt.Errorf("qarr: %w", err)
 	}
 
-	handler, err := webapp.Handler(dist, cfg.SiteURL, logger, views, presets)
+	// No setting names a key yet, so the set is empty and the API refuses
+	// every request. Where keys come from is an open decision, see the
+	// issue. The page never calls the API, so it is unaffected.
+	keys, err := api.NewKeys(nil)
+	if err != nil {
+		return fmt.Errorf("qarr: %w", err)
+	}
+	surface, err := api.New(api.Options{Keys: keys, Registry: metricsRegistry, Logger: logger})
+	if err != nil {
+		return fmt.Errorf("qarr: %w", err)
+	}
+
+	handler, err := webapp.Handler(dist, cfg.SiteURL, logger, views, presets, webapp.WithAPI(surface))
 	if err != nil {
 		return fmt.Errorf("qarr: %w", err)
 	}
