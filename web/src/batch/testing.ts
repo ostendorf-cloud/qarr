@@ -3,9 +3,9 @@
 
 /**
  * Readers for what the writers in this folder produce, for the tests only.
- * They share no code with the writers, so a test that reads a file back
- * checks the format and not the writer against itself. Nothing in the page
- * imports this file.
+ * They share only `crc32` with the writers, whose check value the zip test
+ * anchors, so a test that reads a file back checks the format and not the
+ * writer against itself. Nothing in the page imports this file.
  */
 
 import { inflateSync } from 'node:zlib'

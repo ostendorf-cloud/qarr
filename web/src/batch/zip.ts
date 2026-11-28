@@ -12,7 +12,7 @@
  * underscores, that starts and ends with a letter or a digit, with no
  * directory part, no drive, no leading dot and no Windows device name, and it
  * refuses a second name that differs only in case. A name that fails throws,
- * it is never rewritten. `fileName` in this folder is what builds names.
+ * it is never rewritten. `entryName` in `names.ts` is what builds names.
  *
  * The format has no ZIP64 part, so the entry count and every size stay under
  * the 16 and 32 bit fields, and exceeding one throws.
