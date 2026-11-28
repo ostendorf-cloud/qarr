@@ -210,7 +210,7 @@ nothing is stored. See [0004](docs/adr/0004-batch-generation-runs-in-the-browser
   is chosen. `runBatch` checks the 100 rows again before it draws anything.
 - `csv.ts` is a small RFC 4180 reader: quoted fields, doubled quotes, line breaks inside quotes,
   comma, semicolon or tab, a byte order mark dropped, a binary or non-UTF-8 file refused. A blank
-  line is skipped but still counts for the line numbers, which are the ones a spreadsheet shows.
+  line is skipped but still counts for the line numbers, each the line of the file a row starts on.
 - `mapping.ts` maps columns to the text, to the form's fields of the active kind and to a label.
   A column left unmapped keeps the value of the form above. A row that cannot be encoded becomes a
   `Problem` with its line and does not stop the others. The preview shows the first rows and
