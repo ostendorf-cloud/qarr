@@ -206,10 +206,17 @@ describe('readCsvFile', () => {
     expect(read).toBe(false)
   })
 
-  it('takes a file of exactly the size bound', async () => {
-    const text = 'a\n' + '1'.repeat(MAX_FILE_BYTES - 2)
-    // One row of that length is over the row bound, which is the next check.
-    const result = await readCsvFile(new Blob([text]))
+  it('takes a file of exactly the size bound and refuses one byte more', async () => {
+    const head = 'a\n1\n'
+    const exact = head + '\n'.repeat(MAX_FILE_BYTES - head.length)
+    const ok = await readCsvFile(new Blob([exact]))
+    expect(ok).toMatchObject({ ok: true })
+    const over = await readCsvFile(new Blob([exact + '\n']))
+    expect(errorOf(over).code).toBe('file-too-large')
+  })
+
+  it('refuses a single row over the row bound even in a file within the size bound', async () => {
+    const result = await readCsvFile(new Blob(['a\n' + '1'.repeat(MAX_FILE_BYTES - 2)]))
     expect(errorOf(result).code).toBe('row-too-long')
   })
 })
