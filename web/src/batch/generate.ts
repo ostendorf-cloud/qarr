@@ -48,7 +48,9 @@ export interface Finished {
   adjusted: { line: number; notes: string[] }[]
 }
 
-export type BatchErrorCode = 'too-many-rows' | 'output-too-large' | 'cancelled'
+export const BATCH_ERROR_CODES = ['too-many-rows', 'output-too-large', 'cancelled'] as const
+
+export type BatchErrorCode = (typeof BATCH_ERROR_CODES)[number]
 
 export class BatchError extends Error {
   constructor(

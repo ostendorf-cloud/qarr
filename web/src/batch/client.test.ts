@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { defaultStyle } from '../qr/style'
 import { startBatch } from './client'
-import type { Finished, Job } from './generate'
+import { BatchError, type Finished, type Job } from './generate'
 import { readZip } from './testing'
 
 function job(): Job {
@@ -111,6 +111,16 @@ describe('startBatch', () => {
       message: 'Too big.',
     })
     expect(ScriptedWorker.last?.terminated).toBe(true)
+  })
+
+  it('turns a code it does not know into a plain failure', async () => {
+    ScriptedWorker.replies = [{ type: 'error', code: 'failed', message: 'Something broke.' }]
+    vi.stubGlobal('Worker', ScriptedWorker)
+    const rejection = await startBatch(job(), () => undefined).result.catch((e: unknown) => e)
+
+    expect(rejection).toBeInstanceOf(Error)
+    expect(rejection).not.toBeInstanceOf(BatchError)
+    expect((rejection as Error).message).toBe('Something broke.')
   })
 
   it('ends a worker that is still running on a cancel', async () => {

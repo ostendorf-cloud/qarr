@@ -8,7 +8,14 @@
  * per turn of the event loop.
  */
 
-import { BatchError, runBatch, type BatchErrorCode, type Finished, type Job } from './generate'
+import {
+  BATCH_ERROR_CODES,
+  BatchError,
+  runBatch,
+  type BatchErrorCode,
+  type Finished,
+  type Job,
+} from './generate'
 import type { WorkerReply, WorkerRequest } from './worker'
 
 export interface Running {
@@ -28,6 +35,12 @@ export function snapshot(job: Job): Job {
       logo: logo ? { ...logo, pixels: new Uint8ClampedArray(logo.pixels) } : logo,
     },
   }
+}
+
+/** A code the worker sends that this page does not name is a plain failure. */
+function failure(code: string, message: string): Error {
+  const known = (BATCH_ERROR_CODES as readonly string[]).includes(code)
+  return known ? new BatchError(code as BatchErrorCode, message) : new Error(message)
 }
 
 function inline(job: Job, onProgress: (done: number, total: number) => void): Running {
@@ -61,7 +74,7 @@ function inWorker(job: Job, onProgress: (done: number, total: number) => void): 
       }
       worker.terminate()
       if (reply.type === 'done') resolve(reply.finished)
-      else reject(new BatchError(reply.code as BatchErrorCode, reply.message))
+      else reject(failure(reply.code, reply.message))
     }
     worker.onerror = (event) => {
       worker.terminate()
