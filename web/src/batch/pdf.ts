@@ -154,7 +154,7 @@ export function winAnsi(label: string): number[] {
   const out: number[] = []
   for (const char of label) {
     const code = char.codePointAt(0) ?? 0x3f
-    if (code === 0x09 || code === 0x0a || code === 0x0d) out.push(0x20)
+    if (code === 0x09 || code === 0x0a || code === 0x0d || code === 0xa0) out.push(0x20)
     else if ((code >= 32 && code <= 126) || (code >= 0xa1 && code <= 0xff)) out.push(code)
     else out.push(0x3f)
   }
