@@ -219,7 +219,8 @@ nothing is stored. See [0004](docs/adr/0004-batch-generation-runs-in-the-browser
   a failure is a per row result. Memory holds one raster plus the output so far. It yields to the
   event loop after each row and takes an `AbortSignal`.
 - `worker.ts` runs `runBatch` in a module worker and `client.ts` starts it. Cancel ends the worker.
-  Where `Worker` does not exist (jsdom, old browsers) the same code runs on the main thread.
+  Where `Worker` does not exist (jsdom, old browsers) or the worker fails to load, the same code
+  runs on the main thread.
   The files in `batch` import nothing from the DOM, because a worker has none.
 - The archive holds PNG files only. An SVG with a logo needs a DOM to load the picture, which a
   worker lacks. `png.ts`, `zip.ts` and `pdf.ts` are own writers with no dependency. The ZIP stores
