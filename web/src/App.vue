@@ -15,6 +15,7 @@ import {
   useLanguage,
 } from '@ostendorf-cloud/govue'
 
+import BatchPanel from './components/BatchPanel.vue'
 import QrForm from './components/QrForm.vue'
 import QrPreview from './components/QrPreview.vue'
 import TemplatePanel from './components/TemplatePanel.vue'
@@ -96,6 +97,13 @@ function onLanguageChange(next: string): void {
     </div>
 
     <TemplatePanel v-model:qr-style="code.style.value" :logo-blocked="code.kind.value === 'sepa'" />
+
+    <BatchPanel
+      :kind="code.kind.value"
+      :fields="code.kind.value === 'text' ? {} : code.fields.value[code.kind.value]"
+      :qr-style="code.drawStyle.value"
+      :max-level="code.kind.value === 'sepa' ? 'M' : 'H'"
+    />
 
     <p class="text-base text-text">
       What this site does with your data, including the counting of page views, is in the
