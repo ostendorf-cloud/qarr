@@ -3,8 +3,9 @@
 
 /**
  * The page's side of a batch: it starts the worker, relays progress and ends
- * the worker on a cancel. A browser with no module workers runs the same
- * function on the page's thread instead, one row per turn of the event loop.
+ * the worker on a cancel. A browser with no module workers, or a worker that
+ * fails to load, runs the same function on the page's thread instead, one row
+ * per turn of the event loop.
  */
 
 import { BatchError, runBatch, type BatchErrorCode, type Finished, type Job } from './generate'
@@ -38,11 +39,21 @@ function inline(job: Job, onProgress: (done: number, total: number) => void): Ru
 }
 
 function inWorker(job: Job, onProgress: (done: number, total: number) => void): Running {
-  const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
+  let worker: Worker
+  try {
+    worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
+  } catch {
+    return inline(job, onProgress)
+  }
   let stop: (error: BatchError) => void = () => undefined
+  // Set when the worker failed before it said anything, as a script that
+  // did not load does, for example a hashed file gone after a deploy.
+  let fallback: Running | undefined
+  let heard = false
   const result = new Promise<Finished>((resolve, reject) => {
     stop = reject
     worker.onmessage = (event: MessageEvent<WorkerReply>) => {
+      heard = true
       const reply = event.data
       if (reply.type === 'progress') {
         onProgress(reply.done, reply.total)
@@ -54,7 +65,14 @@ function inWorker(job: Job, onProgress: (done: number, total: number) => void): 
     }
     worker.onerror = (event) => {
       worker.terminate()
-      reject(new Error(event.message || 'The worker failed.'))
+      if (heard) {
+        reject(new Error(event.message || 'The worker failed.'))
+        return
+      }
+      // The same function the worker runs, on this thread. The job was copied
+      // to the worker, so it is still whole here.
+      fallback = inline(job, onProgress)
+      fallback.result.then(resolve, reject)
     }
     const request: WorkerRequest = { type: 'run', job }
     worker.postMessage(request)
@@ -63,6 +81,7 @@ function inWorker(job: Job, onProgress: (done: number, total: number) => void): 
     result,
     cancel: () => {
       worker.terminate()
+      fallback?.cancel()
       stop(new BatchError('cancelled', 'The batch was cancelled.'))
     },
   }
