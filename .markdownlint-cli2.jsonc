@@ -6,6 +6,7 @@
     "**/CHANGELOG.md",
     "CLAUDE.md",
     "internal/logos/CLAUDE.md",
+    "internal/api/CLAUDE.md",
     ".task/**"
   ],
   "config": {

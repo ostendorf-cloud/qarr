@@ -54,6 +54,37 @@ and metrics on a second, administrative listener, never on the public one.
   the source.
 - Prefer the `_FILE` variables for the key pair, so the key stays out of the process environment.
 
+## API
+
+A second surface for scripts. The page never calls it, so every call needs a key.
+
+| Route | Purpose |
+| --- | --- |
+| `POST /api/v1/codes` | Draws a code from the JSON of the page address (ADR 0002) and answers it as a PNG or an SVG |
+
+- The key goes in the header `Authorization: Bearer <key>`. A key in the query is never read.
+- A missing and a wrong key get the same `401`. A call over the limit of its key (60 a minute)
+  gets `429` with `Retry-After`.
+- There is no batch route yet. The page's CSV batch (100 rows) runs in the browser and calls no
+  API. A script that needs more draws one code per call.
+- The body is `application/json`, at most 64 KiB, for example
+  `{"v":1,"text":"https://example.com","style":{"shape":"round","foreground":"#0f766e"}}`.
+  A field left out takes the page's default.
+- `Accept: image/svg+xml` selects the SVG. `image/png`, `*/*` or no header selects the PNG.
+- Refused with `400`: a guided kind (WiFi, contact, appointment, telephone number, SEPA), which
+  the Go renderer does not draw yet, a version other than 1, an empty text, and a style whose
+  modules do not stand out from the ground (3:1, as on the page). The body is
+  `{"error":"<code>"}` and never repeats the request. A code that does not read back at any error
+  correction level is `422`.
+- Both renderers decode their own drawing before answering. The Go and the page renderer cannot
+  draw identical bytes, so `internal/qr/testdata/agreement` pins that both read back as the same
+  text.
+- Keys are stored as SHA-256 digests only and compared in constant time. No key is in a log, a
+  metric label or a test fixture. `qarr_api_requests_total` and `qarr_api_request_duration_seconds`
+  count the API apart from the page.
+- No setting names a key yet, so a server started today answers `401` to every API call and says
+  so once at startup.
+
 ## Privacy and page view counting
 
 Counting is off unless `UMAMI_URL` and `UMAMI_WEBSITE_ID` are both set. Setting only one stops

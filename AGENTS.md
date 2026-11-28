@@ -12,6 +12,7 @@ The global baseline already applies here and is not repeated below.
 - `internal/webapp` builds the two `http.Handler`s govue's `httpserver.RunAdmin` serves: the
   public one, the embedded SPA; the admin one, health, readiness and metrics, reached only from
   inside the cluster.
+- `internal/api` (with `internal/qr`) is the key checked HTTP API, see `internal/api/AGENTS.md`.
 - `internal/logos` lists and serves the preset logos from a directory or an S3 bucket, see
   `internal/logos/AGENTS.md`.
 - `internal/depsync` checks that `go.mod` and `web/package.json` pin the same govue tag, and
@@ -247,7 +248,7 @@ here that govue provides. Off unless `UMAMI_URL` and `UMAMI_WEBSITE_ID` are both
   nothing; `analytics_test.go` fails then. The redirects (`/`, `/imprint`, `/impressum`) answer
   302 and are never counted.
 - A new public route is registered on the mux with a pattern. A page with a variable part in its
-  path reports the pattern, not the value. An API route needs `Options.Skip`.
+  path reports the pattern, not the value. An API route goes under `/api/`, which `NewViews` skips.
 - `SITE_URL` (default `https://qarr.de`) is the public origin. Umami gets its bare host. The web
   build bakes `https://qarr.de` into the canonical and hreflang links and the sitemap
   (`entry-prerender.ts`); the server replaces it by `SITE_URL` when it loads the pages.
@@ -298,7 +299,7 @@ generation from a CSV file as an archive or a cut-marked PDF sheet.
 
 Not implemented yet, later milestones:
 
-- Every API route.
+- Where API keys come from (the API is closed until then), guided kinds, logos and a batch route.
 
 ## Deviations
 
