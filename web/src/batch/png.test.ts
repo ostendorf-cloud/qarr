@@ -1,56 +1,13 @@
 // Copyright 2026 Simon Ostendorf
 // SPDX-License-Identifier: Apache-2.0
 
-import { inflateSync } from 'node:zlib'
-
 import jsQR from 'jsqr'
 import { describe, expect, it } from 'vitest'
 
-import { crc32 } from './bytes'
 import { encodePng } from './png'
+import { decodePng as decode } from './testing'
 import { render } from '../qr/render'
 import { defaultStyle } from '../qr/style'
-
-interface Decoded {
-  width: number
-  height: number
-  pixels: Uint8Array
-}
-
-/** A PNG reader for exactly what the writer produces, checking every checksum. */
-function decode(png: Uint8Array): Decoded {
-  expect(Array.from(png.subarray(0, 8))).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
-  const view = new DataView(png.buffer, png.byteOffset, png.byteLength)
-  let at = 8
-  let width = 0
-  let height = 0
-  const idat: Uint8Array[] = []
-  const types: string[] = []
-  while (at < png.length) {
-    const length = view.getUint32(at)
-    const type = String.fromCharCode(...png.subarray(at + 4, at + 8))
-    const data = png.subarray(at + 8, at + 8 + length)
-    expect(view.getUint32(at + 8 + length)).toBe(crc32(png.subarray(at + 4, at + 8 + length)))
-    types.push(type)
-    if (type === 'IHDR') {
-      width = view.getUint32(at + 8)
-      height = view.getUint32(at + 12)
-      expect(Array.from(data.subarray(8))).toEqual([8, 6, 0, 0, 0])
-    }
-    if (type === 'IDAT') idat.push(data)
-    at += 12 + length
-  }
-  expect(types).toEqual(['IHDR', 'IDAT', 'IEND'])
-  const raw = inflateSync(Buffer.concat(idat))
-  const stride = width * 4
-  expect(raw.length).toBe(height * (stride + 1))
-  const pixels = new Uint8Array(height * stride)
-  for (let y = 0; y < height; y++) {
-    expect(raw[y * (stride + 1)]).toBe(0)
-    pixels.set(raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1)), y * stride)
-  }
-  return { width, height, pixels }
-}
 
 describe('encodePng', () => {
   it('writes the pixels it was given, losslessly', async () => {
