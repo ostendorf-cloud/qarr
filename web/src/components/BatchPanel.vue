@@ -2,7 +2,7 @@
 // Copyright 2026 Simon Ostendorf
 // SPDX-License-Identifier: Apache-2.0
 
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { GovueButton, GovueCard, GovueField, GovueInput, GovueSelect } from '@ostendorf-cloud/govue'
 
 import { readCsvFile, type CsvError, type CsvResult } from '../batch/csv'
@@ -254,6 +254,12 @@ function cancel(): void {
   running?.cancel()
 }
 
+// A batch of a panel that is gone has nobody to take its result.
+onBeforeUnmount(() => {
+  running?.cancel()
+  running = null
+})
+
 function download(): void {
   const file = finished.value?.file
   if (!file) return
@@ -301,6 +307,7 @@ function download(): void {
             <GovueSelect
               :model-value="column(mapping.text)"
               :options="columnOptions"
+              :disabled="phase === 'running'"
               @update:model-value="setText"
             />
           </GovueField>
@@ -312,6 +319,7 @@ function download(): void {
             <GovueSelect
               :model-value="column(mapping.fields[spec.key])"
               :options="optionalColumns(t('keep'))"
+              :disabled="phase === 'running'"
               @update:model-value="setField(spec.key, $event)"
             />
           </GovueField>
@@ -319,6 +327,7 @@ function download(): void {
             <GovueSelect
               :model-value="column(mapping.label)"
               :options="optionalColumns(t('noColumn'))"
+              :disabled="phase === 'running'"
               @update:model-value="setLabel"
             />
           </GovueField>

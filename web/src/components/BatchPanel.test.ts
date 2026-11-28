@@ -114,11 +114,45 @@ describe('BatchPanel', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Download qarr-codes.zip' }))
 
     await waitFor(() => expect(blob).not.toBeNull())
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:x')
     const file = blob as unknown as Blob
     expect(file.type).toBe('application/zip')
     const entries = readZip(new Uint8Array(await bytesOf(file)))
     expect(entries.map((entry) => entry.name)).toEqual(['0002-door.png', '0004-gate.png'])
   }, 30_000)
+
+  it('locks the file and the column choices while a batch runs', async () => {
+    mountPanel()
+    const rows = Array.from({ length: 5 }, (_, i) => `https://example.org/${i}`)
+    await choose(`text\n${rows.join('\n')}\n`)
+    const column = await screen.findByLabelText('Column with the text')
+    const labelColumn = screen.getByLabelText('Column with the label')
+    expect(column).toBeEnabled()
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Generate 5 codes' }))
+
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeVisible()
+    expect(column).toBeDisabled()
+    expect(labelColumn).toBeDisabled()
+    expect(screen.getByLabelText('CSV file')).toBeDisabled()
+    await fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(column).toBeEnabled())
+  })
+
+  it('ends a running batch when the panel goes away', async () => {
+    // The batch runs on this thread here, and its AbortController is the only
+    // one in the panel.
+    const abort = vi.spyOn(AbortController.prototype, 'abort')
+    const { unmount } = mountPanel()
+    const rows = Array.from({ length: 5 }, (_, i) => `https://example.org/${i}`)
+    await choose(`text\n${rows.join('\n')}\n`)
+    await fireEvent.click(await screen.findByRole('button', { name: 'Generate 5 codes' }))
+    expect(abort).not.toHaveBeenCalled()
+
+    unmount()
+
+    expect(abort).toHaveBeenCalledOnce()
+  })
 
   it('says so when no row made a code', async () => {
     mountPanel()
