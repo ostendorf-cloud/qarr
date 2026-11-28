@@ -3,6 +3,7 @@ module github.com/ostendorf-cloud/qarr
 go 1.27.4
 
 require (
+	github.com/makiuchi-d/gozxing v0.1.1
 	github.com/ostendorf-cloud/govue v0.13.0
 	github.com/prometheus/client_golang v1.25.0
 )
@@ -15,5 +16,7 @@ require (
 	github.com/prometheus/common v0.72.0 // indirect
 	github.com/prometheus/procfs v0.22.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
+	golang.org/x/text v0.44.0 // indirect
+	golang.org/x/xerrors v0.0.0-20200804184101-5ec99f83aff1 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
 )
