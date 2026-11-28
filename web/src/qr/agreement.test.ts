@@ -105,10 +105,12 @@ describe('agreement with the Go renderer', () => {
 
       // The way the page reads a link: the JSON, URL encoded, as a fragment.
       const restored = decodeFragment(encodeURIComponent(json.trim()))
-      expect(restored).not.toBeNull()
-      expect(restored?.text).toBe(wanted.text)
+      if (restored === null) {
+        throw new Error(`${name}: the page cannot read the configuration`)
+      }
+      expect(restored.text).toBe(wanted.text)
 
-      const result = render(restored!.text, restored!.style)
+      const result = render(restored.text, restored.style)
       expect(decodes(result, wanted.text)).toBe(true)
 
       const file = join(directory, `${name}.png`)
