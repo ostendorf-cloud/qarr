@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   fitLabel,
+  LATIN1_WIDTHS,
   layout,
   MAX_CODE_MM,
   MIN_CODE_MM,
@@ -258,6 +259,39 @@ describe('a label in the file', () => {
 
   it('gives up on a cell too narrow for even the dots', () => {
     expect(fitLabel('Regal 7', 1)).toEqual([0x2e, 0x2e, 0x2e])
+  })
+
+  it('holds a width for each Latin 1 byte from 0xA1, none wider than Æ', () => {
+    expect(LATIN1_WIDTHS).toHaveLength(0xff - 0xa1 + 1)
+    const at = (char: string) => LATIN1_WIDTHS[char.charCodeAt(0) - 0xa1]
+    expect(at('Æ')).toBe(1000)
+    expect(at('æ')).toBe(889)
+    expect(at('¼')).toBe(834)
+    expect(at('½')).toBe(834)
+    expect(at('¾')).toBe(834)
+    expect(at('©')).toBe(737)
+    expect(at('®')).toBe(737)
+    expect(at('ü')).toBe(556)
+    expect(Math.max(...LATIN1_WIDTHS)).toBe(1000)
+  })
+
+  it('keeps a label of the widest letters inside its cell, in the fitted text and in the file', async () => {
+    const cell = 30 * MM
+    // Æ is 1000 units wide, so 8 pt each. Counted by hand, not with textWidth.
+    const fitted = fitLabel('Æ'.repeat(40), cell)
+    const letters = fitted.filter((byte) => byte === 0xc6).length
+    expect(letters).toBeGreaterThan(0)
+    expect(letters * 8 + 3 * 0.278 * 8).toBeLessThanOrEqual(cell)
+
+    const sheet = new PdfSheet('A4', 30)
+    const drawn = render('https://qarr.example/a', defaultStyle())
+    await sheet.add(drawn.pixels, drawn.width, drawn.height, 'Æ'.repeat(40))
+    const content = pageContents(latin1(sheet.finish()))[0]
+    const grid = layout('A4', 30, true)
+    const [, x, shown] = /BT \/F1 8 Tf ([\d.]+) [\d.]+ Td \(([^)]*)\) Tj ET/.exec(content) ?? []
+    const width = (shown.match(/\\306/g)?.length ?? 0) * 8 + 3 * 0.278 * 8
+    expect(Number(x)).toBeGreaterThanOrEqual(grid.left - 0.01)
+    expect(Number(x) + width).toBeLessThanOrEqual(grid.left + grid.cellWidth + 0.01)
   })
 
   it('holds a width for each printable ASCII character', () => {

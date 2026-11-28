@@ -22,7 +22,7 @@
  * WinAnsi encoding, so it holds the printable ASCII range and Latin 1
  * letters such as umlauts. Any other character prints as a question mark.
  * A label that does not fit the cell is cut and ends in three dots. Widths
- * are the Helvetica metrics for ASCII, and one wide width for Latin 1, so a
+ * are the Helvetica metrics, per character for ASCII and for Latin 1, so a
  * label never runs wider than the cell.
  *
  * Safety. No byte of a label reaches the file as itself: a PDF string is
@@ -118,11 +118,28 @@ export const WIDTHS = [
   667, 611, 278, 278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500,
   222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584,
 ]
-const LATIN1_WIDTH = 722
+
+// The same for the WinAnsi bytes 0xA1 to 0xFF, the Latin 1 letters and signs. Read
+// from the advance widths of the Arial font file on the build machine, which
+// is metric compatible with Helvetica and agrees with the table above for every
+// ASCII character. Where Arial and the Helvetica AFM differ (macron, plus-minus,
+// micro, middle dot, division sign) the wider of the two is used, as a reader
+// may set either one. The Helvetica AFM itself was not at hand.
+export const LATIN1_WIDTHS = [
+  333, 556, 556, 556, 556, 260, 556, 333, 737, 370, 556, 584, 333, 737, 552, 400, 584, 333, 333,
+  333, 576, 537, 333, 333, 333, 365, 556, 834, 834, 834, 611, 667, 667, 667, 667, 667, 667, 1000,
+  722, 667, 667, 667, 667, 278, 278, 278, 278, 722, 722, 778, 778, 778, 778, 778, 584, 778, 722,
+  722, 722, 722, 667, 667, 611, 556, 556, 556, 556, 556, 556, 889, 500, 556, 556, 556, 556, 278,
+  278, 278, 278, 556, 556, 556, 556, 556, 556, 556, 584, 611, 556, 556, 556, 556, 500, 556, 500,
+]
+// A byte in no table is taken as the widest glyph, Æ, so it can only be cut early.
+const FALLBACK_WIDTH = 1000
 const ELLIPSIS = [0x2e, 0x2e, 0x2e]
 
 function charWidth(byte: number): number {
-  return byte >= 32 && byte <= 126 ? WIDTHS[byte - 32] : LATIN1_WIDTH
+  if (byte >= 32 && byte <= 126) return WIDTHS[byte - 32]
+  if (byte >= 0xa1 && byte <= 0xff) return LATIN1_WIDTHS[byte - 0xa1]
+  return FALLBACK_WIDTH
 }
 
 /** The width in points of WinAnsi bytes set at a size. */
