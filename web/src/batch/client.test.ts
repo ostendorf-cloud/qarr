@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { defaultStyle } from '../qr/style'
 import { startBatch } from './client'
-import type { Job } from './generate'
+import type { Finished, Job } from './generate'
 import { readZip } from './testing'
 
 function job(): Job {
@@ -47,13 +47,84 @@ class DyingWorker extends BrokenWorker {
   }
 }
 
+/** A Worker that answers what its static `replies` say, on the first message. */
+class ScriptedWorker extends BrokenWorker {
+  static replies: unknown[] = []
+  static last: ScriptedWorker | null = null
+  constructor() {
+    super()
+    ScriptedWorker.last = this
+  }
+  override postMessage(): void {
+    const replies = ScriptedWorker.replies
+    queueMicrotask(() => {
+      for (const data of replies) this.onmessage?.({ data } as MessageEvent)
+    })
+  }
+}
+
+function finishedFile(): Finished {
+  return {
+    file: { bytes: new Uint8Array([1, 2, 3]), name: 'qarr-codes.zip', type: 'application/zip' },
+    made: 2,
+    failures: [],
+    adjusted: [],
+  }
+}
+
 afterEach(() => {
+  ScriptedWorker.replies = []
+  ScriptedWorker.last = null
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
   BrokenWorker.created = 0
 })
 
 describe('startBatch', () => {
+  it('relays the progress and the result of a worker, then ends it', async () => {
+    const finished = finishedFile()
+    ScriptedWorker.replies = [
+      { type: 'progress', done: 1, total: 2 },
+      { type: 'progress', done: 2, total: 2 },
+      { type: 'done', finished },
+    ]
+    vi.stubGlobal('Worker', ScriptedWorker)
+    const progress: [number, number][] = []
+    const running = startBatch(job(), (done, total) => progress.push([done, total]))
+
+    await expect(running.result).resolves.toEqual(finished)
+    expect(progress).toEqual([
+      [1, 2],
+      [2, 2],
+    ])
+    expect(ScriptedWorker.last?.terminated).toBe(true)
+  })
+
+  it('rejects with the code of a worker that answers an error, then ends it', async () => {
+    ScriptedWorker.replies = [{ type: 'error', code: 'output-too-large', message: 'Too big.' }]
+    vi.stubGlobal('Worker', ScriptedWorker)
+    const running = startBatch(job(), () => undefined)
+
+    await expect(running.result).rejects.toMatchObject({
+      name: 'BatchError',
+      code: 'output-too-large',
+      message: 'Too big.',
+    })
+    expect(ScriptedWorker.last?.terminated).toBe(true)
+  })
+
+  it('ends a worker that is still running on a cancel', async () => {
+    // No replies: the worker never answers.
+    vi.stubGlobal('Worker', ScriptedWorker)
+    const running = startBatch(job(), () => undefined)
+    expect(ScriptedWorker.last?.terminated).toBe(false)
+
+    running.cancel()
+
+    await expect(running.result).rejects.toMatchObject({ code: 'cancelled' })
+    expect(ScriptedWorker.last?.terminated).toBe(true)
+  })
+
   it('runs on the main thread when the worker fails to load', async () => {
     vi.stubGlobal('Worker', BrokenWorker)
     const progress: [number, number][] = []
