@@ -132,9 +132,23 @@ describe('the bounds on untrusted input', () => {
   })
 
   it('takes a row of exactly the largest length', () => {
-    // The row holds MAX_ROW_LENGTH characters including its trailing break.
-    const cell = 'x'.repeat(MAX_ROW_LENGTH - 1)
-    expect(rowsOf(parseCsv(`a\n${cell}\n`))[0].cells[0]).toHaveLength(MAX_ROW_LENGTH - 1)
+    // The line break does not count towards the length.
+    const cell = 'x'.repeat(MAX_ROW_LENGTH)
+    expect(rowsOf(parseCsv(`a\n${cell}\n`))[0].cells[0]).toHaveLength(MAX_ROW_LENGTH)
+  })
+
+  it('takes a last row of exactly the largest length with no line break after it', () => {
+    const cell = 'x'.repeat(MAX_ROW_LENGTH)
+    expect(rowsOf(parseCsv(`a\n${cell}`))[0].cells[0]).toHaveLength(MAX_ROW_LENGTH)
+  })
+
+  it('refuses a last row one character longer with no line break, as with one', () => {
+    const cell = 'x'.repeat(MAX_ROW_LENGTH + 1)
+    const withBreak = errorOf(parseCsv(`a\nb\n${cell}\n`))
+    const without = errorOf(parseCsv(`a\nb\n${cell}`))
+    expect(without.code).toBe('row-too-long')
+    expect(without.line).toBe(3)
+    expect(without).toEqual(withBreak)
   })
 
   it('refuses a row one character longer, with its line', () => {

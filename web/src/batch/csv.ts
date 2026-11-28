@@ -151,9 +151,9 @@ function read(text: string): CsvResult {
     cells = []
   }
 
-  let i = 0
-  while (i < n) {
-    if (i - recordStart > MAX_ROW_LENGTH) {
+  // A record may hold MAX_ROW_LENGTH characters, its line break not counted.
+  function checkLength(end: number): void {
+    if (end - recordStart > MAX_ROW_LENGTH) {
       fail(
         'row-too-long',
         `The row at line ${recordLine} is longer than ${MAX_ROW_LENGTH} characters.`,
@@ -162,6 +162,11 @@ function read(text: string): CsvResult {
         },
       )
     }
+  }
+
+  let i = 0
+  while (i < n) {
+    checkLength(i)
     const c = text[i]
 
     if (inQuotes) {
@@ -213,6 +218,8 @@ function read(text: string): CsvResult {
       line: quoteLine,
     })
   }
+  // The last record has no line break after it, so the loop never saw its end.
+  checkLength(n)
   if (cells.length > 0 || field !== '') endRecord()
 
   if (dataRows > MAX_ROWS) {
