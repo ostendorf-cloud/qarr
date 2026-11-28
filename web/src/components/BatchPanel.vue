@@ -69,6 +69,8 @@ function csvProblem(error: CsvError): string {
       return t('error.fileTooLarge', { size: MAX_FILE_BYTES / 1024 })
     case 'binary':
       return t('error.binary')
+    case 'not-utf8':
+      return t('error.notUtf8')
     case 'empty':
       return t('error.empty')
     case 'too-many-rows':

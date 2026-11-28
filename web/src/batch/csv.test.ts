@@ -206,13 +206,29 @@ describe('readCsvFile', () => {
     expect(rowsOf(result)).toHaveLength(1)
   })
 
+  it('reads UTF-8 text with umlauts and a byte order mark intact', async () => {
+    const bytes = new TextEncoder().encode('﻿Name;Straße\nMüller;Größe\n')
+    const result = await readCsvFile(new Blob([bytes]))
+    expect(result.ok && result.header).toEqual(['Name', 'Straße'])
+    expect(rowsOf(result)[0].cells).toEqual(['Müller', 'Größe'])
+  })
+
+  it('refuses a Windows-1252 file, as Excel saves a plain CSV', async () => {
+    // "Name;Straße\nMüller;Größe\n" with each umlaut and the sharp s as one
+    // byte: 0xFC, 0xDF and 0xF6. None of them is valid UTF-8 on its own.
+    const bytes = Uint8Array.from([...'Name;Straße\nMüller;Größe\n'].map((c) => c.charCodeAt(0)))
+    expect([...bytes]).toContain(0xfc)
+    const result = await readCsvFile(new Blob([bytes], { type: 'text/csv' }))
+    expect(errorOf(result).code).toBe('not-utf8')
+  })
+
   it('refuses a file over the size bound without reading it', async () => {
     let read = false
     const huge = {
       size: MAX_FILE_BYTES + 1,
-      text: () => {
+      arrayBuffer: () => {
         read = true
-        return Promise.resolve('')
+        return Promise.resolve(new ArrayBuffer(0))
       },
     } as unknown as Blob
     const result = await readCsvFile(huge)

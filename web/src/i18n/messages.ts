@@ -187,6 +187,8 @@ const en: MessageTree = {
     error: {
       fileTooLarge: 'The file is larger than {size} KB.',
       binary: 'This file is not a text file.',
+      notUtf8:
+        'This file is not UTF-8 text, so umlauts and other special characters would be wrong. Save it as "CSV UTF-8" in your spreadsheet program and choose it again.',
       empty: 'The file has no rows.',
       tooManyRows:
         'The file has {rows} rows and at most {max} are taken. Nothing was generated. Split the file in parts, or use the API.',
@@ -384,6 +386,8 @@ const de: MessageTree = {
     error: {
       fileTooLarge: 'Die Datei ist größer als {size} KB.',
       binary: 'Diese Datei ist keine Textdatei.',
+      notUtf8:
+        'Diese Datei ist kein UTF-8-Text, Umlaute und andere Sonderzeichen wären falsch. Speichern Sie sie im Tabellenprogramm als „CSV UTF-8“ und wählen Sie sie erneut.',
       empty: 'Die Datei hat keine Zeilen.',
       tooManyRows:
         'Die Datei hat {rows} Zeilen, höchstens {max} werden genommen. Es wurde nichts erzeugt. Teilen Sie die Datei auf oder nutzen Sie die API.',

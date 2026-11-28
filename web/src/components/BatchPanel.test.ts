@@ -66,6 +66,21 @@ describe('BatchPanel', () => {
     expect(screen.queryByRole('button', { name: /Generate/ })).toBeNull()
   })
 
+  it('refuses a Windows-1252 file and names the way out', async () => {
+    mountPanel()
+    // A "ü" as the single byte 0xFC, as Excel saves a plain CSV.
+    const file = new File(
+      [Uint8Array.from([0x74, 0x65, 0x78, 0x74, 0x0a, 0x4d, 0xfc, 0x0a])],
+      'x.csv',
+    )
+    await fireEvent.change(screen.getByLabelText('CSV file'), { target: { files: [file] } })
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('not UTF-8')
+    expect(alert).toHaveTextContent('CSV UTF-8')
+    expect(screen.queryByRole('button', { name: /Generate/ })).toBeNull()
+  })
+
   it('lists a row that cannot be encoded with its line and keeps the rest', async () => {
     mountPanel('wifi')
     await choose('ssid,password\nGuest,correct horse\n,no name\nOffice,secret99\n')

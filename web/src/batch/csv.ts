@@ -19,6 +19,7 @@ import { MAX_COLUMNS, MAX_FILE_BYTES, MAX_ROW_LENGTH, MAX_ROWS } from './limits'
 export type CsvErrorCode =
   | 'file-too-large'
   | 'binary'
+  | 'not-utf8'
   | 'empty'
   | 'too-many-rows'
   | 'row-too-long'
@@ -57,10 +58,27 @@ function fail(code: CsvErrorCode, message: string, extra: Partial<CsvError> = {}
   throw new CsvFailure({ code, message, ...extra })
 }
 
-/** Reads a chosen file. A file over the size bound is refused unread. */
+/**
+ * Reads a chosen file. A file over the size bound is refused unread. A file
+ * that is not valid UTF-8 is refused too: Excel saves "CSV" as Windows-1252,
+ * and decoding that as UTF-8 would turn every umlaut into U+FFFD with no
+ * warning.
+ */
 export async function readCsvFile(file: Blob): Promise<CsvResult> {
   if (file.size > MAX_FILE_BYTES) return tooLarge()
-  return parseCsv(await file.text())
+  let text: string
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())
+  } catch (caught) {
+    if (caught instanceof TypeError) {
+      return {
+        ok: false,
+        error: { code: 'not-utf8', message: 'The file is not valid UTF-8 text.' },
+      }
+    }
+    throw caught
+  }
+  return parseCsv(text)
 }
 
 function tooLarge(): CsvResult {
