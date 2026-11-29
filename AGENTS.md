@@ -299,7 +299,7 @@ generation from a CSV file as an archive or a cut-marked PDF sheet.
 
 Not implemented yet, later milestones:
 
-- Where API keys come from (the API is closed until then), guided kinds, logos and a batch route.
+- Guided kinds, logos and a batch route for the API.
 
 ## Deviations
 
@@ -311,9 +311,9 @@ Not implemented yet, later milestones:
   repository is public: code scanning needs no GitHub Advanced Security entitlement here, and a
   per-file license header is enforced the way govue's own is.
 - `charts/qarr/values.schema.json`'s top-level `required` array omits `existingSecret`: the
-  only secret-shaped setting is the bucket key, `config.logos.s3.existingSecret`, and the bucket
-  is optional. A default install needs no Secret, and the render fails when a bucket is set
-  without one.
+  secret-shaped settings are the bucket key (`config.logos.s3.existingSecret`) and the API keys
+  (`config.api.existingSecret`), both optional. A default install needs no Secret, and the
+  render fails when a bucket is set without one.
 - No `NetworkPolicy` template and no single-replica guard in the Helm chart: qarr has no
   workload to restrict egress to yet, and keeps no in-process session state, unlike
   ostendorf.tech's own chart.

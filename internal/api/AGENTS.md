@@ -4,14 +4,22 @@
 [0001](../../docs/adr/0001-the-browser-renders-the-api-is-a-second-surface.md) and the README
 section "API" for the contract.
 
-- Keys are SHA-256 digests (`api.NewKeys`), compared in constant time over every entry
-  (`Keys.Lookup`). A key is read from `Authorization: Bearer` only. Nothing logs, labels or
-  stores a key or a digest, the limiter and the logs use an eight digit id of the digest.
-- An empty key set refuses every call. A missing and a wrong key answer the same bytes.
+- Keys come from `API_KEYS` or `API_KEYS_FILE` (`internal/config`), parsed once by
+  `api.ParseKeys`: at least 32 printable characters, no duplicate. An error names the entry
+  position and never the value. They are SHA-256 digests (`api.NewKeys`), compared in constant
+  time over every entry (`Keys.Lookup`). A key is read from `Authorization: Bearer` only.
+  Nothing logs, labels or stores a key. The limiter id is the whole digest hex, never a prefix.
+- An empty key set refuses every call. A missing and a wrong key answer the same bytes apart
+  from `request_id`.
 - A test makes its key with `crypto/rand` and only hashes it. A key literal in a test or a
   fixture is wrong.
-- The limit (`NewLimiter`, 60 calls a minute) runs after the key check, per key id, so a caller
-  without a key never fills the limiter. Failed attempts are not limited yet.
+- The key limit (`NewLimiter`, 60 calls a minute) runs after the key check, per key id, so a
+  caller without a key never fills it. A failed key spends from `NewFailureLimiter` (10 a
+  minute, 10,000 addresses) per `clientip` address, only after `Lookup` missed, so a valid key
+  never spends it. At zero the answer is 429, else 401. `TRUSTED_PROXIES` sets the resolver.
+- Every error is govue's `api` envelope through `fail`. A 5xx is logged with the request scoped
+  logger first and its cause never reaches the body. The SVG CSP is `default-src 'none'; sandbox`
+  and `TestAPI_svgNeedsNoInlineStyle` parses the output to keep it that way.
 - No batch route. The page's CSV batch (ADR 0004) runs in the browser and calls no API. The
   API's own batch limit is still open.
 - `internal/webapp.NewViews` skips `/api/` for the view counter. A new route goes under that
