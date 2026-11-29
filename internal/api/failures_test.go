@@ -17,7 +17,6 @@ import (
 	govueapi "github.com/ostendorf-cloud/govue/api"
 	"github.com/ostendorf-cloud/govue/clientip"
 	"github.com/ostendorf-cloud/govue/middleware"
-	"github.com/ostendorf-cloud/govue/ratelimit"
 	"github.com/ostendorf-cloud/qarr/internal/api"
 	"github.com/ostendorf-cloud/qarr/internal/qr"
 )
@@ -39,16 +38,16 @@ func TestNewFailureLimiter(t *testing.T) {
 
 	limiter := api.NewFailureLimiter()
 	for i := range api.FailedAttemptsPerMinute {
-		if ok, _ := limiter.Take("address"); !ok {
+		if ok, _ := limiter.Charge("address"); !ok {
 			t.Fatalf("attempt %d of %d was refused", i+1, api.FailedAttemptsPerMinute)
 		}
 	}
-	if ok, wait := limiter.Take("address"); ok || wait <= 0 {
+	if ok, wait := limiter.Charge("address"); ok || wait <= 0 {
 		t.Fatalf("the attempt over the budget: allowed = %v, wait = %v, want refused with a wait", ok, wait)
 	}
 	// The map stays at its cap however many addresses come.
 	for i := range api.FailedAttemptAddresses + 500 {
-		limiter.Take(strconv.Itoa(i))
+		limiter.Charge(strconv.Itoa(i))
 	}
 	if got := limiter.Len(); got > api.FailedAttemptAddresses {
 		t.Fatalf("the limiter tracks %d addresses, cap is %d", got, api.FailedAttemptAddresses)
@@ -60,7 +59,7 @@ func TestAPI_failedAttemptsPerAddress(t *testing.T) {
 
 	const budget = 3
 	c := newClock()
-	failures := ratelimit.New(budget, time.Minute, 100)
+	failures := api.NewFailureBudget(budget, time.Minute, 100)
 	failures.Now = c.Now
 	r := newRigWith(t, rigOptions{failures: failures})
 	wrong := newKey(t)
@@ -107,28 +106,110 @@ func TestAPI_failedAttemptsPerAddress(t *testing.T) {
 		t.Fatalf("a missing key over the budget: status = %d, want the answer of a wrong key", missing.Code)
 	}
 
-	// A valid key is served and spends nothing, even from this address.
+	// A valid key gets the same answer from this address, and spends nothing.
 	for i := range 3 * budget {
-		if rec := r.callFrom(t, clientA, http.MethodPost, api.CodesPath, goodBody, bearer(r.key)); rec.Code != http.StatusOK {
-			t.Fatalf("valid call %d from the empty address: status = %d, want 200", i+1, rec.Code)
+		valid := r.callFrom(t, clientA, http.MethodPost, api.CodesPath, goodBody, bearer(r.key))
+		if valid.Code != http.StatusTooManyRequests || withoutRequestID(valid) != withoutRequestID(rec) {
+			t.Fatalf("valid call %d from the empty address: status = %d, want the answer of a wrong key", i+1, valid.Code)
+		}
+		if valid.Header().Get("Retry-After") == "" {
+			t.Fatalf("valid call %d from the empty address: no Retry-After", i+1)
 		}
 	}
-	// Another address has a budget of its own.
+	// Another address has a budget of its own, and its valid key is served.
 	if rec := r.callFrom(t, clientB, http.MethodPost, api.CodesPath, goodBody, bearer(wrong)); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("another address: status = %d, want 401", rec.Code)
 	}
+	if rec := r.callFrom(t, clientB, http.MethodPost, api.CodesPath, goodBody, bearer(r.key)); rec.Code != http.StatusOK {
+		t.Fatalf("another address, valid key: status = %d, want 200", rec.Code)
+	}
 
-	// The budget refills.
+	// The budget refills, and the valid key is served again.
 	c.now = c.now.Add(time.Minute)
+	if rec := r.callFrom(t, clientA, http.MethodPost, api.CodesPath, goodBody, bearer(r.key)); rec.Code != http.StatusOK {
+		t.Fatalf("after a minute, valid key: status = %d, want 200", rec.Code)
+	}
 	if rec := r.callFrom(t, clientA, http.MethodPost, api.CodesPath, goodBody, bearer(wrong)); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("after a minute: status = %d, want 401", rec.Code)
+	}
+}
+
+func TestAPI_validKeyFromAnAddressOverItsBudget(t *testing.T) {
+	t.Parallel()
+
+	c := newClock()
+	failures := api.NewFailureBudget(2, time.Minute, 100)
+	failures.Now = c.Now
+	r := newRigWith(t, rigOptions{failures: failures})
+	wrong := bearer(newKey(t))
+
+	for range 2 {
+		r.callFrom(t, clientA, http.MethodPost, api.CodesPath, goodBody, wrong)
+	}
+	rec := r.callFrom(t, clientA, http.MethodPost, api.CodesPath, goodBody, bearer(r.key))
+	if rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("valid key from an address over its budget: status = %d, want 429", rec.Code)
+	}
+	if got := errorCode(t, rec); got != govueapi.CodeTooManyRequests {
+		t.Fatalf("code = %q, want %q", got, govueapi.CodeTooManyRequests)
+	}
+	if wait, err := strconv.Atoi(rec.Header().Get("Retry-After")); err != nil || wait < 1 {
+		t.Fatalf("Retry-After = %q, want a whole number of seconds from 1", rec.Header().Get("Retry-After"))
+	}
+	if got := rec.Header().Get("Content-Type"); got != "application/json; charset=utf-8" {
+		t.Fatalf("Content-Type = %q, want the error envelope, not a drawing", got)
+	}
+}
+
+func TestFailureLimiter(t *testing.T) {
+	t.Parallel()
+
+	c := newClock()
+	limiter := api.NewFailureBudget(2, time.Minute, 3)
+	limiter.Now = c.Now
+
+	// Looking at an address tracks nothing and spends nothing.
+	for range 5 {
+		if spent, _ := limiter.Exhausted("a"); spent {
+			t.Fatal("an unknown address is exhausted")
+		}
+	}
+	if limiter.Len() != 0 {
+		t.Fatalf("Exhausted tracks %d addresses, want 0", limiter.Len())
+	}
+
+	for i := range 2 {
+		if ok, _ := limiter.Charge("a"); !ok {
+			t.Fatalf("charge %d was refused", i+1)
+		}
+	}
+	spent, wait := limiter.Exhausted("a")
+	if !spent || wait <= 0 {
+		t.Fatalf("Exhausted = %v, %v after the budget, want true with a wait", spent, wait)
+	}
+	// Exhausted spends nothing: a charge over the budget is refused, the wait
+	// is the same, and the address recovers when the wait has passed.
+	if ok, again := limiter.Charge("a"); ok || again != wait {
+		t.Fatalf("Charge over the budget = %v, %v, want refused with %v", ok, again, wait)
+	}
+	c.now = c.now.Add(wait)
+	if spent, _ := limiter.Exhausted("a"); spent {
+		t.Fatal("the address is still exhausted after its wait")
+	}
+
+	// The map stays at its cap.
+	for i := range 20 {
+		limiter.Charge(strconv.Itoa(i))
+	}
+	if limiter.Len() > 3 {
+		t.Fatalf("the limiter tracks %d addresses, cap is 3", limiter.Len())
 	}
 }
 
 func TestAPI_validKeysSpendNothingFromTheBudget(t *testing.T) {
 	t.Parallel()
 
-	failures := ratelimit.New(2, time.Minute, 100)
+	failures := api.NewFailureBudget(2, time.Minute, 100)
 	r := newRigWith(t, rigOptions{failures: failures})
 	for range 20 {
 		r.callFrom(t, clientA, http.MethodPost, api.CodesPath, goodBody, bearer(r.key))
@@ -170,7 +251,7 @@ func TestAPI_failedAttemptsAddressResolution(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			r := newRigWith(t, rigOptions{failures: ratelimit.New(1, time.Minute, 100), resolver: tt.resolver})
+			r := newRigWith(t, rigOptions{failures: api.NewFailureBudget(1, time.Minute, 100), resolver: tt.resolver})
 			if rec := r.callFrom(t, proxy, http.MethodPost, api.CodesPath, goodBody, forwarded(tt.first)); rec.Code != http.StatusUnauthorized {
 				t.Fatalf("first call: status = %d, want 401", rec.Code)
 			}
@@ -185,7 +266,7 @@ func TestAPI_failedAttemptsMapIsBounded(t *testing.T) {
 	t.Parallel()
 
 	const capacity = 5
-	failures := ratelimit.New(1, time.Minute, capacity)
+	failures := api.NewFailureBudget(1, time.Minute, capacity)
 	r := newRigWith(t, rigOptions{failures: failures})
 	for i := range 40 {
 		remote := "192.0.2." + strconv.Itoa(i+1) + ":1000"

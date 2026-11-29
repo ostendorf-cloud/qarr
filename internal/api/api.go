@@ -65,7 +65,7 @@ const (
 	FailedAttemptsPerMinute = 10
 	// FailedAttemptAddresses caps how many client addresses the limiter of
 	// failed attempts tracks. A flood of distinct addresses evicts old buckets
-	// at the cap instead of growing the map, see govue's ratelimit.
+	// at the cap instead of growing the map.
 	FailedAttemptAddresses = 10_000
 )
 
@@ -77,8 +77,8 @@ func NewLimiter(keys *Keys) *ratelimit.Limiter {
 
 // NewFailureLimiter returns the limiter of failed key attempts, one bucket per
 // client address. Its map is capped at FailedAttemptAddresses.
-func NewFailureLimiter() *ratelimit.Limiter {
-	return ratelimit.New(FailedAttemptsPerMinute, time.Minute, FailedAttemptAddresses)
+func NewFailureLimiter() *FailureLimiter {
+	return NewFailureBudget(FailedAttemptsPerMinute, time.Minute, FailedAttemptAddresses)
 }
 
 // Options is what an API is built from.
@@ -89,12 +89,13 @@ type Options struct {
 	// Limiter limits calls per key. Nil means no limit.
 	Limiter *ratelimit.Limiter
 	// FailureLimiter limits the calls with a missing or a wrong key per client
-	// address. Nil means no limit. See NewFailureLimiter.
-	FailureLimiter *ratelimit.Limiter
+	// address, and refuses every call of an address whose budget is used up.
+	// Nil means no limit. See NewFailureLimiter.
+	FailureLimiter *FailureLimiter
 	// ClientIP resolves the client address for FailureLimiter. Behind a
 	// reverse proxy it must trust that proxy, or every caller shares the
-	// proxy's address and one bad caller locks out the failed attempts of all
-	// of them. Nil resolves to the TCP peer.
+	// proxy's address and one bad caller locks out all of them. Nil resolves
+	// to the TCP peer.
 	ClientIP *clientip.Resolver
 	// Registry receives the API's own metrics. Nil registers none.
 	Registry prometheus.Registerer
@@ -108,7 +109,7 @@ type Options struct {
 type API struct {
 	keys     *Keys
 	limiter  *ratelimit.Limiter
-	failures *ratelimit.Limiter
+	failures *FailureLimiter
 	clients  *clientip.Resolver
 	logger   *slog.Logger
 	m        *metricSet
@@ -157,22 +158,29 @@ func (a *API) Register(mux *http.ServeMux) {
 	}))))
 }
 
-// gate refuses a request with no valid key, then one over the limit of its
-// key. A missing and a wrong key are answered the same way, byte for byte
-// apart from the request id, until the failed attempts of the client address
-// are used up.
+// gate refuses a request from an address with no failed attempts left, then
+// one with no valid key, then one over the limit of its key. A missing and a
+// wrong key are answered the same way, byte for byte apart from the request
+// id, both under and over the budget of the client address.
 //
-// The failed attempts are counted per client address and only for a caller
-// that holds no valid key, so a key spends nothing from that budget and a
-// caller with a key is never refused for what another caller at the same
-// address did. The key is checked before the budget on purpose. An answer of
-// 429 for a wrong key and the call itself for a right one tells nothing a
-// caller could use: a key is at least MinKeyLength characters.
+// Only a call with no valid key spends from the budget of its address. A call
+// from an address whose budget is used up is refused with 429 before its key
+// is looked up, so a valid key gets the same answer there until the window
+// has passed. The answer depends on the address and never on the key, so it
+// tells a caller nothing about the keys.
 func (a *API) gate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var address string
+		if a.failures != nil {
+			address = clientip.Key(a.clients.Resolve(r))
+			if spent, wait := a.failures.Exhausted(address); spent {
+				fail(w, r, govueapi.TooManyRequests(wholeSeconds(wait)))
+				return
+			}
+		}
 		id, ok := a.keys.Lookup(bearer(r))
 		if !ok {
-			a.refuseKey(w, r)
+			a.refuseKey(w, r, address)
 			return
 		}
 		if a.limiter != nil {
@@ -185,12 +193,12 @@ func (a *API) gate(next http.Handler) http.Handler {
 	})
 }
 
-// refuseKey answers a call with no valid key: 401, or 429 once the client
-// address has used up its failed attempts.
-func (a *API) refuseKey(w http.ResponseWriter, r *http.Request) {
+// refuseKey answers a call with no valid key and charges it to its address:
+// 401, or 429 when a call that passed the gate at the same time has used up
+// the last attempt.
+func (a *API) refuseKey(w http.ResponseWriter, r *http.Request, address string) {
 	if a.failures != nil {
-		address := clientip.Key(a.clients.Resolve(r))
-		if allowed, wait := a.failures.Take(address); !allowed {
+		if allowed, wait := a.failures.Charge(address); !allowed {
 			fail(w, r, govueapi.TooManyRequests(wholeSeconds(wait)))
 			return
 		}
