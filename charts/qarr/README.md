@@ -42,6 +42,8 @@ helm pull oci://ghcr.io/ostendorf-cloud/charts/qarr --version <version>
 | `config.umami.websiteId` | `UMAMI_WEBSITE_ID` | empty | Umami website id, a UUID. Not a secret |
 | `config.siteUrl` | `SITE_URL` | empty | Public origin without path; canonical links, sitemap and the Umami hostname come from it. Empty keeps `https://qarr.de` |
 | `config.trustedProxies` | `TRUSTED_PROXIES` | empty | CIDRs of the proxies in front of qarr; set it behind an ingress or no view is counted |
+| `config.api.existingSecret.name` | none | empty | Name of a `Secret` in the release namespace that holds the API keys. Empty keeps the API closed: every call gets `401` |
+| `config.api.existingSecret.key` | `API_KEYS_FILE` | `api-keys` | Key in that `Secret` holding one or more API keys, mounted as a file |
 | `config.logos.directory.path` | `LOGOS_DIR` | empty | Absolute path the logo directory is mounted at, read only. Empty means no directory source |
 | `config.logos.directory.volume` | none | `{}` | A Kubernetes volume source mounted at `path`, for example `{persistentVolumeClaim: {claimName: logos}}` |
 | `config.logos.s3.endpoint` | `LOGOS_S3_ENDPOINT` | empty | Base URL of the S3 compatible service. Path style addressing |
@@ -55,6 +57,21 @@ helm pull oci://ghcr.io/ostendorf-cloud/charts/qarr --version <version>
 `service.port` and `service.adminPort` must match whatever port `config.listenAddr` and
 `config.adminListenAddr` themselves encode; the probes and the container ports are derived
 from `service.*`, not from `config.*`, so the two are kept in step by hand.
+
+## API keys
+
+- The chart never creates the `Secret` and never takes a key as a value. You bring the `Secret`
+  and name it in `config.api.existingSecret.name`.
+- Each key has at least 32 characters. One key or several, one per line or separated by commas.
+  A shorter key, a key listed twice or an unreadable file stops the pod at start with an error
+  that never repeats a key. Make one with `openssl rand -base64 32` and put it in the `Secret`
+  with your secret tooling, not in a values file.
+- The chart mounts the `Secret` read only with mode `0400` at `/var/run/secrets/qarr/api-keys`
+  and sets `API_KEYS_FILE` to the file `keys` there. The variable is set only when a name is set.
+- A failed key spends from a budget of 10 a minute per client address. Behind an ingress or a
+  gateway set `config.trustedProxies` to that proxy, or every caller shares one address.
+- Rotation: change the `Secret`, then restart the pods. The server reads the keys once at start,
+  and a mounted file is not watched. Keep the old and the new key in the list for the overlap.
 
 ## Preset logos
 
@@ -112,5 +129,5 @@ helm uninstall qarr
 
 Removes every object this chart created. The chart creates no `Secret`, `PersistentVolumeClaim`
 or other stateful object, and qarr keeps no server-side state. A `Secret` named by
-`config.logos.s3.existingSecret` and a claim behind `config.logos.directory.volume` belong to
-you and stay.
+`config.api.existingSecret`, `config.logos.s3.existingSecret` and a claim behind
+`config.logos.directory.volume` belong to you and stay.

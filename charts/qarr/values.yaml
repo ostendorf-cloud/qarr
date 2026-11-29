@@ -171,6 +171,25 @@ config:
   umami:
     url: ""
     websiteId: ""
+  # The keys that may call the HTTP API under /api/. Without a Secret the API
+  # is closed: every call is answered 401, and the page is not affected. A
+  # call with a wrong or missing key spends from a budget of 10 a minute per
+  # client address and is answered 429 once it is used up. That address is the
+  # TCP peer unless trustedProxies above names the proxy in front of qarr, so
+  # behind an ingress set trustedProxies or every caller shares one budget.
+  api:
+    # A Secret in this namespace holding the keys. The chart never creates it
+    # and never takes a key as a value. The Secret key holds one API key or
+    # several, one per line or separated by commas. Every key has at least 32
+    # characters, a key made with `openssl rand -base64 32` has 44. The server
+    # keeps only SHA-256 digests in memory. The Secret is mounted read only
+    # (mode 0400) at /var/run/secrets/qarr/api-keys and API_KEYS_FILE points at
+    # the file, so the keys never enter the process environment. The pod's
+    # fsGroup lets the non root user read it. Rotate by adding the new key,
+    # restarting the pods, then removing the old one.
+    existingSecret:
+      name: ""
+      key: api-keys
   # Preset logos, served by qarr under its own origin so the canvas that draws
   # one stays untainted. Neither source is required: with none set the page
   # offers upload only. A directory and a bucket cannot both be set, the
