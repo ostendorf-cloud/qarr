@@ -14,9 +14,12 @@ section "API" for the contract.
 - A test makes its key with `crypto/rand` and only hashes it. A key literal in a test or a
   fixture is wrong.
 - The key limit (`NewLimiter`, 60 calls a minute) runs after the key check, per key id, so a
-  caller without a key never fills it. A failed key spends from `NewFailureLimiter` (10 a
+  caller without a key never fills it. A failed key is charged to `NewFailureLimiter` (10 a
   minute, 10,000 addresses) per `clientip` address, only after `Lookup` missed, so a valid key
-  never spends it. At zero the answer is 429, else 401. `TRUSTED_PROXIES` sets the resolver.
+  never spends it. The gate asks `Exhausted` first, before `Lookup`: an address with no attempt
+  left gets 429 for any key, a valid one included, until the window has passed. Else a failed
+  key gets 401. `FailureLimiter` is our own bucket because govue's `ratelimit` cannot read a
+  bucket without spending from it. `TRUSTED_PROXIES` sets the resolver.
 - Every error is govue's `api` envelope through `fail`. A 5xx is logged with the request scoped
   logger first and its cause never reaches the body. The SVG CSP is `default-src 'none'; sandbox`
   and `TestAPI_svgNeedsNoInlineStyle` parses the output to keep it that way.

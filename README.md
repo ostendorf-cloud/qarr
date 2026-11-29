@@ -72,9 +72,11 @@ A second surface for scripts. The page never calls it, so every call needs a key
 - A missing and a wrong key get the same `401`. A call over the limit of its key (60 a minute)
   gets `429` with `Retry-After`.
 - A call with a missing or a wrong key spends from a budget of 10 a minute per client address.
-  Once it is empty, every such call gets `429` with `Retry-After`. A call with a valid key
-  spends nothing from it. Behind a reverse proxy set `TRUSTED_PROXIES` to that proxy, or every
-  caller shares the address of the proxy and one bad caller uses up the budget of all.
+  A call with a valid key spends nothing from it. Once the budget is empty, every call from that
+  address gets `429` with `Retry-After`, a valid key included, until the window has passed. The
+  answer depends on the address and never on the key. Behind a reverse proxy set
+  `TRUSTED_PROXIES` to that proxy, or every caller shares the address of the proxy and one bad
+  caller uses up the budget of all.
 - The server keeps the budget of up to 10,000 addresses in memory per pod. At the cap it drops
   an arbitrary old entry instead of growing. A restart empties it, and N pods allow N times
   the budget.

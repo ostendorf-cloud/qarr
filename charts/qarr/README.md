@@ -68,7 +68,8 @@ from `service.*`, not from `config.*`, so the two are kept in step by hand.
   with your secret tooling, not in a values file.
 - The chart mounts the `Secret` read only with mode `0400` at `/var/run/secrets/qarr/api-keys`
   and sets `API_KEYS_FILE` to the file `keys` there. The variable is set only when a name is set.
-- A failed key spends from a budget of 10 a minute per client address. Behind an ingress or a
+- A failed key spends from a budget of 10 a minute per client address, and once it is empty that
+  address gets 429 for every key until the window has passed. Behind an ingress or a
   gateway set `config.trustedProxies` to that proxy, or every caller shares one address.
 - Rotation: change the `Secret`, then restart the pods. The server reads the keys once at start,
   and a mounted file is not watched. Keep the old and the new key in the list for the overlap.

@@ -174,7 +174,8 @@ config:
   # The keys that may call the HTTP API under /api/. Without a Secret the API
   # is closed: every call is answered 401, and the page is not affected. A
   # call with a wrong or missing key spends from a budget of 10 a minute per
-  # client address and is answered 429 once it is used up. That address is the
+  # client address. Once it is used up, every call from that address is answered
+  # 429, a valid key included, until the window has passed. That address is the
   # TCP peer unless trustedProxies above names the proxy in front of qarr, so
   # behind an ingress set trustedProxies or every caller shares one budget.
   api:
