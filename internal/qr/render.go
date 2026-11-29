@@ -12,6 +12,7 @@ import (
 	"image/png"
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -125,8 +126,15 @@ func Render(cfg Config) (*Result, error) {
 			ErrInvalid, found, MinContrast)
 	}
 
+	last := len(levels) - 1
+	if cfg.MaxLevel != "" {
+		last = slices.Index(levels, cfg.MaxLevel)
+		if last < 1 {
+			return nil, fmt.Errorf("%w: unknown highest error correction level", ErrInvalid)
+		}
+	}
 	var adjusted []string
-	for i := 1; i < len(levels); i++ { // start at M, the page's default
+	for i := 1; i <= last; i++ { // start at M, the page's default
 		level := levels[i]
 		size, dark, err := encode(cfg.Text, level)
 		if err != nil {
@@ -137,7 +145,7 @@ func Render(cfg Config) (*Result, error) {
 		if r.decodes(cfg.Text) {
 			return r, nil
 		}
-		if i+1 < len(levels) {
+		if i < last {
 			adjusted = append(adjusted, "the error correction was raised to "+string(levels[i+1])+" because the code did not read back")
 		}
 	}

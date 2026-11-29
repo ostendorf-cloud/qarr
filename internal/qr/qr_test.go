@@ -12,7 +12,45 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/ostendorf-cloud/qarr/internal/qr/guided"
 )
+
+func TestParse_fieldErrors(t *testing.T) {
+	t.Parallel()
+
+	_, err := Parse([]byte(`{"v":1,"kind":"wifi","fields":{"ssid":"secret-network\n","password":"short"}}`))
+	var refused guided.Errors
+	if !errors.As(err, &refused) {
+		t.Fatalf("error = %v, want guided field errors", err)
+	}
+	want := guided.Errors{
+		"ssid":     {Code: guided.CodeControl},
+		"password": {Code: guided.CodeTooShort, Min: 8},
+	}
+	if len(refused) != len(want) || refused["ssid"] != want["ssid"] || refused["password"] != want["password"] {
+		t.Fatalf("field errors = %v, want %v", refused, want)
+	}
+	if strings.Contains(err.Error(), "secret-network") || strings.Contains(err.Error(), "short") {
+		t.Fatalf("the error repeats the input: %v", err)
+	}
+}
+
+func TestRender_maxLevel(t *testing.T) {
+	t.Parallel()
+
+	res, err := Render(Config{Text: "x", Style: DefaultStyle(), MaxLevel: "M"})
+	if err != nil || res.Level != "M" {
+		t.Fatalf("Render at M: level %v, error %v", res, err)
+	}
+	if _, err := Render(Config{Text: "x", Style: DefaultStyle(), MaxLevel: "X"}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("an unknown level: error = %v, want ErrInvalid", err)
+	}
+	if _, err := Render(Config{Text: "x", Style: DefaultStyle(), MaxLevel: "L"}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("a level below M: error = %v, want ErrInvalid", err)
+	}
+}
 
 func TestParse(t *testing.T) {
 	t.Parallel()
@@ -53,7 +91,47 @@ func TestParse(t *testing.T) {
 			input: `{"v":1,"kind":"poem","text":"hello"}`,
 			want:  Config{Text: "hello", Style: DefaultStyle()},
 		},
-		{name: "guided kind", input: `{"v":1,"kind":"wifi","fields":{"ssid":"x"}}`, wantErr: ErrGuided},
+		{
+			name:  "a guided kind builds its text from its fields",
+			input: `{"v":1,"kind":"wifi","fields":{"ssid":"Home","security":"WPA","password":"secret123"}}`,
+			want:  Config{Text: "WIFI:T:WPA;S:Home;P:secret123;;", Style: DefaultStyle()},
+		},
+		{
+			name:  "a guided kind beside a text ignores the text, as the page does",
+			input: `{"v":1,"kind":"tel","text":"other","fields":{"number":"+49 (0) 151 123456"}}`,
+			want:  Config{Text: "tel:+49151123456", Style: DefaultStyle()},
+		},
+		{
+			name:  "a guided kind keeps its style",
+			input: `{"v":1,"kind":"tel","fields":{"number":"123"},"style":{"shape":"round","foreground":"#112233"}}`,
+			want:  Config{Text: "tel:123", Style: Style{Shape: ShapeRound, Foreground: "#112233", Background: "#ffffff"}},
+		},
+		{
+			name:  "a field of another type or an unknown field is as if left out",
+			input: `{"v":1,"kind":"wifi","fields":{"ssid":"Home","security":"nopass","password":5,"extra":"x"}}`,
+			want:  Config{Text: "WIFI:T:nopass;S:Home;;", Style: DefaultStyle()},
+		},
+		{
+			name:  "a SEPA code is held at level M",
+			input: `{"v":1,"kind":"sepa","fields":{"name":"Max","iban":"DE89 3704 0044 0532 0130 00"}}`,
+			want: Config{
+				Text:     "BCD\n002\n1\nSCT\n\nMax\nDE89370400440532013000",
+				Style:    DefaultStyle(),
+				MaxLevel: "M",
+			},
+		},
+		{
+			name:  "an appointment is stamped with the clock",
+			input: `{"v":1,"kind":"event","fields":{"title":"Call","start":"2026-12-01T09:00"}}`,
+			want: Config{
+				Text: "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//qarr//EN\r\nBEGIN:VEVENT\r\nUID:4a9e7c12@qarr\r\n" +
+					"DTSTAMP:20261119T100000Z\r\nDTSTART:20261201T090000\r\nSUMMARY:Call\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+				Style: DefaultStyle(),
+			},
+		},
+		{name: "guided fields the page refuses", input: `{"v":1,"kind":"wifi","fields":{"ssid":"x"}}`, wantErr: ErrFields},
+		{name: "a guided kind without fields", input: `{"v":1,"kind":"tel"}`, wantErr: ErrFields},
+		{name: "guided fields that are not an object", input: `{"v":1,"kind":"tel","fields":"+49"}`, wantErr: ErrFields},
 		{name: "unknown version", input: `{"v":2,"text":"hello"}`, wantErr: ErrVersion},
 		{name: "missing version", input: `{"text":"hello"}`, wantErr: ErrVersion},
 		{name: "version as text", input: `{"v":"1","text":"hello"}`, wantErr: ErrVersion},
@@ -68,7 +146,7 @@ func TestParse(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got, err := Parse([]byte(tt.input))
+			got, err := ParseAt([]byte(tt.input), time.Date(2026, time.November, 19, 10, 0, 0, 0, time.UTC))
 			if !errors.Is(err, tt.wantErr) {
 				t.Fatalf("error = %v, want %v", err, tt.wantErr)
 			}

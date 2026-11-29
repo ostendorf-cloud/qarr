@@ -20,6 +20,7 @@ import (
 	"github.com/ostendorf-cloud/govue/logging"
 	"github.com/ostendorf-cloud/govue/ratelimit"
 	"github.com/ostendorf-cloud/qarr/internal/qr"
+	"github.com/ostendorf-cloud/qarr/internal/qr/guided"
 	"github.com/prometheus/client_golang/prometheus"
 )
 
@@ -45,6 +46,9 @@ const (
 	// Codes of refusals govue's api package has no constant for.
 	codeMethodNotAllowed = "method_not_allowed"
 	codeNotAcceptable    = "not_acceptable"
+	// codeInvalidFields is a guided kind whose fields the page would refuse.
+	// Its details hold one entry per field key.
+	codeInvalidFields = "invalid_fields"
 )
 
 const (
@@ -284,9 +288,17 @@ func (a *API) write(w http.ResponseWriter, r *http.Request, res *qr.Result, form
 // carry the input. Anything unclassified is an internal error whose cause is
 // logged and never sent.
 func classify(err error) *govueapi.Error {
+	var refused guided.Errors
 	switch {
-	case errors.Is(err, qr.ErrGuided):
-		return govueapi.New(http.StatusBadRequest, "guided_kind_unsupported", "guided kinds are not supported, send free text")
+	case errors.As(err, &refused):
+		// Fields keyed by the form's field names, each with the page's own
+		// error code and its numbers. Never a value the caller sent.
+		details := make(map[string]any, len(refused))
+		for key, field := range refused {
+			details[key] = field
+		}
+		return govueapi.New(http.StatusBadRequest, codeInvalidFields, "the fields of the guided kind are not valid").
+			WithDetails(details)
 	case errors.Is(err, qr.ErrVersion):
 		return govueapi.New(http.StatusBadRequest, "unsupported_version", "the version of the configuration is not supported")
 	case errors.Is(err, qr.ErrEmpty):

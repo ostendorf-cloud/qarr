@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
@@ -289,6 +290,137 @@ func TestAPI_drawsACode(t *testing.T) {
 	}
 }
 
+func TestAPI_drawsAGuidedKind(t *testing.T) {
+	t.Parallel()
+
+	r := newRig(t, nil, true)
+	tests := []struct {
+		name string
+		body string
+		// want is the text the code reads back as. The appointment carries
+		// the clock, so it is checked by the line that does not.
+		want    string
+		wantHas string
+	}{
+		{
+			name: "wifi",
+			body: `{"v":1,"kind":"wifi","fields":{"ssid":"Home","security":"WPA","password":"secret123"}}`,
+			want: "WIFI:T:WPA;S:Home;P:secret123;;",
+		},
+		{
+			name: "telephone",
+			body: `{"v":1,"kind":"tel","fields":{"number":"+49 (0) 151 123456"}}`,
+			want: "tel:+49151123456",
+		},
+		{
+			name: "contact",
+			body: `{"v":1,"kind":"vcard","fields":{"given":"Anna","family":"Schmidt","phone":"+49 151 1234567"}}`,
+			want: "BEGIN:VCARD\r\nVERSION:3.0\r\nN:Schmidt;Anna;;;\r\nFN:Anna Schmidt\r\nTEL;TYPE=VOICE:+491511234567\r\nEND:VCARD\r\n",
+		},
+		{
+			name:    "appointment",
+			body:    `{"v":1,"kind":"event","fields":{"title":"Call","start":"2026-12-01T09:00"}}`,
+			wantHas: "DTSTART:20261201T090000\r\nSUMMARY:Call\r\n",
+		},
+		{
+			name: "SEPA transfer",
+			body: `{"v":1,"kind":"sepa","fields":{"name":"Max Müller","iban":"DE89 3704 0044 0532 0130 00","amount":"12,5"}}`,
+			want: "BCD\n002\n1\nSCT\n\nMax Müller\nDE89370400440532013000\nEUR12.50",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			// One format per call: the PNG reads back as the text.
+			rec := r.call(t, http.MethodPost, api.CodesPath, tt.body, bearer(r.key))
+			if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/png" {
+				t.Fatalf("PNG: status = %d, type %q, body %.80q", rec.Code, rec.Header().Get("Content-Type"), rec.Body.String())
+			}
+			img, err := png.Decode(rec.Body)
+			if err != nil {
+				t.Fatalf("not a PNG: %v", err)
+			}
+			got, err := qr.Decode(img)
+			if err != nil {
+				t.Fatalf("read back: %v", err)
+			}
+			if tt.want != "" && got != tt.want {
+				t.Fatalf("read back %q, want %q", got, tt.want)
+			}
+			if !strings.Contains(got, tt.wantHas) {
+				t.Fatalf("read back %q, want it to hold %q", got, tt.wantHas)
+			}
+
+			header := bearer(r.key)
+			header.Set("Accept", "image/svg+xml")
+			rec = r.call(t, http.MethodPost, api.CodesPath, tt.body, header)
+			if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/svg+xml" {
+				t.Fatalf("SVG: status = %d, type %q", rec.Code, rec.Header().Get("Content-Type"))
+			}
+		})
+	}
+}
+
+func TestAPI_refusesGuidedFields(t *testing.T) {
+	t.Parallel()
+
+	r := newRig(t, nil, true)
+	const body = `{"v":1,"kind":"wifi","fields":{"ssid":"private-net\n","password":"short"}}`
+	rec := r.call(t, http.MethodPost, api.CodesPath, body, bearer(r.key))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400, body %q", rec.Code, rec.Body.String())
+	}
+	got := decodeError(t, rec)
+	if got.Error.Code != "invalid_fields" {
+		t.Fatalf("code = %q, want invalid_fields", got.Error.Code)
+	}
+	want := map[string]any{
+		"ssid":     map[string]any{"code": "control"},
+		"password": map[string]any{"code": "tooShort", "min": float64(8)},
+	}
+	if !reflect.DeepEqual(got.Error.Details, want) {
+		t.Fatalf("details = %v, want %v", got.Error.Details, want)
+	}
+	// Neither the message nor the details repeat what was sent.
+	for _, secret := range []string{"private-net", "short\""} {
+		if strings.Contains(rec.Body.String(), secret) {
+			t.Fatalf("the reply repeats %q: %q", secret, rec.Body.String())
+		}
+	}
+}
+
+func TestAPI_refusesGuidedFieldsOfEveryKind(t *testing.T) {
+	t.Parallel()
+
+	r := newRig(t, nil, true)
+	tests := []struct {
+		name string
+		body string
+		want map[string]any
+	}{
+		{"wifi", `{"v":1,"kind":"wifi"}`, map[string]any{"ssid": code("required"), "password": code("required")}},
+		{"contact", `{"v":1,"kind":"vcard","fields":{"org":"x"}}`, map[string]any{"given": code("nameRequired"), "family": code("nameRequired")}},
+		{"appointment", `{"v":1,"kind":"event","fields":{"title":"x","start":"2026-12-01T10:00","end":"2026-12-01T09:00"}}`, map[string]any{"end": code("endBeforeStart")}},
+		{"telephone", `{"v":1,"kind":"tel","fields":{"number":"12"}}`, map[string]any{"number": map[string]any{"code": "tooShort", "min": float64(3)}}},
+		{"SEPA transfer", `{"v":1,"kind":"sepa","fields":{"name":"a","iban":"DE89 3704 0044 0532 0130 01"}}`, map[string]any{"iban": code("ibanChecksum")}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			rec := r.call(t, http.MethodPost, api.CodesPath, tt.body, bearer(r.key))
+			got := decodeError(t, rec)
+			if rec.Code != http.StatusBadRequest || got.Error.Code != "invalid_fields" {
+				t.Fatalf("status = %d, code %q, want 400 invalid_fields", rec.Code, got.Error.Code)
+			}
+			if !reflect.DeepEqual(got.Error.Details, tt.want) {
+				t.Fatalf("details = %v, want %v", got.Error.Details, tt.want)
+			}
+		})
+	}
+}
+
+func code(c string) map[string]any { return map[string]any{"code": c} }
+
 func TestAPI_honoursTheStyle(t *testing.T) {
 	t.Parallel()
 
@@ -341,7 +473,8 @@ func TestAPI_refusesARequest(t *testing.T) {
 		{name: "empty body", method: http.MethodPost, body: "", header: plain(), want: http.StatusBadRequest, wantCode: "invalid_configuration"},
 		{name: "unknown version", method: http.MethodPost, body: `{"v":2,"text":"x"}`, header: plain(), want: http.StatusBadRequest, wantCode: "unsupported_version"},
 		{name: "no text", method: http.MethodPost, body: `{"v":1}`, header: plain(), want: http.StatusBadRequest, wantCode: "text_required"},
-		{name: "a guided kind", method: http.MethodPost, body: `{"v":1,"kind":"wifi","fields":{"ssid":"n"}}`, header: plain(), want: http.StatusBadRequest, wantCode: "guided_kind_unsupported"},
+		{name: "a guided kind with a field the page refuses", method: http.MethodPost, body: `{"v":1,"kind":"wifi","fields":{"ssid":"n"}}`, header: plain(), want: http.StatusBadRequest, wantCode: "invalid_fields"},
+		{name: "a guided kind without fields", method: http.MethodPost, body: `{"v":1,"kind":"tel"}`, header: plain(), want: http.StatusBadRequest, wantCode: "invalid_fields"},
 		{name: "modules that do not stand out", method: http.MethodPost, body: `{"v":1,"text":"x","style":{"foreground":"#777777","background":"#888888"}}`, header: plain(), want: http.StatusBadRequest, wantCode: "invalid_configuration"},
 		{name: "a text no code holds", method: http.MethodPost, body: `{"v":1,"text":"` + strings.Repeat("a", 5000) + `"}`, header: plain(), want: http.StatusBadRequest, wantCode: "invalid_configuration"},
 	}
