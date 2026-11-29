@@ -84,19 +84,28 @@ A second surface for scripts. The page never calls it, so every call needs a key
   `not_found` (404), `method_not_allowed` (405), `not_acceptable` (406),
   `unsupported_media_type` (415), `request_too_large` (413), `invalid_argument` (400, a body
   that cannot be read), `internal` (500), and for a refused configuration
-  `guided_kind_unsupported`, `unsupported_version`, `text_required`, `invalid_configuration`
-  (all 400) and `unreadable` (422).
+  `invalid_fields`, `unsupported_version`, `text_required`, `invalid_configuration` (all 400)
+  and `unreadable` (422).
 - There is no batch route yet. The page's CSV batch (100 rows) runs in the browser and calls no
   API. A script that needs more draws one code per call.
 - The body is `application/json`, at most 64 KiB, for example
   `{"v":1,"text":"https://example.com","style":{"shape":"round","foreground":"#0f766e"}}`.
   A field left out takes the page's default.
 - `Accept: image/svg+xml` selects the SVG. `image/png`, `*/*` or no header selects the PNG.
-- Refused with `400`: a guided kind (WiFi, contact, appointment, telephone number, SEPA), which
-  the Go renderer does not draw yet, a version other than 1, an empty text, and a style whose
-  modules do not stand out from the ground (3:1, as on the page). The body is the error shape
-  above and never repeats the request. A code that does not read back at any error correction
-  level is `422`.
+- A guided kind is `"kind"` (`wifi`, `vcard`, `event`, `tel` or `sepa`) with `"fields"`, an object
+  of strings, exactly as in the page address. The text is built from the fields, a `text` beside
+  them is ignored, and one call draws one format. The text is byte equal to the one the page
+  builds from the same fields, apart from the DTSTAMP of an appointment, which is the clock. A
+  SEPA code is drawn at error correction level M, as on the page. Example:
+  `{"v":1,"kind":"wifi","fields":{"ssid":"Home","security":"WPA","password":"correct horse"}}`.
+- Refused with `400`: guided fields the page refuses (`invalid_fields`), a version other than 1,
+  an empty text, and a style whose modules do not stand out from the ground (3:1, as on the
+  page). The body is the error shape above and never repeats the request. `invalid_fields` adds
+  `details`, one entry per refused field with the page's own code and its bound:
+  `{"error":{"code":"invalid_fields","details":{"iban":{"code":"ibanChecksum"}}}}`. The codes are
+  `required`, `nameRequired`, `control`, `tooLong`, `tooLongBytes`, `tooShort`, `format`,
+  `ibanChecksum`, `amountRange`, `endBeforeStart` and `payloadTooBig`. A code that does not read
+  back at any error correction level is `422`.
 - Both renderers decode their own drawing before answering. The Go and the page renderer cannot
   draw identical bytes, so `internal/qr/testdata/agreement` pins that both read back as the same
   text.

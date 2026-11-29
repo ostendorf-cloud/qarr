@@ -135,7 +135,7 @@ the fragment of the page's own address, and decodes it back. See
 
 `web/src/qr/guided` turns a kind and the strings of its form into the text a scanner reads. One
 file per format, each naming its standard in the header comment; `index.ts` holds the kinds, the
-field list of each form (`SPECS`) and `serialize`. Everything is pure and runs in the tab.
+field list of each form (`SPECS`) and `serialize`. Pure, runs in the tab. A Go port serves the API.
 
 - WiFi (ZXing "Barcode Contents", `WIFI:`), vCard 3.0 (RFC 2426), iCalendar VEVENT (RFC 5545),
   `tel:` (RFC 3966) and the EPC QR code for SEPA (EPC069-12, version 002, UTF-8, SCT).
@@ -299,7 +299,7 @@ generation from a CSV file as an archive or a cut-marked PDF sheet.
 
 Not implemented yet, later milestones:
 
-- Guided kinds, logos and a batch route for the API.
+- Logos and a batch route for the API.
 
 ## Deviations
 

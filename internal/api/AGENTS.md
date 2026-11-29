@@ -24,11 +24,20 @@ section "API" for the contract.
   API's own batch limit is still open.
 - `internal/webapp.NewViews` skips `/api/` for the view counter. A new route goes under that
   prefix.
-- `internal/qr` mirrors `web/src/qr` for free text only: the contrast floor, the repair loop
-  from level M, the round and square modules. It draws no logo and no guided kind. The two
-  encoders pick different modes and masks, so the bytes differ. `internal/qr/testdata/agreement`
-  holds configurations and the PNG the page draws for each. `web/src/qr/agreement.test.ts` checks
-  the PNG against the page, `qr_test.go` decodes it and its own with the same text.
+- `internal/qr` mirrors `web/src/qr`: the contrast floor, the repair loop from level M, the
+  round and square modules. It draws no logo. The two encoders pick different modes and masks,
+  so the bytes differ. `internal/qr/testdata/agreement` holds configurations and the PNG the
+  page draws for each. `web/src/qr/agreement.test.ts` checks the PNG against the page,
+  `qr_test.go` decodes it and its own with the same text.
   `QARR_UPDATE_FIXTURES=1 pnpm exec vitest run src/qr/agreement.test.ts` in `web/` rewrites them.
+- `internal/qr/guided` ports `web/src/qr/guided` for the five kinds, one text per call. The text
+  must be byte equal to the page's for equal fields. `testdata/vectors.json` holds cases the
+  page's own `serialize` wrote. `TestAgreement` reads it and so does
+  `web/src/qr/guided/agreement.test.ts`. Running that test in `web/` with `QARR_UPDATE_FIXTURES=1`
+  rewrites it. A change to a web encoder needs the port and the fixture in the same PR.
+- Refused guided fields answer `400 invalid_fields`. `details` maps a field key to
+  `{code, min?, max?}`, the page's own codes, and never holds an input value. A SEPA code is held
+  at level M (`Config.MaxLevel`), as on the page. The DTSTAMP of an appointment is the clock,
+  `qr.ParseAt` takes it for a test.
 - `Decode` is told the text is UTF-8. Without that gozxing guesses a charset and misreads mixed
   scripts.
