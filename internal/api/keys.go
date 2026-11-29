@@ -13,7 +13,13 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"strings"
+	"unicode/utf8"
 )
+
+// MinKeyLength is the fewest characters a key may have. A key made from 32
+// random bytes, for example `openssl rand -base64 32`, has 44.
+const MinKeyLength = 32
 
 // ErrDigest is returned for a stored key digest that is not 64 hex digits.
 var ErrDigest = errors.New("api: a key digest is the 64 hex digits of a SHA-256 hash")
@@ -21,12 +27,19 @@ var ErrDigest = errors.New("api: a key digest is the 64 hex digits of a SHA-256 
 // ErrDuplicate is returned when two stored digests are the same.
 var ErrDuplicate = errors.New("api: a key digest is listed twice")
 
-// idLength is how many hex digits of a digest name its key in logs, metrics
-// and the rate limiter. A digest is a one way function of a key that is long
-// and random, so a prefix tells nobody anything about the key, and eight
-// digits tell two keys apart.
-const idLength = 8
+// ErrKeyShort is returned for a key under MinKeyLength characters.
+var ErrKeyShort = errors.New("api: a key has fewer than 32 characters")
 
+// ErrKeyCharacters is returned for a key with a character a client cannot
+// send in an Authorization header: anything but printable ASCII.
+var ErrKeyCharacters = errors.New("api: a key holds only printable ASCII characters, no spaces")
+
+// ErrNoKeys is returned when a list of keys holds no key.
+var ErrNoKeys = errors.New("api: the list of keys is empty")
+
+// entry is one key of the set. The id is the full digest in hex: it is a
+// one way function of the key and it keys the rate limiter, so two keys can
+// never share a bucket. It never leaves the process.
 type entry struct {
 	digest [sha256.Size]byte
 	id     string
@@ -64,9 +77,40 @@ func NewKeys(digests []string) (*Keys, error) {
 			return nil, fmt.Errorf("entry %d: %w", i+1, ErrDuplicate)
 		}
 		seen[d] = true
-		k.entries = append(k.entries, entry{digest: d, id: hex.EncodeToString(d[:])[:idLength]})
+		k.entries = append(k.entries, entry{digest: d, id: hex.EncodeToString(d[:])})
 	}
 	return k, nil
+}
+
+// ParseKeys builds the set from a list of keys in clear text, separated by
+// commas or line breaks, as an operator keeps them in a Secret. A key is
+// hashed at once and the text is not kept. Surrounding white space and empty
+// entries are dropped. A key under MinKeyLength characters, a key with a
+// character that is not printable ASCII, a key listed twice and a list with no
+// key at all are errors that name the position of the entry, counted from 1
+// over the entries that are not empty, and never repeat the key.
+func ParseKeys(list string) (*Keys, error) {
+	var digests []string
+	for _, text := range strings.FieldsFunc(list, func(r rune) bool { return r == ',' || r == '\n' || r == '\r' }) {
+		text = strings.TrimSpace(text)
+		if text == "" {
+			continue
+		}
+		position := len(digests) + 1
+		for _, r := range text {
+			if r <= ' ' || r > '~' {
+				return nil, fmt.Errorf("entry %d: %w", position, ErrKeyCharacters)
+			}
+		}
+		if utf8.RuneCountInString(text) < MinKeyLength {
+			return nil, fmt.Errorf("entry %d: %w", position, ErrKeyShort)
+		}
+		digests = append(digests, Digest(text))
+	}
+	if len(digests) == 0 {
+		return nil, ErrNoKeys
+	}
+	return NewKeys(digests)
 }
 
 // Len is the number of keys in the set.
