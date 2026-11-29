@@ -36,6 +36,21 @@ const (
 	mimeJSON = "application/json"
 )
 
+const (
+	// CallsPerMinute is how many calls one key may make in a minute, and how
+	// many it may make at once from a full bucket.
+	CallsPerMinute = 60
+	// minLimiterKeys keeps the limiter from being built with no room at all
+	// for a closed API.
+	minLimiterKeys = 1
+)
+
+// NewLimiter returns the per key limiter of the API. It has room for every
+// key of the set, so no key's bucket is evicted for another's.
+func NewLimiter(keys *Keys) *ratelimit.Limiter {
+	return ratelimit.New(CallsPerMinute, time.Minute, max(keys.Len(), minLimiterKeys))
+}
+
 // Options is what an API is built from.
 type Options struct {
 	// Keys is the set of keys that may call. A nil or empty set closes the

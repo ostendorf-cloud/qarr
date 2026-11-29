@@ -140,8 +140,43 @@ func TestAPI_closedWithoutKeys(t *testing.T) {
 			t.Fatalf("status = %d, want 401 for every caller of a closed API", rec.Code)
 		}
 	}
-	if !strings.Contains(r.logs.String(), "closed") {
-		t.Fatalf("no start line says the API is closed: %q", r.logs.String())
+	// Said once at start, not once per refused call.
+	if got := strings.Count(r.logs.String(), "closed"); got != 1 {
+		t.Fatalf("the log says the API is closed %d times, want once: %q", got, r.logs.String())
+	}
+}
+
+func TestNewLimiter(t *testing.T) {
+	t.Parallel()
+
+	keys, err := api.NewKeys([]string{api.Digest(newKey(t)), api.Digest(newKey(t))})
+	if err != nil {
+		t.Fatalf("NewKeys: %v", err)
+	}
+	tests := []struct {
+		name string
+		keys *api.Keys
+	}{
+		{name: "two keys", keys: keys},
+		{name: "no keys", keys: nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			limiter := api.NewLimiter(tt.keys)
+			for i := range api.CallsPerMinute {
+				if ok, _ := limiter.Take("id"); !ok {
+					t.Fatalf("call %d of %d was refused", i+1, api.CallsPerMinute)
+				}
+			}
+			if ok, wait := limiter.Take("id"); ok || wait <= 0 {
+				t.Fatalf("the call over the limit: allowed = %v, wait = %v, want refused with a wait", ok, wait)
+			}
+			if ok, _ := limiter.Take("other"); !ok {
+				t.Fatal("one key's calls used up another key's")
+			}
+		})
 	}
 }
 

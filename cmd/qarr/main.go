@@ -85,7 +85,12 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("qarr: %w", err)
 	}
-	surface, err := api.New(api.Options{Keys: keys, Registry: metricsRegistry, Logger: logger})
+	surface, err := api.New(api.Options{
+		Keys:     keys,
+		Limiter:  api.NewLimiter(keys),
+		Registry: metricsRegistry,
+		Logger:   logger,
+	})
 	if err != nil {
 		return fmt.Errorf("qarr: %w", err)
 	}
