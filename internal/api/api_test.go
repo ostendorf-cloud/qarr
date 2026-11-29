@@ -10,10 +10,14 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
 
+	govueapi "github.com/ostendorf-cloud/govue/api"
+	"github.com/ostendorf-cloud/govue/clientip"
+	"github.com/ostendorf-cloud/govue/middleware"
 	"github.com/ostendorf-cloud/govue/ratelimit"
 	"github.com/ostendorf-cloud/qarr/internal/api"
 	"github.com/ostendorf-cloud/qarr/internal/qr"
@@ -22,46 +26,73 @@ import (
 
 const goodBody = `{"v":1,"text":"https://example.test/a?b=c"}`
 
-// rig is an API behind a real mux, with its logs and metrics in reach.
+// rig is an API behind a real mux and govue's RequestID, with its logs and
+// metrics in reach.
 type rig struct {
 	handler http.Handler
 	key     string
 	other   string
 	logs    *bytes.Buffer
 	reg     *prometheus.Registry
-	limiter *ratelimit.Limiter
+	surface *api.API
+}
+
+// rigOptions is what a test changes about the API of a rig.
+type rigOptions struct {
+	limiter  *ratelimit.Limiter
+	failures *ratelimit.Limiter
+	resolver *clientip.Resolver
+	noKeys   bool
 }
 
 func newRig(t *testing.T, limiter *ratelimit.Limiter, withKeys bool) *rig {
 	t.Helper()
-	r := &rig{key: newKey(t), other: newKey(t), logs: &bytes.Buffer{}, reg: prometheus.NewRegistry(), limiter: limiter}
+	return newRigWith(t, rigOptions{limiter: limiter, noKeys: !withKeys})
+}
+
+func newRigWith(t *testing.T, o rigOptions) *rig {
+	t.Helper()
+	r := &rig{key: newKey(t), other: newKey(t), logs: &bytes.Buffer{}, reg: prometheus.NewRegistry()}
 	var digests []string
-	if withKeys {
+	if !o.noKeys {
 		digests = []string{api.Digest(r.key), api.Digest(r.other)}
 	}
 	keys, err := api.NewKeys(digests)
 	if err != nil {
 		t.Fatalf("NewKeys: %v", err)
 	}
+	logger := slog.New(slog.NewJSONHandler(r.logs, nil))
 	a, err := api.New(api.Options{
-		Keys:     keys,
-		Limiter:  limiter,
-		Registry: r.reg,
-		Logger:   slog.New(slog.NewJSONHandler(r.logs, nil)),
+		Keys:           keys,
+		Limiter:        o.limiter,
+		FailureLimiter: o.failures,
+		ClientIP:       o.resolver,
+		Registry:       r.reg,
+		Logger:         logger,
 	})
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
+	r.surface = a
 	mux := http.NewServeMux()
 	a.Register(mux)
-	r.handler = mux
+	r.handler = middleware.Chain(mux, middleware.Recover(logger), middleware.RequestID(logger))
 	return r
 }
 
 // call sends a request and returns the recorded answer.
 func (r *rig) call(t *testing.T, method, target, body string, header http.Header) *httptest.ResponseRecorder {
 	t.Helper()
+	return r.callFrom(t, "", method, target, body, header)
+}
+
+// callFrom is call from a client address, "" for the default of httptest.
+func (r *rig) callFrom(t *testing.T, remote, method, target, body string, header http.Header) *httptest.ResponseRecorder {
+	t.Helper()
 	req := httptest.NewRequestWithContext(t.Context(), method, target, strings.NewReader(body))
+	if remote != "" {
+		req.RemoteAddr = remote
+	}
 	for name, values := range header {
 		req.Header[name] = values
 	}
@@ -74,15 +105,36 @@ func bearer(key string) http.Header {
 	return http.Header{"Authorization": {"Bearer " + key}, "Content-Type": {"application/json"}}
 }
 
-func errorCode(t *testing.T, rec *httptest.ResponseRecorder) string {
+// envelope is govue's one error shape.
+type envelope struct {
+	Error struct {
+		Code      string         `json:"code"`
+		Message   string         `json:"message"`
+		Details   map[string]any `json:"details"`
+		RequestID string         `json:"request_id"`
+	} `json:"error"`
+}
+
+func decodeError(t *testing.T, rec *httptest.ResponseRecorder) envelope {
 	t.Helper()
-	var body struct {
-		Error string `json:"error"`
-	}
+	var body envelope
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatalf("the error body is not JSON: %v", err)
 	}
-	return body.Error
+	return body
+}
+
+func errorCode(t *testing.T, rec *httptest.ResponseRecorder) string {
+	t.Helper()
+	return decodeError(t, rec).Error.Code
+}
+
+var requestIDField = regexp.MustCompile(`"request_id":"[^"]+"`)
+
+// withoutRequestID is an error body with the one field that differs between
+// two requests removed, so two refusals can be compared byte for byte.
+func withoutRequestID(rec *httptest.ResponseRecorder) string {
+	return requestIDField.ReplaceAllString(rec.Body.String(), `"request_id":""`)
 }
 
 func TestAPI_refusesWithoutAValidKey(t *testing.T) {
@@ -113,18 +165,19 @@ func TestAPI_refusesWithoutAValidKey(t *testing.T) {
 			t.Errorf("%s: status = %d, want 401", tt.name, rec.Code)
 			continue
 		}
-		if code := errorCode(t, rec); code != "unauthorized" {
+		if code := errorCode(t, rec); code != govueapi.CodeUnauthenticated {
 			t.Errorf("%s: code = %q", tt.name, code)
 		}
 		if rec.Header().Get("WWW-Authenticate") != "Bearer" {
 			t.Errorf("%s: no Bearer challenge", tt.name)
 		}
-		// A missing and a wrong key must look the same to the caller.
+		// A missing and a wrong key must look the same to the caller. Only
+		// the id of the request differs.
 		if want == nil {
 			want = rec
 			continue
 		}
-		if rec.Body.String() != want.Body.String() || rec.Header().Get("Content-Type") != want.Header().Get("Content-Type") {
+		if withoutRequestID(rec) != withoutRequestID(want) || rec.Header().Get("Content-Type") != want.Header().Get("Content-Type") {
 			t.Errorf("%s: answers differently from %s", tt.name, tests[0].name)
 		}
 	}
@@ -279,11 +332,11 @@ func TestAPI_refusesARequest(t *testing.T) {
 	}{
 		{name: "GET", method: http.MethodGet, header: plain(), want: http.StatusMethodNotAllowed, wantCode: "method_not_allowed"},
 		{name: "PUT", method: http.MethodPut, body: goodBody, header: plain(), want: http.StatusMethodNotAllowed, wantCode: "method_not_allowed"},
-		{name: "no content type", method: http.MethodPost, body: goodBody, header: http.Header{"Authorization": bearer(r.key)["Authorization"]}, want: http.StatusUnsupportedMediaType, wantCode: "json_required"},
-		{name: "form content type", method: http.MethodPost, body: goodBody, header: withType("application/x-www-form-urlencoded"), want: http.StatusUnsupportedMediaType, wantCode: "json_required"},
+		{name: "no content type", method: http.MethodPost, body: goodBody, header: http.Header{"Authorization": bearer(r.key)["Authorization"]}, want: http.StatusUnsupportedMediaType, wantCode: govueapi.CodeUnsupportedMediaType},
+		{name: "form content type", method: http.MethodPost, body: goodBody, header: withType("application/x-www-form-urlencoded"), want: http.StatusUnsupportedMediaType, wantCode: govueapi.CodeUnsupportedMediaType},
 		{name: "json with a charset", method: http.MethodPost, body: goodBody, header: withType("application/json; charset=utf-8"), want: http.StatusOK},
-		{name: "html wanted", method: http.MethodPost, body: goodBody, header: withAccept("text/html"), want: http.StatusNotAcceptable, wantCode: "png_or_svg_only"},
-		{name: "body too large", method: http.MethodPost, body: `{"v":1,"text":"` + strings.Repeat("a", 70<<10) + `"}`, header: plain(), want: http.StatusRequestEntityTooLarge, wantCode: "too_large"},
+		{name: "html wanted", method: http.MethodPost, body: goodBody, header: withAccept("text/html"), want: http.StatusNotAcceptable, wantCode: "not_acceptable"},
+		{name: "body too large", method: http.MethodPost, body: `{"v":1,"text":"` + strings.Repeat("a", 70<<10) + `"}`, header: plain(), want: http.StatusRequestEntityTooLarge, wantCode: govueapi.CodeRequestTooLarge},
 		{name: "not json", method: http.MethodPost, body: "nope", header: plain(), want: http.StatusBadRequest, wantCode: "invalid_configuration"},
 		{name: "empty body", method: http.MethodPost, body: "", header: plain(), want: http.StatusBadRequest, wantCode: "invalid_configuration"},
 		{name: "unknown version", method: http.MethodPost, body: `{"v":2,"text":"x"}`, header: plain(), want: http.StatusBadRequest, wantCode: "unsupported_version"},
@@ -321,7 +374,7 @@ func TestAPI_unknownPathBehindAKey(t *testing.T) {
 
 	r := newRig(t, nil, true)
 	rec := r.call(t, http.MethodGet, "/api/v1/nothing", "", bearer(r.key))
-	if rec.Code != http.StatusNotFound || errorCode(t, rec) != "not_found" {
+	if rec.Code != http.StatusNotFound || errorCode(t, rec) != govueapi.CodeNotFound {
 		t.Fatalf("status = %d, want 404 not_found", rec.Code)
 	}
 }
@@ -340,7 +393,7 @@ func TestAPI_limitsPerKey(t *testing.T) {
 		}
 	}
 	rec := r.call(t, http.MethodPost, api.CodesPath, goodBody, bearer(r.key))
-	if rec.Code != http.StatusTooManyRequests || errorCode(t, rec) != "rate_limited" {
+	if rec.Code != http.StatusTooManyRequests || errorCode(t, rec) != govueapi.CodeTooManyRequests {
 		t.Fatalf("third call: status = %d, want 429", rec.Code)
 	}
 	if rec.Header().Get("Retry-After") == "" {

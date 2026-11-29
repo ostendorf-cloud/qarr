@@ -16,6 +16,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/ostendorf-cloud/govue/clientip"
 	"github.com/ostendorf-cloud/govue/health"
 	"github.com/ostendorf-cloud/govue/httpserver"
 	"github.com/ostendorf-cloud/govue/metrics"
@@ -78,18 +79,17 @@ func run() error {
 		return fmt.Errorf("qarr: %w", err)
 	}
 
-	// No setting names a key yet, so the set is empty and the API refuses
-	// every request. Where keys come from is an open decision, see the
-	// issue. The page never calls the API, so it is unaffected.
-	keys, err := api.NewKeys(nil)
-	if err != nil {
-		return fmt.Errorf("qarr: %w", err)
-	}
+	// Without API_KEYS or API_KEYS_FILE the set is empty and the API refuses
+	// every request, and api.New says so in one log line. The page never
+	// calls the API, so it is unaffected.
+	keys := cfg.APIKeys
 	surface, err := api.New(api.Options{
-		Keys:     keys,
-		Limiter:  api.NewLimiter(keys),
-		Registry: metricsRegistry,
-		Logger:   logger,
+		Keys:           keys,
+		Limiter:        api.NewLimiter(keys),
+		FailureLimiter: api.NewFailureLimiter(),
+		ClientIP:       clientip.NewResolver(cfg.TrustedProxies),
+		Registry:       metricsRegistry,
+		Logger:         logger,
 	})
 	if err != nil {
 		return fmt.Errorf("qarr: %w", err)

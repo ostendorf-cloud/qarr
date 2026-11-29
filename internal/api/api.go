@@ -4,17 +4,20 @@
 package api
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"log/slog"
+	"math"
 	"mime"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
+	govueapi "github.com/ostendorf-cloud/govue/api"
+	"github.com/ostendorf-cloud/govue/clientip"
+	"github.com/ostendorf-cloud/govue/logging"
 	"github.com/ostendorf-cloud/govue/ratelimit"
 	"github.com/ostendorf-cloud/qarr/internal/qr"
 	"github.com/prometheus/client_golang/prometheus"
@@ -34,6 +37,14 @@ const (
 	mimePNG  = "image/png"
 	mimeSVG  = "image/svg+xml"
 	mimeJSON = "application/json"
+
+	// svgCSP lets an SVG opened on its own address run nothing and load
+	// nothing.
+	svgCSP = "default-src 'none'; sandbox"
+
+	// Codes of refusals govue's api package has no constant for.
+	codeMethodNotAllowed = "method_not_allowed"
+	codeNotAcceptable    = "not_acceptable"
 )
 
 const (
@@ -43,12 +54,27 @@ const (
 	// minLimiterKeys keeps the limiter from being built with no room at all
 	// for a closed API.
 	minLimiterKeys = 1
+
+	// FailedAttemptsPerMinute is how many calls with a missing or a wrong key
+	// one client address may make in a minute, and how many it may make at
+	// once from a full bucket. A key a caller holds is never counted here.
+	FailedAttemptsPerMinute = 10
+	// FailedAttemptAddresses caps how many client addresses the limiter of
+	// failed attempts tracks. A flood of distinct addresses evicts old buckets
+	// at the cap instead of growing the map, see govue's ratelimit.
+	FailedAttemptAddresses = 10_000
 )
 
 // NewLimiter returns the per key limiter of the API. It has room for every
 // key of the set, so no key's bucket is evicted for another's.
 func NewLimiter(keys *Keys) *ratelimit.Limiter {
 	return ratelimit.New(CallsPerMinute, time.Minute, max(keys.Len(), minLimiterKeys))
+}
+
+// NewFailureLimiter returns the limiter of failed key attempts, one bucket per
+// client address. Its map is capped at FailedAttemptAddresses.
+func NewFailureLimiter() *ratelimit.Limiter {
+	return ratelimit.New(FailedAttemptsPerMinute, time.Minute, FailedAttemptAddresses)
 }
 
 // Options is what an API is built from.
@@ -58,24 +84,47 @@ type Options struct {
 	Keys *Keys
 	// Limiter limits calls per key. Nil means no limit.
 	Limiter *ratelimit.Limiter
+	// FailureLimiter limits the calls with a missing or a wrong key per client
+	// address. Nil means no limit. See NewFailureLimiter.
+	FailureLimiter *ratelimit.Limiter
+	// ClientIP resolves the client address for FailureLimiter. Behind a
+	// reverse proxy it must trust that proxy, or every caller shares the
+	// proxy's address and one bad caller locks out the failed attempts of all
+	// of them. Nil resolves to the TCP peer.
+	ClientIP *clientip.Resolver
 	// Registry receives the API's own metrics. Nil registers none.
 	Registry prometheus.Registerer
-	// Logger receives one line at start and a line per server side failure.
-	// It never receives a key, a digest or the text of a request.
+	// Logger receives the line at start. A server side failure is logged
+	// through the logger of the request, which carries its request id. It
+	// never receives a key, a digest or the text of a request.
 	Logger *slog.Logger
 }
 
 // API serves the routes of the second surface.
 type API struct {
-	keys    *Keys
-	limiter *ratelimit.Limiter
-	logger  *slog.Logger
-	m       *metricSet
+	keys     *Keys
+	limiter  *ratelimit.Limiter
+	failures *ratelimit.Limiter
+	clients  *clientip.Resolver
+	logger   *slog.Logger
+	m        *metricSet
+	// render draws a configuration. It is a field so a test can make it fail.
+	render func(qr.Config) (*qr.Result, error)
 }
 
 // New builds an API and says in one log line whether it is open.
 func New(opts Options) (*API, error) {
-	a := &API{keys: opts.Keys, limiter: opts.Limiter, logger: opts.Logger}
+	a := &API{
+		keys:     opts.Keys,
+		limiter:  opts.Limiter,
+		failures: opts.FailureLimiter,
+		clients:  opts.ClientIP,
+		logger:   opts.Logger,
+		render:   qr.Render,
+	}
+	if a.clients == nil {
+		a.clients = clientip.NewResolver(nil)
+	}
 	if a.logger == nil {
 		a.logger = slog.New(slog.DiscardHandler)
 	}
@@ -99,31 +148,58 @@ func New(opts Options) (*API, error) {
 // does not tell a caller without a key what exists.
 func (a *API) Register(mux *http.ServeMux) {
 	mux.Handle(CodesPath, a.observe(a.gate(http.HandlerFunc(a.codes))))
-	mux.Handle(PathPrefix, a.observe(a.gate(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		writeError(w, http.StatusNotFound, "not_found")
+	mux.Handle(PathPrefix, a.observe(a.gate(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fail(w, r, govueapi.NotFound("unknown endpoint"))
 	}))))
 }
 
 // gate refuses a request with no valid key, then one over the limit of its
-// key. A missing and a wrong key are answered the same way, byte for byte.
+// key. A missing and a wrong key are answered the same way, byte for byte
+// apart from the request id, until the failed attempts of the client address
+// are used up.
+//
+// The failed attempts are counted per client address and only for a caller
+// that holds no valid key, so a key spends nothing from that budget and a
+// caller with a key is never refused for what another caller at the same
+// address did. The key is checked before the budget on purpose. An answer of
+// 429 for a wrong key and the call itself for a right one tells nothing a
+// caller could use: a key is at least MinKeyLength characters.
 func (a *API) gate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		id, ok := a.keys.Lookup(bearer(r))
 		if !ok {
-			w.Header().Set("WWW-Authenticate", "Bearer")
-			writeError(w, http.StatusUnauthorized, "unauthorized")
+			a.refuseKey(w, r)
 			return
 		}
 		if a.limiter != nil {
 			if allowed, wait := a.limiter.Take(id); !allowed {
-				seconds := int(wait/time.Second) + 1
-				w.Header().Set("Retry-After", strconv.Itoa(seconds))
-				writeError(w, http.StatusTooManyRequests, "rate_limited")
+				fail(w, r, govueapi.TooManyRequests(wholeSeconds(wait)))
 				return
 			}
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// refuseKey answers a call with no valid key: 401, or 429 once the client
+// address has used up its failed attempts.
+func (a *API) refuseKey(w http.ResponseWriter, r *http.Request) {
+	if a.failures != nil {
+		address := clientip.Key(a.clients.Resolve(r))
+		if allowed, wait := a.failures.Take(address); !allowed {
+			fail(w, r, govueapi.TooManyRequests(wholeSeconds(wait)))
+			return
+		}
+	}
+	w.Header().Set("WWW-Authenticate", "Bearer")
+	fail(w, r, govueapi.Unauthenticated("a valid API key is required"))
+}
+
+// wholeSeconds rounds a wait up to whole seconds, so a caller that waits
+// exactly that long is not turned away again. govue's Retry-After rounds
+// down.
+func wholeSeconds(wait time.Duration) time.Duration {
+	return time.Duration(math.Ceil(wait.Seconds())) * time.Second
 }
 
 // bearer returns the key of an "Authorization: Bearer <key>" header, or "".
@@ -140,16 +216,16 @@ func bearer(r *http.Request) string {
 func (a *API) codes(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		w.Header().Set("Allow", http.MethodPost)
-		writeError(w, http.StatusMethodNotAllowed, "method_not_allowed")
+		fail(w, r, govueapi.New(http.StatusMethodNotAllowed, codeMethodNotAllowed, "use POST"))
 		return
 	}
 	if media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || media != mimeJSON {
-		writeError(w, http.StatusUnsupportedMediaType, "json_required")
+		fail(w, r, govueapi.New(http.StatusUnsupportedMediaType, govueapi.CodeUnsupportedMediaType, "content type must be application/json"))
 		return
 	}
 	format, ok := negotiate(r.Header.Get("Accept"))
 	if !ok {
-		writeError(w, http.StatusNotAcceptable, "png_or_svg_only")
+		fail(w, r, govueapi.New(http.StatusNotAcceptable, codeNotAcceptable, "Accept must allow image/png or image/svg+xml"))
 		return
 	}
 
@@ -157,40 +233,38 @@ func (a *API) codes(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		var tooBig *http.MaxBytesError
 		if errors.As(err, &tooBig) {
-			writeError(w, http.StatusRequestEntityTooLarge, "too_large")
+			fail(w, r, govueapi.New(http.StatusRequestEntityTooLarge, govueapi.CodeRequestTooLarge,
+				fmt.Sprintf("body must be at most %d bytes", maxBody)))
 			return
 		}
-		writeError(w, http.StatusBadRequest, "unreadable_body")
+		fail(w, r, govueapi.Invalid("the request body could not be read"))
 		return
 	}
 	cfg, err := qr.Parse(body)
 	if err == nil {
 		var res *qr.Result
-		if res, err = qr.Render(cfg); err == nil {
-			a.write(w, res, format)
+		if res, err = a.render(cfg); err == nil {
+			a.write(w, r, res, format)
 			return
 		}
 	}
-	status, code := classify(err)
-	if status == http.StatusInternalServerError {
-		a.logger.Error("the API could not draw a code", "error", err)
-	}
-	writeError(w, status, code)
+	fail(w, r, classify(err))
 }
 
 // write sends the drawn code in the negotiated format.
-func (a *API) write(w http.ResponseWriter, res *qr.Result, format string) {
+func (a *API) write(w http.ResponseWriter, r *http.Request, res *qr.Result, format string) {
 	var body []byte
 	switch format {
 	case mimeSVG:
 		body = []byte(res.SVG())
-		// An SVG opened on its own address must run no script.
-		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox")
+		// An SVG opened on its own address must run no script. It has no
+		// style element and no style attribute, so nothing needs
+		// style-src: TestAPI_svgNeedsNoInlineStyle parses it to keep it so.
+		w.Header().Set("Content-Security-Policy", svgCSP)
 	default:
 		png, err := res.PNG()
 		if err != nil {
-			a.logger.Error("the API could not encode a code", "error", err)
-			writeError(w, http.StatusInternalServerError, "internal")
+			fail(w, r, govueapi.Internal(fmt.Errorf("encode png: %w", err)))
 			return
 		}
 		body = png
@@ -205,22 +279,24 @@ func (a *API) write(w http.ResponseWriter, res *qr.Result, format string) {
 	}
 }
 
-// classify maps an error of qr onto a status and a stable code. The code
-// never carries the input.
-func classify(err error) (int, string) {
+// classify maps an error of qr onto an error of govue's envelope, with a
+// stable code of its own for each refusal. The code and the message never
+// carry the input. Anything unclassified is an internal error whose cause is
+// logged and never sent.
+func classify(err error) *govueapi.Error {
 	switch {
 	case errors.Is(err, qr.ErrGuided):
-		return http.StatusBadRequest, "guided_kind_unsupported"
+		return govueapi.New(http.StatusBadRequest, "guided_kind_unsupported", "guided kinds are not supported, send free text")
 	case errors.Is(err, qr.ErrVersion):
-		return http.StatusBadRequest, "unsupported_version"
+		return govueapi.New(http.StatusBadRequest, "unsupported_version", "the version of the configuration is not supported")
 	case errors.Is(err, qr.ErrEmpty):
-		return http.StatusBadRequest, "text_required"
+		return govueapi.New(http.StatusBadRequest, "text_required", "the configuration has no text to encode")
 	case errors.Is(err, qr.ErrInvalid):
-		return http.StatusBadRequest, "invalid_configuration"
+		return govueapi.New(http.StatusBadRequest, "invalid_configuration", "the configuration is not valid")
 	case errors.Is(err, qr.ErrUnreadable):
-		return http.StatusUnprocessableEntity, "unreadable"
+		return govueapi.New(http.StatusUnprocessableEntity, "unreadable", "no error correction level gives a code that reads back")
 	default:
-		return http.StatusInternalServerError, "internal"
+		return govueapi.Internal(err)
 	}
 }
 
@@ -246,15 +322,15 @@ func negotiate(accept string) (string, bool) {
 	return "", false
 }
 
-func writeError(w http.ResponseWriter, status int, code string) {
-	h := w.Header()
-	h.Set("Content-Type", mimeJSON)
-	h.Set("Cache-Control", "no-store")
-	h.Set("X-Content-Type-Options", "nosniff")
-	w.WriteHeader(status)
-	// The body is a map of two fixed strings, so it cannot fail to encode,
-	// and a client that went away is not worth a line.
-	_ = json.NewEncoder(w).Encode(map[string]string{"error": code})
+// fail answers in govue's one error shape, the same one its Recover answers a
+// panic in. A server side failure is logged first, through the logger of the
+// request so the line carries the request id the answer carries.
+func fail(w http.ResponseWriter, r *http.Request, err *govueapi.Error) {
+	if err.Status >= http.StatusInternalServerError {
+		logging.FromContext(r.Context()).ErrorContext(r.Context(), "the API could not answer a request", "error", err)
+	}
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	govueapi.WriteError(w, r, err)
 }
 
 // metricSet is the API's own metrics, apart from anything the page counts.
