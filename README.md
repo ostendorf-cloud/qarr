@@ -33,6 +33,8 @@ and metrics on a second, administrative listener, never on the public one.
 | `SITE_URL` | Public origin without path: canonical and hreflang links, sitemap and the Umami hostname (its bare host) | `https://qarr.de` |
 | `TRUSTED_PROXIES` | Comma separated CIDRs of the proxies in front of qarr; without them, behind a proxy, no view is counted | unset |
 | `API_KEYS`, `API_KEYS_FILE` | The API keys, or the path of a file holding them. One key or several, one per line or separated by commas, each at least 32 characters. Not both. See "API" | unset, the API is closed |
+| `MCP_TOKENS_FILE` | Path of a file holding the MCP tokens, one line each: `name scope expires sha256`. See "MCP" | unset, the MCP endpoint is closed |
+| `MCP_ORIGINS` | Comma separated browser origins (`scheme://host[:port]`) that may call the MCP endpoint | unset, no browser page |
 | `UMAMI_TIMEOUT`, `UMAMI_QUEUE_SIZE` | Optional govue settings: post timeout and queue size | `5s`, `256` |
 | `LOGOS_DIR` | Directory of preset logo pictures. Not together with a bucket | unset |
 | `LOGOS_S3_ENDPOINT` | Base URL of the S3 compatible service. Required with a bucket | unset |
@@ -117,6 +119,48 @@ A second surface for scripts. The page never calls it, so every call needs a key
   count the API apart from the page.
 - Without a key setting a server answers `401` to every API call and says so once at startup.
   With one it says once how many keys it holds, never which.
+
+## MCP
+
+An agent can make codes through the Model Context Protocol at `POST /api/v1/mcp` (ADR 0005). The
+endpoint is stateless and answers one JSON body per call. qarr stores nothing: no code, no text, no
+token. An agent skill that explains the tools is in [`skills/qarr/SKILL.md`](skills/qarr/SKILL.md).
+
+| Tool | Scope | Purpose |
+| --- | --- | --- |
+| `list_guided_kinds` | `read` | The guided kinds (`wifi`, `vcard`, `event`, `tel`, `sepa`), their fields and defaults |
+| `create_code` | `write` | One code as a PNG or an SVG |
+| `create_codes` | `write` | Up to 20 codes in one call, in order, all or nothing |
+
+- The token goes in `Authorization: Bearer <token>`. `write` covers `read`. A missing, an unknown,
+  and an expired token get `401`.
+- Tokens come from the file named by `MCP_TOKENS_FILE`, mounted from a Secret. A line is
+  `name scope expires sha256`, for example `agent write 2027-06-30T00:00:00Z <64 hex digits>`.
+  The scope is `read` or `write`, the expiry is RFC 3339 and the hash is the SHA-256 of the whole
+  token, `qarr_` included. The server never holds a token, only its hash. Lines starting with `#`
+  are comments. A name is 1 to 64 characters of `A-Za-z0-9._-` and is unique. An invalid file
+  stops the start with an error that names the line and never repeats a value. Tokens are static:
+  edit the file, then restart.
+- Mint a token and its line with standard tools. The first line prints the token for you to hand
+  to the agent, the second prints the line for the file. The token is not stored anywhere else.
+
+  ```sh
+  t="qarr_$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n')"
+  echo "token: $t"; echo "line:  agent write 2027-06-30T00:00:00Z $(printf %s "$t" | openssl dgst -sha256 -r | cut -d' ' -f1)"
+  ```
+
+- A browser page may call only from an origin in `MCP_ORIGINS`. A request with no `Origin` header
+  is not from a page and passes to the token check. Any other origin gets `403`.
+- A failed token spends from the same budget as a failed API key (10 a minute per client address,
+  then `429`), and a valid token may make 60 calls a minute. A call of `create_codes` costs one of
+  them. Behind a proxy set `TRUSTED_PROXIES`.
+- The audit is one log line per call: the token name, the tool and the outcome (`ok`, `ok:<n>`,
+  `denied` or `refused:<code>`). It never holds a token, a text or a client address. The server
+  refuses to start with tokens at a log level above `info`.
+- A refused code answers the tool error with the code of the API (`invalid_fields`, `text_required`,
+  `invalid_configuration`) or one of `unsupported_format`, `no_codes`, `too_many_codes`,
+  `invalid_codes` and `permission_denied`. It never repeats the request.
+- With no `MCP_TOKENS_FILE` the endpoint answers `401` to every call and says so once at startup.
 
 ## Privacy and page view counting
 
