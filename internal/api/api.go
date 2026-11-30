@@ -263,7 +263,7 @@ func (a *API) codes(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	fail(w, r, classify(err))
+	fail(w, r, Classify(err))
 }
 
 // write sends the drawn code in the negotiated format.
@@ -294,11 +294,11 @@ func (a *API) write(w http.ResponseWriter, r *http.Request, res *qr.Result, form
 	}
 }
 
-// classify maps an error of qr onto an error of govue's envelope, with a
+// Classify maps an error of qr onto an error of govue's envelope, with a
 // stable code of its own for each refusal. The code and the message never
 // carry the input. Anything unclassified is an internal error whose cause is
-// logged and never sent.
-func classify(err error) *govueapi.Error {
+// logged and never sent. The MCP tools answer a refusal with the same codes.
+func Classify(err error) *govueapi.Error {
 	var refused guided.Errors
 	switch {
 	case errors.As(err, &refused):

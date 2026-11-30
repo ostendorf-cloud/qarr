@@ -118,6 +118,26 @@
             }
           }
         },
+        "mcp": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "existingSecret": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "A Secret in the release namespace holding the MCP tokens. Never created by the chart.",
+              "properties": {
+                "name": { "type": "string", "description": "Name of the Secret. Empty closes the MCP endpoint." },
+                "key": { "type": "string", "minLength": 1, "description": "Key of the Secret holding one token per line: name scope expires sha256." }
+              }
+            },
+            "origins": {
+              "type": "array",
+              "description": "Browser origins that may call the MCP endpoint (MCP_ORIGINS). Empty means no browser page.",
+              "items": { "type": "string", "pattern": "^https?://[^\\s/,]+$" }
+            }
+          }
+        },
         "logos": {
           "type": "object",
           "additionalProperties": false,

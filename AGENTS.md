@@ -13,6 +13,8 @@ The global baseline already applies here and is not repeated below.
   public one, the embedded SPA; the admin one, health, readiness and metrics, reached only from
   inside the cluster.
 - `internal/api` (with `internal/qr`) is the key checked HTTP API, see `internal/api/AGENTS.md`.
+- `internal/mcpserver` is the MCP endpoint with static tokens, see `internal/mcpserver/AGENTS.md`.
+  `skills/qarr/SKILL.md` is the agent skill for it.
 - `internal/logos` lists and serves the preset logos from a directory or an S3 bucket, see
   `internal/logos/AGENTS.md`.
 - `internal/depsync` checks that `go.mod` and `web/package.json` pin the same govue tag, and
@@ -124,9 +126,9 @@ Not implemented yet, later milestones:
   repository is public: code scanning needs no GitHub Advanced Security entitlement here, and a
   per-file license header is enforced the way govue's own is.
 - `charts/qarr/values.schema.json`'s top-level `required` array omits `existingSecret`: the
-  secret-shaped settings are the bucket key (`config.logos.s3.existingSecret`) and the API keys
-  (`config.api.existingSecret`), both optional. A default install needs no Secret, and the
-  render fails when a bucket is set without one.
+  secret-shaped settings are the bucket key (`config.logos.s3.existingSecret`), the API keys
+  (`config.api.existingSecret`) and the MCP tokens (`config.mcp.existingSecret`), all optional.
+  A default install needs no Secret, and the render fails when a bucket is set without one.
 - No `NetworkPolicy` template and no single-replica guard in the Helm chart: qarr has no
   workload to restrict egress to yet, and keeps no in-process session state, unlike
   ostendorf.tech's own chart.

@@ -191,6 +191,28 @@ config:
     existingSecret:
       name: ""
       key: api-keys
+  # The MCP endpoint at /api/v1/mcp, which lets an agent make QR codes. Without
+  # a Secret it is closed and every call is answered 401. The page and the HTTP
+  # API are not affected. The failure budget has the size of the HTTP API's
+  # above, 10 a minute per client address, but is its own: an address has one
+  # budget on each surface.
+  mcp:
+    # A Secret in this namespace holding the tokens. The chart never creates it
+    # and never takes a token as a value. The Secret key holds one line per
+    # token: `name scope expires sha256`, for example
+    # `agent write 2027-06-30T00:00:00Z <64 hex digits>`. The scope is read or
+    # write, the expiry is an RFC 3339 time and the hash is the SHA-256 of the
+    # whole token, prefix included. The server never sees a token itself. Lines
+    # starting with # are comments. The Secret is mounted read only (mode 0400)
+    # at /var/run/secrets/qarr/mcp-tokens and MCP_TOKENS_FILE points at the
+    # file. Tokens are static: add or remove a line, then restart the pods.
+    existingSecret:
+      name: ""
+      key: mcp-tokens
+    # Browser origins that may call the endpoint, each scheme://host[:port].
+    # Empty means no browser page may. A client that is not a browser sends no
+    # Origin header and is not affected. Sets MCP_ORIGINS.
+    origins: []
   # Preset logos, served by qarr under its own origin so the canvas that draws
   # one stays untainted. Neither source is required: with none set the page
   # offers upload only. A directory and a bucket cannot both be set, the

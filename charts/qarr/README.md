@@ -44,6 +44,9 @@ helm pull oci://ghcr.io/ostendorf-cloud/charts/qarr --version <version>
 | `config.trustedProxies` | `TRUSTED_PROXIES` | empty | CIDRs of the proxies in front of qarr; set it behind an ingress or no view is counted |
 | `config.api.existingSecret.name` | none | empty | Name of a `Secret` in the release namespace that holds the API keys. Empty keeps the API closed: every call gets `401` |
 | `config.api.existingSecret.key` | `API_KEYS_FILE` | `api-keys` | Key in that `Secret` holding one or more API keys, mounted as a file |
+| `config.mcp.existingSecret.name` | none | empty | Name of a `Secret` in the release namespace that holds the MCP tokens. Empty keeps the MCP endpoint closed: every call gets `401` |
+| `config.mcp.existingSecret.key` | `MCP_TOKENS_FILE` | `mcp-tokens` | Key in that `Secret` holding one line per token, `name scope expires sha256`, mounted as a file |
+| `config.mcp.origins` | `MCP_ORIGINS` | `[]` | Browser origins that may call the MCP endpoint, each `scheme://host[:port]`. A client that is no browser is not affected |
 | `config.logos.directory.path` | `LOGOS_DIR` | empty | Absolute path the logo directory is mounted at, read only. Empty means no directory source |
 | `config.logos.directory.volume` | none | `{}` | A Kubernetes volume source mounted at `path`, for example `{persistentVolumeClaim: {claimName: logos}}` |
 | `config.logos.s3.endpoint` | `LOGOS_S3_ENDPOINT` | empty | Base URL of the S3 compatible service. Path style addressing |
@@ -73,6 +76,20 @@ from `service.*`, not from `config.*`, so the two are kept in step by hand.
   gateway set `config.trustedProxies` to that proxy, or every caller shares one address.
 - Rotation: change the `Secret`, then restart the pods. The server reads the keys once at start,
   and a mounted file is not watched. Keep the old and the new key in the list for the overlap.
+
+## MCP tokens
+
+- The chart never creates the `Secret` and never takes a token as a value. You bring the `Secret`
+  and name it in `config.mcp.existingSecret.name`.
+- The `Secret` key holds one line per token: `name scope expires sha256`. The hash is the SHA-256
+  of the whole token. The server never sees a token itself. The root README shows how to mint
+  one.
+- The chart mounts the `Secret` read only with mode `0400` at `/var/run/secrets/qarr/mcp-tokens`
+  and sets `MCP_TOKENS_FILE` to the file `tokens` there. The variable is set only when a name is
+  set.
+- Rotation: change the `Secret`, then restart the pods. The server reads the file once at start.
+- Failed tokens spend from the same per address budget as failed API keys, so behind an ingress
+  set `config.trustedProxies`.
 
 ## Preset logos
 

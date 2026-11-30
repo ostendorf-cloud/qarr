@@ -39,6 +39,13 @@ spec:
   {{- $apiSecret := .Values.config.api.existingSecret }}
   {{- $apiSet := $apiSecret.name }}
   {{- $apiDir := "/var/run/secrets/qarr/api-keys" }}
+  {{- /*
+  The MCP tokens: a Secret the operator brings, mounted as a file. Without a
+  name the variable is not set and the endpoint stays closed.
+  */}}
+  {{- $mcpSecret := .Values.config.mcp.existingSecret }}
+  {{- $mcpSet := $mcpSecret.name }}
+  {{- $mcpDir := "/var/run/secrets/qarr/mcp-tokens" }}
   {{- if and $dir.path $s3Set }}
   {{ fail "config.logos.directory and config.logos.s3 cannot both be set: pick one source for the preset logos." }}
   {{- end }}
@@ -128,6 +135,15 @@ spec:
             - name: API_KEYS_FILE
               value: {{ printf "%s/keys" $apiDir | quote }}
             {{- end }}
+            {{- if $mcpSet }}
+            {{- /* A file, never a value, so the hashes stay out of the environment. */}}
+            - name: MCP_TOKENS_FILE
+              value: {{ printf "%s/tokens" $mcpDir | quote }}
+            {{- end }}
+            {{- with .Values.config.mcp.origins }}
+            - name: MCP_ORIGINS
+              value: {{ join "," . | quote }}
+            {{- end }}
             {{- with $dir.path }}
             - name: LOGOS_DIR
               value: {{ . | quote }}
@@ -154,11 +170,16 @@ spec:
             - name: LOGOS_S3_SECRET_ACCESS_KEY_FILE
               value: {{ printf "%s/secret-access-key" $keyDir | quote }}
             {{- end }}
-          {{- if or $dir.path $s3Set $apiSet }}
+          {{- if or $dir.path $s3Set $apiSet $mcpSet }}
           volumeMounts:
             {{- if $apiSet }}
             - name: api-keys
               mountPath: {{ $apiDir | quote }}
+              readOnly: true
+            {{- end }}
+            {{- if $mcpSet }}
+            - name: mcp-tokens
+              mountPath: {{ $mcpDir | quote }}
               readOnly: true
             {{- end }}
             {{- with $dir.path }}
@@ -197,7 +218,7 @@ spec:
             failureThreshold: {{ .Values.readinessProbe.failureThreshold }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
-      {{- if or $dir.path $s3Set $apiSet }}
+      {{- if or $dir.path $s3Set $apiSet $mcpSet }}
       volumes:
         {{- if $apiSet }}
         - name: api-keys
@@ -208,6 +229,15 @@ spec:
             items:
               - key: {{ $apiSecret.key | quote }}
                 path: keys
+        {{- end }}
+        {{- if $mcpSet }}
+        - name: mcp-tokens
+          secret:
+            secretName: {{ $mcpSecret.name | quote }}
+            defaultMode: 256
+            items:
+              - key: {{ $mcpSecret.key | quote }}
+                path: tokens
         {{- end }}
         {{- if $dir.path }}
         - name: logos
