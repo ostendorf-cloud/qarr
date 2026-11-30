@@ -27,8 +27,11 @@ README section "MCP" for the contract. The guard is govue's `mcpauth`, the proto
   `TestEndpoint_oneMessage` fails when that check is removed. Both limiters read `Options.Now`,
   so a test fixes the clock and never waits. `TestEndpoint_budgetsFollowTheClock` fails when one
   reads the wall clock.
-- `mcpauth` takes from the failure budget after the lookup. The API's gate reads it first with
-  `Peek`. That deviation is accepted, see the ADR. Follow-up lives in govue.
+- `mcpauth` takes from the failure budget after the lookup. An address with an empty budget
+  still gets a lookup per request: a wrong token gets `429`, a correct one passes. The API's
+  gate reads the budget first with `Peek` and refuses even a valid key. That deviation is
+  accepted, see the ADR. Follow-up lives in govue. The MCP budget is its own instance, the same
+  size as the API's.
 - A test makes its token with `crypto/rand` and hashes it. A token literal in a test is wrong.
   Tests use a fake `mcpauth.Recorder`.
   `TestScopes`, `TestEndpoint_origin` and `TestAudit_everyCall` fail when the scope check, the

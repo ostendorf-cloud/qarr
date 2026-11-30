@@ -303,6 +303,26 @@ func TestEndpoint_callBudget(t *testing.T) {
 	}
 }
 
+// TestEndpoint_emptyFailureBudget pins the behaviour the ADR accepts: an address
+// with an empty failure budget still gets its lookup, so a wrong token is
+// answered 429 and a correct one passes.
+func TestEndpoint_emptyFailureBudget(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	wrong, _ := mintSecret(t)
+	list := rpc(t, "tools/list", map[string]any{})
+	for range api.FailedAttemptsPerMinute {
+		f.do(t, request{secret: wrong, body: list})
+	}
+	if got := f.do(t, request{secret: wrong, body: list}).Code; got != http.StatusTooManyRequests {
+		t.Fatalf("wrong token over the budget: status = %d, want %d", got, http.StatusTooManyRequests)
+	}
+	if got := f.do(t, request{secret: f.reader, body: list}).Code; got != http.StatusOK {
+		t.Fatalf("correct token over the budget: status = %d, want %d", got, http.StatusOK)
+	}
+}
+
 // TestEndpoint_oneMessage fails when a body with several messages reaches the
 // protocol handler. The budget counts requests, so such a body would run more
 // calls than it costs. The array is longer than the whole budget, so a bypass

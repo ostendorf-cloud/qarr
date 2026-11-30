@@ -43,11 +43,14 @@ mounts, implementing `mcpauth.Store` read only over that file.
 - Positive: a token is revoked or rotated by editing the Secret and restarting the pods.
 - Negative: tokens are static. Nothing mints or revokes at runtime, and `Create` and `Revoke` of the
   store return an error by design. A change needs a restart.
-- Negative: `mcpauth` takes from the failure budget after the lookup and has no `Peek` before it.
-  An address that is over budget therefore still gets its lookup answered `401` once before `429`.
-  This differs from the HTTP API, whose gate reads the budget first
-  (`TestAPI_gateReadsTheBudgetWithPeek`). The owner accepted it on 2026-11-30.
-  Follow-up in govue: `Peek` before the lookup in `mcpauth`.
+- Negative: `mcpauth` v0.13.0 takes from the failure budget after the lookup and has no `Peek`
+  before it. An address with an empty budget still gets a lookup on every request. A wrong or
+  missing token from it gets `429` instead of `401`, and a correct token from it passes. The
+  budget limits the noise, not the guesses. The 256 bit token is what protects the endpoint. The
+  HTTP API differs: its gate reads the budget first with `Peek`, so it refuses even a valid key
+  from such an address (`TestAPI_gateReadsTheBudgetWithPeek`). The owner accepted the difference
+  on 2026-11-30. Each surface keeps its own budget of the same size, so an address has one on
+  the API and one on the MCP endpoint. Follow-up in govue: `Peek` before the lookup in `mcpauth`.
 - Negative: a bulk call costs one call of the 60 a minute budget of its token, so a token can make
   1200 codes a minute. The cap of 20 per call is what bounds the work.
 - Negative: the create tools carry the MCP read only hint, because they change nothing on a server,
