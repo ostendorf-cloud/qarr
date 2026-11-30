@@ -1,0 +1,119 @@
+suite: API keys
+templates:
+  - templates/deployment.yaml
+tests:
+  - it: leaves the API closed by default, with no variable, volume or mount
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: API_KEYS_FILE
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: API_KEYS
+          any: true
+      - notExists:
+          path: spec.template.spec.volumes
+      - notExists:
+          path: spec.template.spec.containers[0].volumeMounts
+
+  - it: mounts the Secret as a file and points API_KEYS_FILE at it
+    set:
+      config:
+        api:
+          existingSecret:
+            name: qarr-api
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: API_KEYS_FILE
+            value: /var/run/secrets/qarr/api-keys/keys
+      - equal:
+          path: spec.template.spec.containers[0].volumeMounts
+          value:
+            - name: api-keys
+              mountPath: /var/run/secrets/qarr/api-keys
+              readOnly: true
+      - equal:
+          path: spec.template.spec.volumes
+          value:
+            - name: api-keys
+              secret:
+                secretName: qarr-api
+                defaultMode: 256
+                items:
+                  - key: api-keys
+                    path: keys
+
+  - it: never puts a key into the environment
+    set:
+      config:
+        api:
+          existingSecret:
+            name: qarr-api
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: API_KEYS
+          any: true
+      - notMatchRegexRaw:
+          path: spec.template.spec.containers[0].env
+          pattern: secretKeyRef
+
+  - it: takes the key of the Secret from the values
+    set:
+      config:
+        api:
+          existingSecret:
+            name: qarr-api
+            key: keys.txt
+    asserts:
+      - equal:
+          path: spec.template.spec.volumes[0].secret.items
+          value:
+            - key: keys.txt
+              path: keys
+
+  - it: rejects an empty key of the Secret
+    set:
+      config:
+        api:
+          existingSecret:
+            name: qarr-api
+            key: ""
+    asserts:
+      - failedTemplate: {}
+
+  - it: sets only the key file when a bucket is set too
+    set:
+      config:
+        api:
+          existingSecret:
+            name: qarr-api
+        logos:
+          s3:
+            endpoint: https://s3.example.test
+            bucket: logos
+            existingSecret:
+              name: qarr-logos
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: API_KEYS_FILE
+            value: /var/run/secrets/qarr/api-keys/keys
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: LOGOS_S3_ACCESS_KEY_ID_FILE
+            value: /var/run/secrets/qarr/logos-s3/access-key-id
+      - lengthEqual:
+          path: spec.template.spec.volumes
+          count: 2
+      - lengthEqual:
+          path: spec.template.spec.containers[0].volumeMounts
+          count: 2

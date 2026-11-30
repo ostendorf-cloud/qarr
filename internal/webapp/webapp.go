@@ -21,6 +21,7 @@ import (
 	"github.com/ostendorf-cloud/govue/language"
 	"github.com/ostendorf-cloud/govue/metrics"
 	"github.com/ostendorf-cloud/govue/middleware"
+	"github.com/ostendorf-cloud/qarr/internal/api"
 	"github.com/ostendorf-cloud/qarr/internal/config"
 	"github.com/ostendorf-cloud/qarr/internal/logos"
 	"github.com/prometheus/client_golang/prometheus"
@@ -55,7 +56,16 @@ import (
 // not pages: the counter reports an HTML 200 only, and these answer JSON and
 // images. A nil presets is a deployment without presets, whose listing is
 // empty.
-func Handler(dist fs.FS, siteURL *url.URL, logger *slog.Logger, views *analytics.Client, presets logos.Source) (http.Handler, error) {
+//
+// WithAPI adds the second surface, see internal/api. Its routes sit under
+// /api/ and are registered on the same mux, so the chain below covers them
+// too. The counter skips that subtree, see NewViews. Without it the prefix
+// falls to the file server, which answers 404.
+func Handler(dist fs.FS, siteURL *url.URL, logger *slog.Logger, views *analytics.Client, presets logos.Source, opts ...Option) (http.Handler, error) {
+	var o options
+	for _, opt := range opts {
+		opt(&o)
+	}
 	if presets == nil {
 		presets = logos.Empty{}
 	}
@@ -87,6 +97,9 @@ func Handler(dist fs.FS, siteURL *url.URL, logger *slog.Logger, views *analytics
 		return nil, fmt.Errorf("webapp: %w", err)
 	}
 	logos.Register(mux, presets, logger)
+	if o.api != nil {
+		o.api.Register(mux)
+	}
 	mux.Handle("/", noDirectoryListing(http.FileServerFS(dist)))
 
 	chain := []middleware.Middleware{
@@ -97,6 +110,18 @@ func Handler(dist fs.FS, siteURL *url.URL, logger *slog.Logger, views *analytics
 		chain = append(chain, views.Middleware)
 	}
 	return middleware.Chain(mux, chain...), nil
+}
+
+// Option changes what Handler serves beyond the pages.
+type Option func(*options)
+
+type options struct {
+	api *api.API
+}
+
+// WithAPI mounts the API. A nil api mounts nothing.
+func WithAPI(a *api.API) Option {
+	return func(o *options) { o.api = a }
 }
 
 // noDirectoryListing answers 404 for any path ending in "/" except the root.
@@ -123,6 +148,8 @@ func NewViews(cfg config.Config, logger *slog.Logger, registry prometheus.Regist
 		Logger:     logger,
 		HTTPClient: client,
 		ClientIP:   clientip.NewResolver(cfg.TrustedProxies),
+		// The API is no page. A script calling it is not a visitor.
+		Skip: func(r *http.Request) bool { return strings.HasPrefix(r.URL.Path, api.PathPrefix) },
 		OnDrop: metrics.NewCounter(registry, "analytics_views_dropped_total",
 			"Page views lost to a full queue or a shutdown before they reached Umami."),
 	})

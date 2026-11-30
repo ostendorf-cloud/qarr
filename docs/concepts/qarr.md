@@ -52,8 +52,8 @@
 - Built: `web/src/qr/guided` holds one encoder per format, each naming its standard. The fragment
   keeps version 1 and gains optional `kind` and `fields`, so every link handed out still opens.
   The fragment carries the entries of the form, not the built string, so the string is always
-  made by the current encoder. See AGENTS.md, "Guided input", for the rules and what is not
-  checked.
+  made by the current encoder. See [Guided input](../web-guided-input.md) for the rules and what
+  is not checked.
 
 ### Saved templates
 
@@ -89,8 +89,8 @@
 - Decided in issue 9: batch generation stays in the browser. See
   [0004](../adr/0004-batch-generation-runs-in-the-browser-and-is-capped.md).
 - Decided in issue 8: a saved template's logo is at most 256 by 256 pixels (256 KB), at most 8
-  templates are kept, and a save the browser refuses is reported. See AGENTS.md, "Saved
-  templates".
+  templates are kept, and a save the browser refuses is reported. See
+  [Saved templates](../web-saved-templates.md).
 - How large can a guided payload get before the page URL stops being comfortably shareable, and
   does the page warn before that point?
 - Which QR decoder runs in the browser to check what was just drawn, and what does it cost in

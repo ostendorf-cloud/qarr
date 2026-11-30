@@ -32,6 +32,13 @@ spec:
   {{- $s3Set := or $s3.endpoint $s3.bucket $s3.region $s3.prefix $s3.existingSecret.name }}
   {{- /* Where the Secret of the bucket key is mounted. */}}
   {{- $keyDir := "/var/run/secrets/qarr/logos-s3" }}
+  {{- /*
+  The API keys: a Secret the operator brings, mounted as a file. Without a
+  name the variable is not set and the API stays closed.
+  */}}
+  {{- $apiSecret := .Values.config.api.existingSecret }}
+  {{- $apiSet := $apiSecret.name }}
+  {{- $apiDir := "/var/run/secrets/qarr/api-keys" }}
   {{- if and $dir.path $s3Set }}
   {{ fail "config.logos.directory and config.logos.s3 cannot both be set: pick one source for the preset logos." }}
   {{- end }}
@@ -116,6 +123,11 @@ spec:
             - name: UMAMI_WEBSITE_ID
               value: {{ . | quote }}
             {{- end }}
+            {{- if $apiSet }}
+            {{- /* A file, never a value, so the keys stay out of the environment. */}}
+            - name: API_KEYS_FILE
+              value: {{ printf "%s/keys" $apiDir | quote }}
+            {{- end }}
             {{- with $dir.path }}
             - name: LOGOS_DIR
               value: {{ . | quote }}
@@ -142,8 +154,13 @@ spec:
             - name: LOGOS_S3_SECRET_ACCESS_KEY_FILE
               value: {{ printf "%s/secret-access-key" $keyDir | quote }}
             {{- end }}
-          {{- if or $dir.path $s3Set }}
+          {{- if or $dir.path $s3Set $apiSet }}
           volumeMounts:
+            {{- if $apiSet }}
+            - name: api-keys
+              mountPath: {{ $apiDir | quote }}
+              readOnly: true
+            {{- end }}
             {{- with $dir.path }}
             - name: logos
               mountPath: {{ . | quote }}
@@ -180,8 +197,18 @@ spec:
             failureThreshold: {{ .Values.readinessProbe.failureThreshold }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
-      {{- if or $dir.path $s3Set }}
+      {{- if or $dir.path $s3Set $apiSet }}
       volumes:
+        {{- if $apiSet }}
+        - name: api-keys
+          secret:
+            secretName: {{ $apiSecret.name | quote }}
+            {{- /* 256 is 0400 in octal, written in decimal so no YAML version reads it as 400. */}}
+            defaultMode: 256
+            items:
+              - key: {{ $apiSecret.key | quote }}
+                path: keys
+        {{- end }}
         {{- if $dir.path }}
         - name: logos
           {{- toYaml $dir.volume | nindent 10 }}

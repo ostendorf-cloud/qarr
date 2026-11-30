@@ -16,9 +16,11 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/ostendorf-cloud/govue/clientip"
 	"github.com/ostendorf-cloud/govue/health"
 	"github.com/ostendorf-cloud/govue/httpserver"
 	"github.com/ostendorf-cloud/govue/metrics"
+	"github.com/ostendorf-cloud/qarr/internal/api"
 	"github.com/ostendorf-cloud/qarr/internal/config"
 	"github.com/ostendorf-cloud/qarr/internal/logos"
 	"github.com/ostendorf-cloud/qarr/internal/webapp"
@@ -77,7 +79,23 @@ func run() error {
 		return fmt.Errorf("qarr: %w", err)
 	}
 
-	handler, err := webapp.Handler(dist, cfg.SiteURL, logger, views, presets)
+	// Without API_KEYS or API_KEYS_FILE the set is empty and the API refuses
+	// every request, and api.New says so in one log line. The page never
+	// calls the API, so it is unaffected.
+	keys := cfg.APIKeys
+	surface, err := api.New(api.Options{
+		Keys:           keys,
+		Limiter:        api.NewLimiter(keys),
+		FailureLimiter: api.NewFailureLimiter(),
+		ClientIP:       clientip.NewResolver(cfg.TrustedProxies),
+		Registry:       metricsRegistry,
+		Logger:         logger,
+	})
+	if err != nil {
+		return fmt.Errorf("qarr: %w", err)
+	}
+
+	handler, err := webapp.Handler(dist, cfg.SiteURL, logger, views, presets, webapp.WithAPI(surface))
 	if err != nil {
 		return fmt.Errorf("qarr: %w", err)
 	}

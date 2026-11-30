@@ -16,6 +16,7 @@ import (
 	"github.com/ostendorf-cloud/govue/analytics"
 	"github.com/ostendorf-cloud/govue/clientip"
 	"github.com/ostendorf-cloud/govue/envconf"
+	"github.com/ostendorf-cloud/qarr/internal/api"
 )
 
 // DefaultSiteURL is the public origin used when SITE_URL is unset. It is also
@@ -46,6 +47,10 @@ type Config struct {
 	// Logos says where the preset logos come from. Neither source is
 	// required: with none configured the page offers upload only.
 	Logos Logos
+	// APIKeys are the keys that may call the API, from API_KEYS or the file
+	// named by API_KEYS_FILE. Only their SHA-256 digests are kept. Nil when
+	// neither is set: the API then refuses every call.
+	APIKeys *api.Keys
 }
 
 // Logos is the preset logo source: a local directory or an S3 compatible
@@ -125,6 +130,11 @@ func Load(getenv func(string) string) (Config, error) {
 		problems = append(problems, err)
 	}
 	cfg.Logos = logos
+	keys, err := loadAPIKeys(getenv)
+	if err != nil {
+		problems = append(problems, err)
+	}
+	cfg.APIKeys = keys
 	if !validLogLevels[cfg.LogLevel] {
 		problems = append(problems, fmt.Errorf("LOG_LEVEL: %q is not one of debug, info, warn, error", cfg.LogLevel))
 	}
@@ -155,6 +165,27 @@ func loadSiteURL(l *envconf.Loader) (*url.URL, error) {
 		}
 	}
 	return u, nil
+}
+
+// loadAPIKeys reads the API keys from API_KEYS or API_KEYS_FILE, never both.
+// The list holds one key or several, separated by commas or line breaks. No
+// setting at all is valid and returns nil. A key that is too short, has a
+// character no client can send, or is listed twice is an error that names the
+// position of the entry. A key is never echoed.
+func loadAPIKeys(getenv func(string) string) (*api.Keys, error) {
+	l := envconf.New(getenv)
+	list := l.SecretOrFile("API_KEYS")
+	if err := l.Err(); err != nil {
+		return nil, err
+	}
+	if list == "" {
+		return nil, nil
+	}
+	keys, err := api.ParseKeys(list)
+	if err != nil {
+		return nil, fmt.Errorf("API_KEYS: %w", err)
+	}
+	return keys, nil
 }
 
 // s3Keys are the settings that only mean something for a bucket. Setting one
