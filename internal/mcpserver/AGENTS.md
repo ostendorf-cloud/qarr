@@ -11,8 +11,11 @@ README section "MCP" for the contract. The guard is govue's `mcpauth`, the proto
   `name scope expires sha256` lines. An error names the line and never a value. `FindByHash`
   compares every entry in constant time. `Create` and `Revoke` return `ErrReadOnly`. Never call
   `Guard.Mint` or `Guard.Revoke`: the set is static.
-- `tools.go` holds the three tools. `guarded` does the scope check first, then the call, then
-  one audit line for every outcome. An audit failure becomes the tool error `audit_unavailable`.
+- `tools.go` holds the three tools. `guarded` does the scope check, then the call, and hands the
+  outcome to `audited`. That receiving middleware writes one audit line for every `tools/call`,
+  also one the SDK answered before a body ran (unknown tool, invalid arguments), so `guarded`
+  never records. An audit failure becomes the tool error `audit_unavailable`. The action of an
+  unknown tool is `unknown`, never the caller's text.
   `draw` goes through `qr.ParseAt` and `qr.Render`, so a rule has one source with the API.
   Error codes come from `api.Classify`.
 - `audit.go` is the `LogRecorder`: token name, tool and outcome (`ok`, `ok:<n>`, `denied`,
@@ -29,6 +32,7 @@ README section "MCP" for the contract. The guard is govue's `mcpauth`, the proto
 - A test makes its token with `crypto/rand` and hashes it. A token literal in a test is wrong.
   Tests use a fake `mcpauth.Recorder`.
   `TestScopes`, `TestEndpoint_origin` and `TestAudit_everyCall` fail when the scope check, the
-  Origin option or the audit call is removed.
+  Origin option or the audit is removed. `TestAudit_beforeTheBody` fails when the audit moves
+  back into a tool body.
 - The endpoint sits under `/api/`, so `webapp.NewViews` skips it for the view counter.
 - `skills/qarr/SKILL.md` teaches an agent the tools. A new tool or field changes it in the same PR.

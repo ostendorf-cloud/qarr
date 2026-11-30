@@ -719,6 +719,82 @@ func TestAudit_everyCall(t *testing.T) {
 	}
 }
 
+// TestAudit_beforeTheBody fails when the audit moves back into the tool body:
+// the SDK answers a call to an unknown tool, arguments that break the input
+// schema and arguments that do not unmarshal before any body runs, and each is
+// still one audit line, with no argument in it.
+func TestAudit_beforeTheBody(t *testing.T) {
+	t.Parallel()
+
+	secretText := "payload-" + randomHex(t, 16)
+	tests := []struct {
+		name        string
+		tool        string
+		args        any
+		wantTool    string
+		wantOutcome string
+	}{
+		{"unknown tool", "no_such_" + secretText, map[string]any{}, toolUnknown, outcomeUnknownTool},
+		{"text of the wrong type", toolCreateCode, map[string]any{"text": 5}, toolCreateCode, outcomeInvalidArguments},
+		{"field of the wrong type", toolCreateCode, map[string]any{"fields": map[string]any{"ssid": 5}}, toolCreateCode, outcomeInvalidArguments},
+		{"unknown argument", toolCreateCode, map[string]any{"text": secretText, "extra": secretText}, toolCreateCode, outcomeInvalidArguments},
+		{"codes missing", toolCreateCodes, map[string]any{"format": "png"}, toolCreateCodes, outcomeInvalidArguments},
+		{"codes of the wrong type", toolCreateCodes, map[string]any{"codes": secretText}, toolCreateCodes, outcomeInvalidArguments},
+		{"arguments of the wrong type", toolListKinds, []any{secretText}, toolListKinds, outcomeInvalidArguments},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t)
+			w := f.do(t, request{secret: f.writer, body: callBody(t, tt.tool, tt.args)})
+			if w.Code != http.StatusOK {
+				t.Fatalf("status = %d, body %s", w.Code, w.Body)
+			}
+			got := f.rec.all()
+			want := mcpauth.AuditEntry{TokenID: "writer", Owner: "writer", Action: tt.wantTool, Subject: tt.wantOutcome}
+			if len(got) != 1 || got[0] != want {
+				t.Fatalf("audit = %+v, want exactly %+v", got, want)
+			}
+		})
+	}
+}
+
+// TestAudit_onceWhenTheBodyRuns: a call that reaches its body is recorded by
+// the middleware alone, so a second line would show as a second entry.
+func TestAudit_onceWhenTheBodyRuns(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	f.tool(t, f.writer, toolCreateCodes, map[string]any{"codes": manyCodes(3)})
+	f.tool(t, f.writer, toolCreateCode, map[string]any{"text": "x", "format": "gif"})
+	want := []mcpauth.AuditEntry{
+		{TokenID: "writer", Owner: "writer", Action: toolCreateCodes, Subject: "ok:3"},
+		{TokenID: "writer", Owner: "writer", Action: toolCreateCode, Subject: "refused:" + codeUnsupportedFmt},
+	}
+	got := f.rec.all()
+	if len(got) != len(want) {
+		t.Fatalf("audit = %+v, want %+v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("entry %d = %+v, want %+v", i, got[i], want[i])
+		}
+	}
+}
+
+// TestAudit_beforeTheBodyFailure: a call the SDK answered is not answered
+// with its own result when the audit is down either.
+func TestAudit_beforeTheBodyFailure(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	f.rec.err = errors.New("the audit sink is down")
+	res := f.tool(t, f.writer, toolCreateCode, map[string]any{"text": 5})
+	if r := refusalOf(t, res); r.Code != codeAuditUnavailable {
+		t.Fatalf("code = %q, want %q", r.Code, codeAuditUnavailable)
+	}
+}
+
 // TestAudit_logLine runs the real recorder and reads the line back. It holds no
 // token, no text of the request and no client address.
 func TestAudit_logLine(t *testing.T) {

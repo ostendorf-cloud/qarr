@@ -90,36 +90,36 @@ type refusal struct {
 func (s *Server) addTools(srv *mcp.Server, token mcpauth.Token) {
 	noEffect := &mcp.ToolAnnotations{ReadOnlyHint: true, DestructiveHint: new(false), OpenWorldHint: new(false)}
 
+	srv.AddReceivingMiddleware(s.audited(token))
+
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        toolListKinds,
 		Description: "List the guided kinds with their fields, the default style and the limits. Needs the read scope.",
 		Annotations: noEffect,
-	}, guarded(s, token, toolListKinds, ScopeRead, s.listKinds))
+	}, guarded(s, token, ScopeRead, s.listKinds))
 
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: toolCreateCode,
 		Description: "Make one QR code from free text or a guided kind. The answer is a PNG image or an SVG text, " +
 			"and a note on the error correction level. A code that does not read back is refused. Needs the write scope.",
 		Annotations: noEffect,
-	}, guarded(s, token, toolCreateCode, ScopeWrite, s.createCode))
+	}, guarded(s, token, ScopeWrite, s.createCode))
 
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: toolCreateCodes,
 		Description: fmt.Sprintf("Make up to %d QR codes in one call. Either every code is made or none is, "+
 			"and a refusal names the index of each code that failed. Needs the write scope.", MaxCodes),
 		Annotations: noEffect,
-	}, guarded(s, token, toolCreateCodes, ScopeWrite, s.createCodes))
+	}, guarded(s, token, ScopeWrite, s.createCodes))
 }
 
-// guarded wraps a tool body in the two things every call gets: the scope check
-// and the audit. The body runs only when the token covers the scope. The audit
-// is recorded after the work and for a denied call too. A call that cannot be
-// recorded is not answered with its result.
+// guarded wraps a tool body in the scope check. The body runs only when the
+// token covers the scope. The outcome goes to the audit middleware, which
+// records the call: this function never does, so a call is recorded once.
 func guarded[In any](
-	s *Server, token mcpauth.Token, tool string, need mcpauth.Scope,
+	s *Server, token mcpauth.Token, need mcpauth.Scope,
 	run func(context.Context, In) (*mcp.CallToolResult, string),
 ) mcp.ToolHandlerFor[In, any] {
-	audit := mcpauth.Audit(s.recorder, token)
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in In) (*mcp.CallToolResult, any, error) {
 		var (
 			res     *mcp.CallToolResult
@@ -130,11 +130,73 @@ func guarded[In any](
 		} else {
 			res, outcome = failure(refusal{Code: codePermissionDenied, Message: "this token may not call this tool"}), "denied"
 		}
-		if err := audit(ctx, tool, outcome); err != nil {
-			s.logger.ErrorContext(ctx, "an MCP call could not be recorded", "tool", tool, "error", err)
-			return failure(refusal{Code: codeAuditUnavailable, Message: "the call could not be recorded and was not answered"}), nil, nil
+		if box, ok := ctx.Value(outcomeKey{}).(*callOutcome); ok {
+			box.outcome = outcome
 		}
 		return res, nil, nil
+	}
+}
+
+// Outcomes of a call that fails before a tool body runs. The SDK answers those
+// itself: an unknown name, and arguments that are not valid for the tool.
+const (
+	outcomeUnknownTool      = "refused:unknown_tool"
+	outcomeInvalidArguments = "refused:invalid_arguments"
+
+	// toolUnknown is the action of a call to a name that is no tool. The name
+	// is the caller's text, so it never reaches the audit.
+	toolUnknown = "unknown"
+)
+
+// outcomeKey carries a callOutcome in the context of one call.
+type outcomeKey struct{}
+
+// callOutcome is what a tool body tells the audit middleware. It stays empty
+// when the SDK answered before a body ran.
+type callOutcome struct {
+	outcome string
+}
+
+// audited records every tools/call of one token, once, whatever answered it:
+// a tool body, the scope check or the SDK itself. A call that cannot be
+// recorded is not answered with its result. The record holds the token name,
+// the tool and the outcome, never the arguments.
+func (s *Server) audited(token mcpauth.Token) mcp.Middleware {
+	audit := mcpauth.Audit(s.recorder, token)
+	return func(next mcp.MethodHandler) mcp.MethodHandler {
+		return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+			if method != "tools/call" {
+				return next(ctx, method, req)
+			}
+			box := &callOutcome{}
+			res, err := next(context.WithValue(ctx, outcomeKey{}, box), method, req)
+
+			tool := toolUnknown
+			if p, ok := req.GetParams().(*mcp.CallToolParamsRaw); ok && knownTool(p.Name) {
+				tool = p.Name
+			}
+			outcome := box.outcome
+			if outcome == "" {
+				outcome = outcomeInvalidArguments
+				if tool == toolUnknown {
+					outcome = outcomeUnknownTool
+				}
+			}
+			if aerr := audit(ctx, tool, outcome); aerr != nil {
+				s.logger.ErrorContext(ctx, "an MCP call could not be recorded", "tool", tool, "error", aerr)
+				return failure(refusal{Code: codeAuditUnavailable, Message: "the call could not be recorded and was not answered"}), nil
+			}
+			return res, err
+		}
+	}
+}
+
+func knownTool(name string) bool {
+	switch name {
+	case toolListKinds, toolCreateCode, toolCreateCodes:
+		return true
+	default:
+		return false
 	}
 }
 

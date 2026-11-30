@@ -28,7 +28,8 @@ mounts, implementing `mcpauth.Store` read only over that file.
 - The tools are `list_guided_kinds`, `create_code` and `create_codes` (at most 20 per call, all or
   nothing). None stores or lists a code.
 - The audit is one structured log line per call through `mcpauth.Recorder`. It holds the token
-  name, the tool and the outcome, never a token, a payload text or a client address.
+  name, the tool and the outcome, never a token, a payload text or a client address. A receiving
+  middleware of the SDK writes it, so a call the SDK refuses before a tool runs is recorded too.
 - The protocol layer is the official `github.com/modelcontextprotocol/go-sdk`, stateless, with one
   JSON body per call. A request body holds one JSON-RPC message. An array is refused with `400`
   before the SDK reads it, because the call budget counts requests and the SDK would run every

@@ -156,7 +156,9 @@ token. An agent skill that explains the tools is in [`skills/qarr/SKILL.md`](ski
   them. A body holds one JSON-RPC message: an array is refused with `400`. Behind a proxy set
   `TRUSTED_PROXIES`.
 - The audit is one log line per call: the token name, the tool and the outcome (`ok`, `ok:<n>`,
-  `denied` or `refused:<code>`). It never holds a token, a text or a client address. The server
+  `denied` or `refused:<code>`). A call to an unknown tool and a call with invalid arguments are
+  recorded too, as `unknown` or the tool, with `refused:unknown_tool` or
+  `refused:invalid_arguments`. It never holds a token, a text or a client address. The server
   refuses to start with tokens at a log level above `info`.
 - A refused code answers the tool error with the code of the API (`invalid_fields`, `text_required`,
   `invalid_configuration`) or one of `unsupported_format`, `no_codes`, `too_many_codes`,
