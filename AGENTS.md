@@ -19,9 +19,9 @@ The global baseline already applies here and is not repeated below.
   that `web/pnpm-lock.yaml`'s own resolution of it still carries govue's Vue package
   subdirectory. A generic pattern, not qarr's own domain logic.
 - `web/` is the Vue single page application, consuming govue's Vue package as a pnpm git
-  dependency. `web/src/batch` holds the CSV batch generation. One start page and the imprint and
-  privacy pages, prerendered in German and English, see "Legal pages" below; see "What this app
-  will become" for what grows here.
+  dependency, see `web/AGENTS.md`. `web/src/batch` holds the CSV batch generation. One start
+  page and the imprint and privacy pages, prerendered in German and English, see "Legal pages"
+  below; see "What this app will become" for what grows here.
 - `charts/qarr/` is the Helm chart that installs this service on a Kubernetes cluster.
 
 ## A build needs the frontend first
@@ -60,201 +60,14 @@ origin, which is what keeps the canvas that draws it untainted. An HTTP API is a
 for scripts and batch runs, entirely separate from the page, and needs a key: the page itself
 calls no API, so the API can require one from every caller without exception.
 
-## Encoding and decoding a QR code
+## Where the detail of each feature lives
 
-`web/src/qr` encodes a free text payload, draws it on a plain RGBA buffer with the user's own
-colours, module shape and an optional logo, and decodes that same buffer again before the page
-shows it. All of it runs in the tab; `web/src/qr` makes no network request, and `QrForm` requests
-only the logo list and a chosen preset, from its own origin. See [0001](docs/adr/0001-the-browser-renders-the-api-is-a-second-surface.md).
-
-- Encoder: [`qrcode-generator`](https://www.npmjs.com/package/qrcode-generator), pinned to
-  `2.0.4`. It implements the standard's own mask selection rather than picking a mask of its
-  own, and it exposes the module matrix directly, which this app needs to draw its own colours,
-  shape and logo rather than being handed a finished picture.
-- Decoder: [`jsqr`](https://www.npmjs.com/package/jsqr), pinned to `1.4.0`. A pure JavaScript
-  decoder with no WebAssembly build to load and no worker to set up, which keeps the decode
-  check to the draw-time cost alone rather than a whole scanning UI.
-- Measured bundle cost, each bundled on its own with Vite at the same settings `task web:build`
-  uses, minified and gzipped: `qrcode-generator` is 20.62 kB (7.29 kB gzipped), `jsqr` is
-  130.48 kB (47.74 kB gzipped), the two together are 151.14 kB (53.75 kB gzipped). The decoder
-  is the larger cost by far; it is kept anyway because the decode check after drawing is what
-  this issue's logo-and-error-correction-level choice is verified against rather than assumed.
-- A logo covers part of the code, so the error correction level and the covered area are chosen
-  together: `web/src/qr/style.ts` raises the level to fit the logo's share of the edge where it
-  can, `web/src/qr/render.ts` then draws and decodes the result, and raises the level or shrinks
-  the logo further whenever that drawn code does not read back, until it does or nothing is left
-  to try. A style that cannot be repaired is reported rather than shown. The threshold that
-  gates all of this, `web/src/qr/style.ts`'s `MIN_CONTRAST`, is WCAG 2.2's non-text 3:1 floor,
-  borrowed as a conservative stand-in rather than derived from how a decoder's own binarisation
-  behaves: nothing sourced ties a WCAG-style luminance ratio to that, and ISO/IEC 18004's own
-  contrast requirement is a different metric (a reflectance difference) with a different number.
-- `web/src/qr/export.ts` turns the already-verified drawing into a PNG and an SVG. The PNG is
-  the same raster the decode check ran on, re-encoded as a file. The SVG is not: it is a second
-  drawing of the module grid, built from the matrix and the style rather than from that raster,
-  with only the embedded logo picture reused byte for byte. `export.test.ts` guards the SVG
-  instead, by walking its own shapes and comparing them cell by cell against the matrix the
-  decode check ran on. Rasterising the generated SVG and decoding it with jsQR would be the
-  stronger check, closing this gap entirely, but this project has no tool to rasterise an SVG in
-  its test environment, so that check is not attempted.
-
-## The configuration lives in the page URL
-
-`web/src/url/fragment.ts` encodes the text and the style (shape, foreground, background) into
-the fragment of the page's own address, and decodes it back. See
-[0002](docs/adr/0002-the-configuration-lives-in-the-page-url.md).
-
-- A logo is left out of the link entirely, the same way the previous attempt at this app left it
-  out: its pixels would make the link far too long to paste, and a shared style does not have to
-  carry a picture. Reopening a link never restores a logo.
-- The fragment carries a version under its own `v` field. Decoding is forgiving per field rather
-  than all-or-nothing: a field a fragment does not carry falls back to its default instead of the
-  whole link being refused, which is what lets a link made today keep opening once the format
-  grows a field later. A change that cannot be read this way gets a new `CURRENT_VERSION` and its
-  own branch in `decodeFragment`; an already-released version's branch is never edited once a
-  later one exists. `fragment.test.ts` proves this against a hand written fixture of an older
-  shape, not only a round trip of today's encoder.
-- `web/src/composables/useUrlFragment.ts` binds this to the page: it restores the configuration
-  once on creation, then keeps the address bar's fragment current as either the text or the style
-  changes, debounced and written with `history.replaceState`. Never `pushState`, and never a plain
-  assignment to `location.hash`: both of those add a browsing history entry, which would turn
-  every keystroke into something a "back" press has to undo one at a time. `replaceState` adds no
-  entry no matter how often it runs; the debounce exists only so a fast typist does not ask the
-  browser to rewrite the address bar on every keystroke, not to protect history.
-- A fragment this page cannot parse, or one written by a version it does not know, decodes to
-  `null` rather than throwing, and the page falls back to its ordinary empty defaults: a corrupt or
-  future link leaves a usable page, not an error screen.
-- `COMFORTABLE_FRAGMENT_LENGTH` (`web/src/url/fragment.ts`) is 600 characters of the encoded
-  fragment itself, past which the page warns. Chosen rather than measured: an ordinary WiFi
-  password or a short link encodes to a little over half of that, so 600 leaves room for the
-  common case while still catching a configuration that has grown uncomfortable, well before a
-  browser's own practical limit (older browsers and some proxies choke well under 2000 characters
-  for a whole URL). The warning shows on the page itself as soon as the threshold is crossed, so
-  it is seen before the address is copied anywhere, not after.
-
-## Guided input
-
-`web/src/qr/guided` turns a kind and the strings of its form into the text a scanner reads. One
-file per format, each naming its standard in the header comment; `index.ts` holds the kinds, the
-field list of each form (`SPECS`) and `serialize`. Pure, runs in the tab. A Go port serves the API.
-
-- WiFi (ZXing "Barcode Contents", `WIFI:`), vCard 3.0 (RFC 2426), iCalendar VEVENT (RFC 5545),
-  `tel:` (RFC 3966) and the EPC QR code for SEPA (EPC069-12, version 002, UTF-8, SCT).
-- An encoder returns `{ ok, payload }` or an error code per field. It writes no prose: the code
-  maps to a message in `web/src/i18n/messages.ts`, German and English, merged into govue's
-  language layer under `qarr`. Only the guided input and the template panel are translated so
-  far, the rest of the start page stays English (see "Legal pages").
-- The fragment keeps `v: 1` and gains optional `kind` and `fields`. A link without them is free
-  text. Only the active kind's non-empty fields travel, and only keys the form knows are restored.
-- A switch of type keeps what can be kept: a field with the same `carry` name moves over, every
-  form keeps its own entries for the way back, and `useQrCode().notice` names what was left
-  behind. The page says it in a status line.
-- `web/src/qr/matrix.ts` sets the encoder's byte conversion to UTF-8. The library default drops
-  the high byte of every UTF-16 unit, which corrupts anything beyond ASCII and breaks the EPC
-  code's UTF-8 claim. A test decodes a code per kind with non-ASCII text.
-- An error shows at its field once the field was left, never before.
-- The appointment's DTSTAMP is the time the string is built, so the code of an appointment
-  differs between two openings of the same link. Its UID is a hash of the event's fields.
-- The entries are plain text in the link. The forms say so at the WiFi password and the IBAN,
-  and the privacy page says a copied link and the history keep them. An open WiFi network
-  carries no password in the link. The BIC is required outside the EEA (EPC069-12 v3.1).
-- A `(0)` right after a country code in a phone number is dropped, any other `(0)` is refused.
-- Not checked: that an IBAN has the length its country fixes (only the MOD 97 check), that a
-  WiFi network name made of hex digits is read as text by every phone, and any BIC against a
-  directory.
-
-## Saved templates
-
-`web/src/templates` keeps a name, the colours, the module shape and a logo in the browser's local
-storage, with no account and no request. `TemplatePanel.vue` is the interface. Its German and
-English texts are in `web/src/i18n/messages.ts` under `qarr.templates`, and the panel root carries
-the `lang` of the address.
-
-- Storage: local storage, not IndexedDB. The access is synchronous and the bounded sizes below fit
-  the usual 5 MB quota. The list is one record, `qarr.templates`, with no pixels. Each logo is its
-  own record, `qarr.template-logo.<id>`, as base64 RGBA.
-- Limits, all in `templates/schema.ts`: 8 templates, names of 1 to 40 characters, a stored logo of
-  at most 256 by 256 pixels (256 KB, the size `qr/logo.ts` reduces every picture to), an import
-  file of at most 4 MB. A picture chosen as a logo is refused by `qr/logo.ts` before it is read
-  if it is not a PNG, JPEG or SVG, or is over 2 MB, and after loading if it has more than 40
-  megapixels (`MAX_LOGO_PIXELS`), before anything is drawn. A save the quota refuses is
-  reported and leaves the earlier templates as they were.
-- A list record that does not parse as a list counts as empty, deliberately: it is cleaned up
-  and replaced by the next write. A storage that throws on read is different, see below.
-- An SVG is never put into the page. It is loaded through an Image element, where a browser runs
-  no script, and only its pixels are kept.
-- Everything read from storage or from an import file is untrusted. `parseTemplate` accepts only
-  the exact shape: strict `#rrggbb` colours, a known shape, a safe id, pixel data of exactly the
-  size the record states. An entry that fails is dropped, and its logo record is removed. A
-  mutation of those checks must fail `store.test.ts`.
-- A name that is taken gets a number: `Brand (2)`. Export writes `qarr-templates.json`, import
-  reads the same format and skips invalid entries.
-- A read that fails (storage throws) is not an empty list: save, rename, remove and import then
-  return `unavailable` and write nothing. A failed cleanup write after a read keeps what was
-  read. Logo records no template refers to are removed by the next write.
-- A SEPA code stays at error correction level M and carries no logo. One place decides:
-  `useQrCode().drawStyle` drops the logo and fixes level M while the kind is `sepa`, `render`
-  is given `maxLevel` M so its repair never raises it (it reports an error instead), and the
-  preview and the export draw from it. The stored style keeps the logo, so it is drawn again
-  for another kind. `QrForm` disables the upload and `TemplatePanel` (`logoBlocked`) applies
-  colours and shape only for that kind.
-- A change to what is stored needs an update of `web/src/pages/PrivacyPage.vue` (both languages).
-
-## Batch generation
-
-`web/src/batch` reads a CSV file and makes many codes, as an archive of PNG files or as a PDF print
-sheet. `BatchPanel.vue` is the interface. Everything runs in the tab, the file never leaves it and
-nothing is stored. See [0004](docs/adr/0004-batch-generation-runs-in-the-browser-and-is-capped.md).
-
-- Limits, all in `batch/limits.ts`: 100 rows (the ADR's bound), a file of 512 KiB, a row of 4096
-  characters, 32 columns, an output of 64 MiB. A file over a bound is refused whole with a code,
-  never cut. The row count is named in the refusal, and the panel names the bounds before a file
-  is chosen. `runBatch` checks the 100 rows again before it draws anything.
-- `csv.ts` is a small RFC 4180 reader: quoted fields, doubled quotes, line breaks inside quotes,
-  comma, semicolon or tab, a byte order mark dropped, a binary or non-UTF-8 file refused. A blank
-  line is skipped but still counts for the line numbers, each the line of the file a row starts on.
-- `mapping.ts` maps columns to the text, to the form's fields of the active kind and to a label.
-  A column left unmapped keeps the value of the form above. A row that cannot be encoded becomes a
-  `Problem` with its line and does not stop the others. The preview shows the first rows and
-  generates nothing.
-- `generate.ts` makes one code at a time through `qr/render`, so every code is decode checked, and
-  a failure is a per row result. Memory holds one raster plus the output so far. It yields to the
-  event loop after each row and takes an `AbortSignal`.
-- `worker.ts` runs `runBatch` in a module worker and `client.ts` starts it. Cancel ends the worker.
-  Where `Worker` does not exist (jsdom, old browsers) or the worker fails to load, the same code
-  runs on the main thread.
-  The files in `batch` import nothing from the DOM, because a worker has none.
-- The archive holds PNG files only. An SVG with a logo needs a DOM to load the picture, which a
-  worker lacks. `png.ts`, `zip.ts` and `pdf.ts` are own writers with no dependency. The ZIP stores
-  without compression, the PDF keeps its content streams uncompressed and its pictures in
-  FlateDecode.
-- A file name in the archive is built, never taken from the CSV: `<line, 4 digits>-<slug of the
-  label>.png`, flat, lower case ASCII letters, digits and hyphens. The line keeps every name
-  unique. `zip.ts` throws a `ZipError` for a name outside that set, one with `..`, a device name
-  or a repeat (also by case), and `zip.test.ts` holds the cases.
-- The sheet has a page size (A4, A3 or Letter), a code size of 15 to 100 mm, eight cut
-  mark strokes at the corners of every cell and the label below the code where a column gives one.
-- Not measured: the time of 100 codes in a real browser and on a slow phone, as the ADR asks, and
-  a printed sheet. A change to the limits needs a new measurement.
-
-## Page view counting
-
-The server reports page views to Umami through govue's `analytics` package. Nothing is built
-here that govue provides. Off unless `UMAMI_URL` and `UMAMI_WEBSITE_ID` are both set.
-
-- `internal/webapp.Handler` puts `views.Middleware` innermost, directly around the mux, because
-  it reads `r.Pattern`. Every page is an exact pattern (`/de/`, `/en/privacy`), so the reported
-  URL is that fixed pattern: what a user encodes can be in a path or a query only by hand, and
-  is never reported. Moving the middleware outside `RequestID` loses the pattern and counts
-  nothing; `analytics_test.go` fails then. The redirects (`/`, `/imprint`, `/impressum`) answer
-  302 and are never counted.
-- A new public route is registered on the mux with a pattern. A page with a variable part in its
-  path reports the pattern, not the value. An API route goes under `/api/`, which `NewViews` skips.
-- `SITE_URL` (default `https://qarr.de`) is the public origin. Umami gets its bare host. The web
-  build bakes `https://qarr.de` into the canonical and hreflang links and the sitemap
-  (`entry-prerender.ts`); the server replaces it by `SITE_URL` when it loads the pages.
-- `TRUSTED_PROXIES` must name the ingress, or every view comes from the proxy and none counts.
-- A change to what is reported needs an update of `web/src/pages/PrivacyPage.vue` (both
-  languages) and the README section "Privacy and page view counting".
+- Encoding, drawing and decoding a code, and the configuration in the page URL: `web/AGENTS.md`.
+- Guided input: [`docs/web-guided-input.md`](docs/web-guided-input.md).
+- Saved templates: [`docs/web-saved-templates.md`](docs/web-saved-templates.md).
+- Batch generation: [`docs/web-batch-generation.md`](docs/web-batch-generation.md).
+- Page view counting: [`docs/page-view-counting.md`](docs/page-view-counting.md). A new public
+  route is registered with a pattern, an API route goes under `/api/`.
 
 ## Legal pages
 

@@ -15,7 +15,7 @@
 import { WORKING_SIZE } from '../qr/logo'
 import { MIN_FRACTION, type Shape, type Style } from '../qr/style'
 
-/** How many templates are kept. Bounded by the storage quota, see AGENTS.md. */
+/** How many templates are kept. Bounded by the storage quota, see docs/web-saved-templates.md. */
 export const MAX_TEMPLATES = 8
 export const MAX_NAME_LENGTH = 40
 /** The logo is held at most this many pixels on a side, as logo.ts reduces it. */
