@@ -41,7 +41,7 @@ type rig struct {
 // rigOptions is what a test changes about the API of a rig.
 type rigOptions struct {
 	limiter  *ratelimit.Limiter
-	failures *api.FailureLimiter
+	failures *ratelimit.Limiter
 	resolver *clientip.Resolver
 	noKeys   bool
 }

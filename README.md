@@ -77,9 +77,10 @@ A second surface for scripts. The page never calls it, so every call needs a key
   answer depends on the address and never on the key. Behind a reverse proxy set
   `TRUSTED_PROXIES` to that proxy, or every caller shares the address of the proxy and one bad
   caller uses up the budget of all.
-- The server keeps the budget of up to 10,000 addresses in memory per pod. At the cap it drops
-  an arbitrary old entry instead of growing. A restart empties it, and N pods allow N times
-  the budget.
+- The server keeps the budget of up to 10,000 addresses in memory per pod, in govue's
+  `ratelimit` limiter. At the cap it drops the entries that have refilled, and if none has, an
+  arbitrary one instead of growing. That can give an address its full budget back early. A
+  restart empties it, and N pods allow N times the budget.
 - An error has the shape of govue's `api` package:
   `{"error":{"code":"unauthenticated","message":"...","request_id":"..."}}`, with the same id in
   the header `X-Request-Id`. The codes are `unauthenticated` (401), `too_many_requests` (429),

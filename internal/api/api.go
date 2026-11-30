@@ -76,9 +76,10 @@ func NewLimiter(keys *Keys) *ratelimit.Limiter {
 }
 
 // NewFailureLimiter returns the limiter of failed key attempts, one bucket per
-// client address. Its map is capped at FailedAttemptAddresses.
-func NewFailureLimiter() *FailureLimiter {
-	return NewFailureBudget(FailedAttemptsPerMinute, time.Minute, FailedAttemptAddresses)
+// client address. Its map is capped at FailedAttemptAddresses. The gate reads
+// it with Peek and spends from it with Take only after a key failed.
+func NewFailureLimiter() *ratelimit.Limiter {
+	return ratelimit.New(FailedAttemptsPerMinute, time.Minute, FailedAttemptAddresses)
 }
 
 // Options is what an API is built from.
@@ -91,7 +92,7 @@ type Options struct {
 	// FailureLimiter limits the calls with a missing or a wrong key per client
 	// address, and refuses every call of an address whose budget is used up.
 	// Nil means no limit. See NewFailureLimiter.
-	FailureLimiter *FailureLimiter
+	FailureLimiter *ratelimit.Limiter
 	// ClientIP resolves the client address for FailureLimiter. Behind a
 	// reverse proxy it must trust that proxy, or every caller shares the
 	// proxy's address and one bad caller locks out all of them. Nil resolves
@@ -109,7 +110,7 @@ type Options struct {
 type API struct {
 	keys     *Keys
 	limiter  *ratelimit.Limiter
-	failures *FailureLimiter
+	failures *ratelimit.Limiter
 	clients  *clientip.Resolver
 	logger   *slog.Logger
 	m        *metricSet
@@ -173,7 +174,9 @@ func (a *API) gate(next http.Handler) http.Handler {
 		var address string
 		if a.failures != nil {
 			address = clientip.Key(a.clients.Resolve(r))
-			if spent, wait := a.failures.Exhausted(address); spent {
+			// Peek spends nothing and starts no bucket: a valid key from an
+			// address with budget left costs it nothing.
+			if allowed, wait := a.failures.Peek(address); !allowed {
 				fail(w, r, govueapi.TooManyRequests(wholeSeconds(wait)))
 				return
 			}
@@ -198,7 +201,7 @@ func (a *API) gate(next http.Handler) http.Handler {
 // the last attempt.
 func (a *API) refuseKey(w http.ResponseWriter, r *http.Request, address string) {
 	if a.failures != nil {
-		if allowed, wait := a.failures.Charge(address); !allowed {
+		if allowed, wait := a.failures.Take(address); !allowed {
 			fail(w, r, govueapi.TooManyRequests(wholeSeconds(wait)))
 			return
 		}
