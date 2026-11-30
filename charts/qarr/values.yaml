@@ -193,7 +193,9 @@ config:
       key: api-keys
   # The MCP endpoint at /api/v1/mcp, which lets an agent make QR codes. Without
   # a Secret it is closed and every call is answered 401. The page and the HTTP
-  # API are not affected. The failure budget is the one of the HTTP API above.
+  # API are not affected. The failure budget has the size of the HTTP API's
+  # above, 10 a minute per client address, but is its own: an address has one
+  # budget on each surface.
   mcp:
     # A Secret in this namespace holding the tokens. The chart never creates it
     # and never takes a token as a value. The Secret key holds one line per
