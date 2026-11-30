@@ -19,7 +19,9 @@ README section "MCP" for the contract. The guard is govue's `mcpauth`, the proto
   `refused:<code>`). It never holds a token, a text or a client address. `New` refuses a logger
   that drops info while tokens exist. A closed endpoint starts at any level.
 - An empty set refuses every call. The call limiter is `ratelimit.New(60, time.Minute, ...)`. A
-  bulk call costs one call. `MaxCodes` (20) bounds the work. Both limiters read `Options.Now`,
+  bulk call costs one call. `MaxCodes` (20) bounds the work. The budget counts requests, so
+  `oneMessage` refuses a body that is an array with `400`: the SDK would run each message of it.
+  `TestEndpoint_oneMessage` fails when that check is removed. Both limiters read `Options.Now`,
   so a test fixes the clock and never waits. `TestEndpoint_budgetsFollowTheClock` fails when one
   reads the wall clock.
 - `mcpauth` takes from the failure budget after the lookup. The API's gate reads it first with

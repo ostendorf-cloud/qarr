@@ -113,6 +113,7 @@ type request struct {
 	origin string
 	method string
 	body   string
+	header map[string]string
 }
 
 func (f *fixture) do(t *testing.T, r request) *httptest.ResponseRecorder {
@@ -129,6 +130,9 @@ func (f *fixture) do(t *testing.T, r request) *httptest.ResponseRecorder {
 	}
 	if r.origin != "" {
 		req.Header.Set("Origin", r.origin)
+	}
+	for k, v := range r.header {
+		req.Header.Set(k, v)
 	}
 	w := httptest.NewRecorder()
 	f.srv.ServeHTTP(w, req)
@@ -296,6 +300,49 @@ func TestEndpoint_callBudget(t *testing.T) {
 	// The budget is the token's own.
 	if got := f.do(t, request{secret: f.writer, body: list}).Code; got != http.StatusOK {
 		t.Fatalf("another token: status = %d, want %d", got, http.StatusOK)
+	}
+}
+
+// TestEndpoint_oneMessage fails when a body with several messages reaches the
+// protocol handler. The budget counts requests, so such a body would run more
+// calls than it costs. The array is longer than the whole budget, so a bypass
+// shows as tool calls and audit lines.
+func TestEndpoint_oneMessage(t *testing.T) {
+	t.Parallel()
+
+	call := callBody(t, toolCreateCode, map[string]any{"text": "x"})
+	many := "[" + strings.TrimSuffix(strings.Repeat(call+",", CallsPerMinute+10), ",") + "]"
+	tests := []struct {
+		name   string
+		body   string
+		header map[string]string
+		want   int
+	}{
+		{"array, no version", many, nil, http.StatusBadRequest},
+		{"array, current version", many, map[string]string{"MCP-Protocol-Version": "2025-06-18"}, http.StatusBadRequest},
+		{"array, old version", many, map[string]string{"MCP-Protocol-Version": "2025-03-26"}, http.StatusBadRequest},
+		{"array of one", "[" + call + "]", nil, http.StatusBadRequest},
+		{"array after white space", " \r\n\t" + many, nil, http.StatusBadRequest},
+		{"body over the cap", strings.Repeat(" ", maxBody+1) + call, nil, http.StatusRequestEntityTooLarge},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t)
+			if got := f.do(t, request{secret: f.writer, body: tt.body, header: tt.header}).Code; got != tt.want {
+				t.Fatalf("status = %d, want %d", got, tt.want)
+			}
+			if got := f.rec.all(); len(got) != 0 {
+				t.Fatalf("audit = %+v, want no entry: no tool may run", got)
+			}
+			// The refused body cost one request, not its messages.
+			if res := f.tool(t, f.writer, toolCreateCode, map[string]any{"text": "x"}); res.IsError {
+				t.Fatalf("a call after the refusal: %+v", res)
+			}
+			if got := f.rec.all(); len(got) != 1 {
+				t.Fatalf("audit = %+v, want the one call", got)
+			}
+		})
 	}
 }
 

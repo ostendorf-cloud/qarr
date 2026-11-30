@@ -4,9 +4,11 @@
 package mcpserver
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"time"
@@ -131,7 +133,7 @@ func New(opts Options) (*Server, error) {
 		JSONResponse:        true,
 		MaxRequestBodyBytes: maxBody,
 	})
-	s.handler = guard.Middleware(protocol)
+	s.handler = guard.Middleware(oneMessage(protocol))
 
 	if opts.Tokens.Len() == 0 {
 		s.logger.Info("the MCP endpoint is closed: no token is configured, every request is refused")
@@ -139,6 +141,34 @@ func New(opts Options) (*Server, error) {
 		s.logger.Info("the MCP endpoint is open to its tokens", "tokens", opts.Tokens.Len())
 	}
 	return s, nil
+}
+
+// oneMessage refuses a body that is a JSON array before the protocol handler
+// reads it. The call budget counts requests, and the protocol handler runs
+// every message of an array, so an array would run more calls than it costs.
+// Whether the handler accepts an array depends on a request header the caller
+// sets, so the check does not read that header. An array of one message is
+// refused too: a client sends its messages one by one.
+func oneMessage(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Body = http.MaxBytesReader(w, r.Body, maxBody)
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			var tooLarge *http.MaxBytesError
+			if errors.As(err, &tooLarge) {
+				http.Error(w, "the request body is too large", http.StatusRequestEntityTooLarge)
+				return
+			}
+			http.Error(w, "the request body could not be read", http.StatusBadRequest)
+			return
+		}
+		if trimmed := bytes.TrimLeft(body, " \t\r\n"); len(trimmed) > 0 && trimmed[0] == '[' {
+			http.Error(w, "a request must hold one JSON-RPC message", http.StatusBadRequest)
+			return
+		}
+		r.Body = io.NopCloser(bytes.NewReader(body))
+		next.ServeHTTP(w, r)
+	})
 }
 
 // Register adds the endpoint to mux.

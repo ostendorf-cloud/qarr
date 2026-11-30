@@ -30,7 +30,9 @@ mounts, implementing `mcpauth.Store` read only over that file.
 - The audit is one structured log line per call through `mcpauth.Recorder`. It holds the token
   name, the tool and the outcome, never a token, a payload text or a client address.
 - The protocol layer is the official `github.com/modelcontextprotocol/go-sdk`, stateless, with one
-  JSON body per call.
+  JSON body per call. A request body holds one JSON-RPC message. An array is refused with `400`
+  before the SDK reads it, because the call budget counts requests and the SDK would run every
+  message of an array.
 - An empty token set refuses every call with `401`. The path sits under `/api/`, so the page view
   counter skips it.
 

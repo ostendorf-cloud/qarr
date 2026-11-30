@@ -153,7 +153,8 @@ token. An agent skill that explains the tools is in [`skills/qarr/SKILL.md`](ski
   is not from a page and passes to the token check. Any other origin gets `403`.
 - A failed token spends from the same budget as a failed API key (10 a minute per client address,
   then `429`), and a valid token may make 60 calls a minute. A call of `create_codes` costs one of
-  them. Behind a proxy set `TRUSTED_PROXIES`.
+  them. A body holds one JSON-RPC message: an array is refused with `400`. Behind a proxy set
+  `TRUSTED_PROXIES`.
 - The audit is one log line per call: the token name, the tool and the outcome (`ok`, `ok:<n>`,
   `denied` or `refused:<code>`). It never holds a token, a text or a client address. The server
   refuses to start with tokens at a log level above `info`.
