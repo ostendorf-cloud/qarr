@@ -15,10 +15,12 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/ostendorf-cloud/govue/mcpauth"
+	"github.com/ostendorf-cloud/qarr/internal/api"
 )
 
 // testNow is the clock of every test. The tokens below expire after it.
@@ -294,6 +296,43 @@ func TestEndpoint_callBudget(t *testing.T) {
 	// The budget is the token's own.
 	if got := f.do(t, request{secret: f.writer, body: list}).Code; got != http.StatusOK {
 		t.Fatalf("another token: status = %d, want %d", got, http.StatusOK)
+	}
+}
+
+// TestEndpoint_budgetsFollowTheClock fails when a limiter reads the wall clock
+// instead of Options.Now. It also keeps the budget tests above independent of
+// how fast the machine runs.
+func TestEndpoint_budgetsFollowTheClock(t *testing.T) {
+	t.Parallel()
+
+	var offset atomic.Int64
+	f := newFixture(t, func(o *Options) {
+		o.Now = func() time.Time { return testNow.Add(time.Duration(offset.Load())) }
+	})
+	list := rpc(t, "tools/list", map[string]any{})
+	wrong, _ := mintSecret(t)
+
+	for range CallsPerMinute {
+		f.do(t, request{secret: f.reader, body: list})
+	}
+	if got := f.do(t, request{secret: f.reader, body: list}).Code; got != http.StatusTooManyRequests {
+		t.Fatalf("call budget spent: status = %d, want %d", got, http.StatusTooManyRequests)
+	}
+	for range api.FailedAttemptsPerMinute {
+		if got := f.do(t, request{secret: wrong, body: list}).Code; got != http.StatusUnauthorized {
+			t.Fatalf("failed token within budget: status = %d, want %d", got, http.StatusUnauthorized)
+		}
+	}
+	if got := f.do(t, request{secret: wrong, body: list}).Code; got != http.StatusTooManyRequests {
+		t.Fatalf("failure budget spent: status = %d, want %d", got, http.StatusTooManyRequests)
+	}
+
+	offset.Add(int64(2 * time.Minute))
+	if got := f.do(t, request{secret: f.reader, body: list}).Code; got != http.StatusOK {
+		t.Fatalf("call after the window: status = %d, want %d", got, http.StatusOK)
+	}
+	if got := f.do(t, request{secret: wrong, body: list}).Code; got != http.StatusUnauthorized {
+		t.Fatalf("failed token after the window: status = %d, want %d", got, http.StatusUnauthorized)
 	}
 }
 

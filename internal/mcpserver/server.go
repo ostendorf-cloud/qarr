@@ -100,13 +100,21 @@ func New(opts Options) (*Server, error) {
 		s.now = time.Now
 	}
 
+	// Both limiters read the same clock as the token expiry, so a test that
+	// fixes Now gets budgets that never refill instead of ones that follow
+	// the wall clock.
+	failures := api.NewFailureLimiter()
+	failures.Now = s.now
+	calls := ratelimit.New(CallsPerMinute, time.Minute, max(opts.Tokens.Len(), minLimiterKeys))
+	calls.Now = s.now
+
 	guard, err := mcpauth.New(mcpauth.Config{
 		Store:          opts.Tokens,
 		Logger:         opts.Logger,
 		Prefix:         TokenPrefix,
-		FailedAttempts: api.NewFailureLimiter(),
+		FailedAttempts: failures,
 		ClientIP:       opts.ClientIP,
-		Calls:          ratelimit.New(CallsPerMinute, time.Minute, max(opts.Tokens.Len(), minLimiterKeys)),
+		Calls:          calls,
 		Origins:        opts.Origins,
 		Covers:         covers,
 		Now:            s.now,
