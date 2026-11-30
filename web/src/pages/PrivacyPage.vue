@@ -429,8 +429,8 @@ const { locale } = useLanguage()
           <p>
             Wenn Sie mit der Sprachauswahl die Sprache wechseln, speichert Ihr Browser den
             Sprachcode (de oder en) im lokalen Speicher (localStorage) auf Ihrem Gerät, unter dem
-            Schlüssel govue-language. Beim nächsten Besuch liest Ihr Browser die Wahl dort wieder
-            aus. Der Sprachcode wird nicht an den Server gesendet. Sie können ihn in den
+            Schlüssel govue-language. Diese Seiten lesen den Wert nicht aus. Die Sprache ergibt sich
+            aus der Adresse. Der Sprachcode wird nicht an den Server gesendet. Sie können ihn in den
             Einstellungen Ihres Browsers löschen.
           </p>
           <p>
@@ -440,8 +440,8 @@ const { locale } = useLanguage()
             256 mal 256 Pixel groß. Vorlagen werden nie an den Server gesendet und verlassen den
             Browser nicht. Sie löschen eine Vorlage mit der Schaltfläche Löschen in der Seite, alle
             Vorlagen mit dem Löschen der Website-Daten in den Einstellungen Ihres Browsers. Die
-            Funktion Exportieren schreibt eine Datei auf Ihr Gerät. Diese Datei enthält die
-            Vorlagen, auch die Logos. Sie liegt dann in Ihrer Verantwortung.
+            Schaltfläche Vorlagen exportieren schreibt eine Datei auf Ihr Gerät. Diese Datei enthält
+            die Vorlagen, auch die Logos. Sie liegt dann in Ihrer Verantwortung.
           </p>
           <p>
             Darüber hinaus speichern wir keine weiteren Informationen in Ihrem Endgerät und setzen
@@ -995,17 +995,17 @@ const { locale } = useLanguage()
           <p>
             If you change the language with the language switch, your browser stores the language
             code (de or en) in its local storage (localStorage) on your device, under the key
-            govue-language. On your next visit, your browser reads the choice from there. The
-            language code is not sent to the server. You can delete it in your browser settings.
+            govue-language. These pages do not read the value. The language comes from the address.
+            The language code is not sent to the server. You can delete it in your browser settings.
           </p>
           <p>
             If you save a template, the page stores its name, colours, shape and logo in your
             browser's local storage under the keys qarr.templates and qarr.template-logo.*. A logo
             is stored as image data, at most 256 by 256 pixels. Templates are never sent to the
             server and do not leave your browser. You delete one template with the Delete button on
-            the page, and all of them by clearing the site data in your browser settings. The export
-            function writes a file to your device. That file contains the templates, including the
-            logos. It is then in your hands.
+            the page, and all of them by clearing the site data in your browser settings. The Export
+            templates button writes a file to your device. That file contains the templates,
+            including the logos. It is then in your hands.
           </p>
           <p>
             Beyond this, we do not store any further information on your device and do not use
