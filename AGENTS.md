@@ -268,8 +268,21 @@ Nothing govue provides is built here: `language.HandleLegal`, `GovueLegalPage` a
   `govue-check-legal`. A page without the imprint and privacy links of its language fails it.
 - qarr has no terms. `LegalConfig.Terms` stays off and `terms` stays out of `pages`. Add both
   together if that ever changes.
-- The legal texts are the site's own and state only what the code and this repository back. A
-  fact that no document states (hosting provider, retention, legal basis) is not written down.
+- The imprint and privacy texts (`web/src/pages`) follow the ostendorf.tech texts in structure
+  and wording, and differ where qarr does something else. Read `ImprintView.vue` and
+  `PrivacyView.vue` of ostendorf.tech before a change, and keep its sections and phrases
+  wherever qarr behaves the same.
+- Dropped, because qarr has none: the rate limit, the application access log, the contact file,
+  the social links, the colour scheme storage, the terms and the dispute resolution section.
+  Rewritten: the cookie section (qarr sets none) and the log section (the application writes
+  no access log, the ingress does).
+- The retention periods (30 days, 14 months, 15 days in backups), the own hardware in Germany,
+  Umami running in production, TLS at the ingress, the ingress log fields and the legal basis
+  equal ostendorf.tech. Neither the code nor the chart sets them. They are the owner's promise.
+- Change the texts in the same pull request as any feature that changes what is collected, and
+  check each statement against the code, not against the source text. `legal.test.ts` pins the
+  sections in their order, the claims and the dropped parts. The owner reviews every text. They
+  are not legal advice.
 - The start page text is English only for now, marked `lang="en"`, apart from the guided input,
   the template panel and one sentence on the address, which carry the language of the address
   in their own `lang`. Header and footer follow the language of the address.
