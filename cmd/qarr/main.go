@@ -23,6 +23,7 @@ import (
 	"github.com/ostendorf-cloud/qarr/internal/api"
 	"github.com/ostendorf-cloud/qarr/internal/config"
 	"github.com/ostendorf-cloud/qarr/internal/logos"
+	"github.com/ostendorf-cloud/qarr/internal/mcpserver"
 	"github.com/ostendorf-cloud/qarr/internal/webapp"
 )
 
@@ -95,7 +96,19 @@ func run() error {
 		return fmt.Errorf("qarr: %w", err)
 	}
 
-	handler, err := webapp.Handler(dist, cfg.SiteURL, logger, views, presets, webapp.WithAPI(surface))
+	// Without MCP_TOKENS_FILE the set is empty and the MCP endpoint refuses
+	// every request, and mcpserver.New says so in one log line.
+	mcp, err := mcpserver.New(mcpserver.Options{
+		Tokens:   cfg.MCPTokens,
+		Origins:  cfg.MCPOrigins,
+		ClientIP: clientip.NewResolver(cfg.TrustedProxies),
+		Logger:   logger,
+	})
+	if err != nil {
+		return fmt.Errorf("qarr: %w", err)
+	}
+
+	handler, err := webapp.Handler(dist, cfg.SiteURL, logger, views, presets, webapp.WithAPI(surface), webapp.WithMCP(mcp))
 	if err != nil {
 		return fmt.Errorf("qarr: %w", err)
 	}

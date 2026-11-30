@@ -24,6 +24,7 @@ import (
 	"github.com/ostendorf-cloud/qarr/internal/api"
 	"github.com/ostendorf-cloud/qarr/internal/config"
 	"github.com/ostendorf-cloud/qarr/internal/logos"
+	"github.com/ostendorf-cloud/qarr/internal/mcpserver"
 	"github.com/prometheus/client_golang/prometheus"
 )
 
@@ -100,6 +101,9 @@ func Handler(dist fs.FS, siteURL *url.URL, logger *slog.Logger, views *analytics
 	if o.api != nil {
 		o.api.Register(mux)
 	}
+	if o.mcp != nil {
+		o.mcp.Register(mux)
+	}
 	mux.Handle("/", noDirectoryListing(http.FileServerFS(dist)))
 
 	chain := []middleware.Middleware{
@@ -117,6 +121,13 @@ type Option func(*options)
 
 type options struct {
 	api *api.API
+	mcp *mcpserver.Server
+}
+
+// WithMCP mounts the MCP endpoint, see internal/mcpserver. It sits under /api/
+// like the API, so the counter skips it. A nil server mounts nothing.
+func WithMCP(s *mcpserver.Server) Option {
+	return func(o *options) { o.mcp = s }
 }
 
 // WithAPI mounts the API. A nil api mounts nothing.

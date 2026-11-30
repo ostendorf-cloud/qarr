@@ -17,6 +17,7 @@ import (
 	"github.com/ostendorf-cloud/govue/clientip"
 	"github.com/ostendorf-cloud/govue/envconf"
 	"github.com/ostendorf-cloud/qarr/internal/api"
+	"github.com/ostendorf-cloud/qarr/internal/mcpserver"
 )
 
 // DefaultSiteURL is the public origin used when SITE_URL is unset. It is also
@@ -51,6 +52,13 @@ type Config struct {
 	// named by API_KEYS_FILE. Only their SHA-256 digests are kept. Nil when
 	// neither is set: the API then refuses every call.
 	APIKeys *api.Keys
+	// MCPTokens are the tokens that may call the MCP endpoint, read from the
+	// file named by MCP_TOKENS_FILE. Nil when it is unset: the endpoint then
+	// refuses every call.
+	MCPTokens *mcpserver.Tokens
+	// MCPOrigins are the browser origins that may call the MCP endpoint
+	// (MCP_ORIGINS, comma separated). Empty means no browser origin.
+	MCPOrigins []string
 }
 
 // Logos is the preset logo source: a local directory or an S3 compatible
@@ -135,6 +143,11 @@ func Load(getenv func(string) string) (Config, error) {
 		problems = append(problems, err)
 	}
 	cfg.APIKeys = keys
+	tokens, origins, err := loadMCP(getenv)
+	if err != nil {
+		problems = append(problems, err)
+	}
+	cfg.MCPTokens, cfg.MCPOrigins = tokens, origins
 	if !validLogLevels[cfg.LogLevel] {
 		problems = append(problems, fmt.Errorf("LOG_LEVEL: %q is not one of debug, info, warn, error", cfg.LogLevel))
 	}
@@ -186,6 +199,29 @@ func loadAPIKeys(getenv func(string) string) (*api.Keys, error) {
 		return nil, fmt.Errorf("API_KEYS: %w", err)
 	}
 	return keys, nil
+}
+
+// loadMCP reads the MCP tokens from the file MCP_TOKENS_FILE names, and the
+// browser origins from MCP_ORIGINS. Tokens come from a file only, never from
+// the environment value itself. Neither set is valid: the endpoint is then
+// closed. A problem in the file is reported by line and never echoes a value.
+// An origin that is not one is refused when the server is built.
+func loadMCP(getenv func(string) string) (*mcpserver.Tokens, []string, error) {
+	l := envconf.New(getenv)
+	origins := l.List("MCP_ORIGINS")
+	var tokens *mcpserver.Tokens
+	if strings.TrimSpace(getenv("MCP_TOKENS_FILE")) != "" {
+		data := l.Secret("MCP_TOKENS_FILE")
+		if err := l.Err(); err != nil {
+			return nil, origins, err
+		}
+		parsed, err := mcpserver.ParseTokens(data)
+		if err != nil {
+			return nil, origins, fmt.Errorf("MCP_TOKENS_FILE: %w", err)
+		}
+		tokens = parsed
+	}
+	return tokens, origins, l.Err()
 }
 
 // s3Keys are the settings that only mean something for a bucket. Setting one

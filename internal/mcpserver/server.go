@@ -49,7 +49,8 @@ type Options struct {
 	// reverse proxy it must trust that proxy. Nil resolves to the TCP peer.
 	ClientIP *clientip.Resolver
 	// Logger receives the line at start, and the audit when Recorder is nil. It
-	// is required and must log at info level.
+	// is required. With a token it must log at info level, or the default
+	// audit has nowhere to write.
 	Logger *slog.Logger
 	// Recorder is the audit. Nil is a LogRecorder on Logger.
 	Recorder mcpauth.Recorder
@@ -85,8 +86,9 @@ func New(opts Options) (*Server, error) {
 	}
 	if s.recorder == nil {
 		// The audit is a log line, so a level that drops it stops the start
-		// instead of failing every call.
-		if !opts.Logger.Enabled(context.Background(), slog.LevelInfo) {
+		// instead of failing every call. A closed endpoint makes no call, so it
+		// starts at any level.
+		if opts.Tokens.Len() > 0 && !opts.Logger.Enabled(context.Background(), slog.LevelInfo) {
 			return nil, fmt.Errorf("mcpserver: %w", ErrAuditDisabled)
 		}
 		s.recorder = LogRecorder{Logger: opts.Logger}

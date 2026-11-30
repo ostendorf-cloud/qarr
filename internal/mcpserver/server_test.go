@@ -716,6 +716,16 @@ func TestLogRecorder(t *testing.T) {
 	}
 }
 
+func oneToken(t *testing.T) *Tokens {
+	t.Helper()
+	_, hash := mintSecret(t)
+	set, err := ParseTokens("agent read " + tokenExpiry + " " + hash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return set
+}
+
 func TestNew(t *testing.T) {
 	t.Parallel()
 
@@ -728,7 +738,8 @@ func TestNew(t *testing.T) {
 		anyErr  bool
 	}{
 		{name: "no logger", opts: Options{}, anyErr: true},
-		{name: "logger drops info", opts: Options{Logger: quiet}, wantErr: ErrAuditDisabled},
+		{name: "logger drops info", opts: Options{Logger: quiet, Tokens: oneToken(t)}, wantErr: ErrAuditDisabled},
+		{name: "logger drops info and no token", opts: Options{Logger: quiet}},
 		{name: "own recorder on a quiet logger", opts: Options{Logger: quiet, Recorder: &fakeRecorder{}}},
 		{name: "defaults", opts: Options{Logger: loud}},
 	}
