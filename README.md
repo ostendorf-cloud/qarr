@@ -76,7 +76,8 @@ the start.
   preset logo requests, health and metrics routes, and anything that is not a successful HTML
   page.
 - Who runs the Umami instance, how long it keeps the data and the legal basis are the operator's
-  statements, not this repository's. The page states what the software does and no more.
+  statements, not this repository's. The privacy page carries them as the owner's promise, in
+  line with the ostendorf.tech texts. Neither the code nor the chart sets them.
 - The text lives in the privacy page, `web/src/pages/PrivacyPage.vue`, in German and English.
   The start page only links it, so the two cannot disagree.
 
