@@ -21,6 +21,17 @@ README section "MCP" for the contract. The guard is govue's `mcpauth`, the proto
 - `audit.go` is the `LogRecorder`: token name, tool and outcome (`ok`, `ok:<n>`, `denied`,
   `refused:<code>`). It never holds a token, a text or a client address. `New` refuses a logger
   that drops info while tokens exist. A closed endpoint starts at any level.
+- `refusal.go` audits a refused token. `onRefusal` is `mcpauth.Config.OnRefusal`. It queues every
+  refusal without waiting and does the same work for every reason, so it never gets faster or
+  slower for `unknown`. `drain` writes the line, and it drops a refusal with an empty `TokenID`
+  there. That covers `unknown` and any later reason that skips the lookup. Never filter by reason
+  or in the hook. The line has the action `token` and the outcome `refused:<reason>`, with the
+  message "mcp token refused". The queue holds 64, a full queue drops and counts. `Close` drains
+  the queue and `cmd/qarr` calls it at shutdown. A test calls it before it reads the recorder.
+  The file store has no revoked state, so a test marks a token revoked in `newFixture`.
+  `TestAudit_refusedToken` fails when the line of `revoked` or `expired` is removed.
+  `TestRefusalHook_sameWorkForEveryReason` fails when the hook filters in the request.
+  The ADR owns the exception of static tokens against the anonymous mode of govue.
 - An empty set refuses every call. The call limiter is `ratelimit.New(60, time.Minute, ...)`. A
   bulk call costs one call. `MaxCodes` (20) bounds the work. The budget counts requests, so
   `oneMessage` refuses a body that is an array with `400`: the SDK would run each message of it.

@@ -10,10 +10,14 @@ proposed
 - [0001](0001-the-browser-renders-the-api-is-a-second-surface.md) keeps payloads out of every
   server by default and lets the API require a key from every caller.
 - qarr stores nothing and has no database. The owner decided on 2026-11-30 that this stays so.
-- govue `mcpauth` (v0.13.0) owns the guard: Origin check, bearer parse, scope check, failure
-  budget, per token call budget and the audit hook. It needs a `Store` to look a token up by hash.
+- govue `mcpauth` (v0.14.0) owns the guard: Origin check, bearer parse, scope check, failure
+  budget, per token call budget, the audit hook and the refusal hook. It needs a `Store` to look a
+  token up by hash.
 - The HTTP API keys already arrive as a Secret mounted as a file, read once at start.
 - A token must tell who called, so the audit can name a caller without holding a secret.
+- govue names two modes for an MCP endpoint: token mode for an app with accounts and anonymous mode
+  for an app without. qarr has no accounts, so the frame would put it in anonymous mode. The owner
+  decided on 2026-12-01 that qarr stays on tokens (govue `docs/concepts/mcp-access.md`, decision 1).
 
 ## Decision
 
@@ -30,6 +34,19 @@ mounts, implementing `mcpauth.Store` read only over that file.
 - The audit is one structured log line per call through `mcpauth.Recorder`. It holds the token
   name, the tool and the outcome, never a token, a payload text or a client address. A receiving
   middleware of the SDK writes it, so a call the SDK refuses before a tool runs is recorded too.
+- A token the guard looked up and refused leaves one more line, through `mcpauth.Config.OnRefusal`.
+  It has the action `token` and the outcome `refused:revoked` or `refused:expired`, and it names the
+  token. The hook does the same work for every reason: it hands the refusal to a bounded queue
+  without waiting, so its run time never tells a client which reason applied. A worker writes the
+  line from the queue. It drops a refusal with an empty token id there, not in the hook. That
+  covers an unknown secret, because there is no token to name, and any later refusal that skips
+  the lookup. Without that filter a client with no token could fill the log, one line per request.
+  The line never holds a token, a hash, a payload text or a client address, and the hook never
+  changes the answer to the client.
+- The tokens are an exception to the anonymous mode of govue, and this ADR owns the exception.
+  qarr has no accounts, yet the HTTP API stays closed without a key, and an open MCP route would
+  bypass that. A caller of the MCP endpoint must therefore hold a token, as a caller of the API
+  must hold a key.
 - The protocol layer is the official `github.com/modelcontextprotocol/go-sdk`, stateless, with one
   JSON body per call. A request body holds one JSON-RPC message. An array is refused with `400`
   before the SDK reads it, because the call budget counts requests and the SDK would run every
@@ -43,7 +60,7 @@ mounts, implementing `mcpauth.Store` read only over that file.
 - Positive: a token is revoked or rotated by editing the Secret and restarting the pods.
 - Negative: tokens are static. Nothing mints or revokes at runtime, and `Create` and `Revoke` of the
   store return an error by design. A change needs a restart.
-- Negative: `mcpauth` v0.13.0 takes from the failure budget after the lookup and has no `Peek`
+- Negative: `mcpauth` v0.14.0 takes from the failure budget after the lookup and has no `Peek`
   before it. An address with an empty budget still gets a lookup on every request. A wrong or
   missing token from it gets `429` instead of `401`, and a correct token from it passes. The
   budget limits the noise, not the guesses. The 256 bit token is what protects the endpoint. The
@@ -58,6 +75,13 @@ mounts, implementing `mcpauth.Store` read only over that file.
   that a call is safe to repeat. The scope tells the guard who may spend the server's work.
 - Negative: the audit is a log line, so a log level above info drops it. The server refuses to
   start with tokens configured at such a level. A closed endpoint starts at any level.
+- Negative: the audit of a refused token is best effort. The queue holds 64 refusals. A full queue
+  drops the refusal and counts it, and the worker then logs one warning with the count. A slow
+  audit must not slow a request down. A call is refused when its line cannot be written, and a
+  refused token is not held to that. A static file cannot mark a token revoked, so `revoked`
+  only appears with a store that can. Today an expired token is the refusal that names a token.
+- Negative: a secret that no token matches leaves no line. An operator sees a burst of such
+  requests in the ingress log and in the failure budget, not in this audit.
 
 ## Alternatives
 
@@ -71,3 +95,6 @@ mounts, implementing `mcpauth.Store` read only over that file.
   of the API keys.
 - A hand written JSON-RPC layer: rejected. The SDK owns the protocol, so qarr does not carry it.
 - Session based transport: rejected. No call needs state between two requests.
+- The anonymous mode of govue: rejected. It has no token, no revocation and no audit per caller.
+  qarr has no accounts, but its HTTP API needs a key, and an open MCP route would be a way around
+  that. The exception to the frame is deliberate.
