@@ -79,6 +79,13 @@ func (s *Server) recordRefusal(f mcpauth.Refusal) {
 // when the queue is not empty in time. A second call waits the same way.
 func (s *Server) Close(ctx context.Context) error {
 	s.closeOnce.Do(func() { close(s.stop) })
+	// A drained queue wins over an expired ctx. Without this check the select
+	// below picks a ready case at random and reports a timeout nobody had.
+	select {
+	case <-s.drained:
+		return nil
+	default:
+	}
 	select {
 	case <-s.drained:
 		return nil

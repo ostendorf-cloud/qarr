@@ -151,6 +151,29 @@ func TestRefusalHook_sameWorkForEveryReason(t *testing.T) {
 	}
 }
 
+// TestServer_Close_drainedQueueBeatsExpiredContext: once the queue is drained,
+// Close returns nil even when its context is already done. A second Close and a
+// refusal after Close behave the same and never panic.
+// It fails, in about half of the runs, when Close waits on both cases at once.
+func TestServer_Close_drainedQueueBeatsExpiredContext(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	f.do(t, request{secret: f.revoked, body: callBody(t, toolListKinds, map[string]any{})})
+	if err := f.srv.Close(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := f.srv.Close(ctx); err != nil {
+		t.Errorf("Close with a cancelled context after the drain = %v, want nil", err)
+	}
+
+	// A refusal after Close finds a stopped worker and a queue with room.
+	f.do(t, request{secret: f.revoked, body: callBody(t, toolListKinds, map[string]any{})})
+}
+
 // blockingRecorder holds every Record until unblock is called. It closes
 // entered when the first Record starts, so a test knows the drain worker holds
 // one entry and has finished its own bookkeeping.

@@ -5,6 +5,7 @@ package webapp_test
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
@@ -42,6 +43,7 @@ func mcpHandler(t *testing.T, fake *fakeUmami) (http.Handler, string, *analytics
 	if err != nil {
 		t.Fatalf("mcpserver.New: %v", err)
 	}
+	t.Cleanup(func() { _ = server.Close(context.Background()) })
 
 	siteURL := &url.URL{Scheme: "https", Host: "qarr.test"}
 	views, err := webapp.NewViews(config.Config{
