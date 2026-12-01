@@ -133,6 +133,9 @@ func run() error {
 	if err := views.Close(closeCtx); err != nil {
 		logger.Warn("page views still queued at shutdown were not all sent")
 	}
+	if err := mcp.Close(closeCtx); err != nil {
+		logger.Warn("refused MCP tokens still queued at shutdown were not all recorded")
+	}
 	return runErr
 }
 

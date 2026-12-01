@@ -11,6 +11,8 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -72,6 +74,13 @@ type Server struct {
 	schemas  *mcp.SchemaCache
 	version  string
 	now      func() time.Time
+
+	// The audit of refused tokens: the hook queues, drain writes.
+	refusals  chan mcpauth.Refusal
+	dropped   atomic.Uint64
+	stop      chan struct{}
+	drained   chan struct{}
+	closeOnce sync.Once
 }
 
 // New builds the server and says in one log line whether it is open.
@@ -85,6 +94,10 @@ func New(opts Options) (*Server, error) {
 		schemas:  mcp.NewSchemaCache(),
 		version:  opts.Version,
 		now:      opts.Now,
+
+		refusals: make(chan mcpauth.Refusal, refusalQueueSize),
+		stop:     make(chan struct{}),
+		drained:  make(chan struct{}),
 	}
 	if s.recorder == nil {
 		// The audit is a log line, so a level that drops it stops the start
@@ -119,12 +132,14 @@ func New(opts Options) (*Server, error) {
 		Calls:          calls,
 		Origins:        opts.Origins,
 		Covers:         covers,
+		OnRefusal:      s.onRefusal,
 		Now:            s.now,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("mcpserver: %w", err)
 	}
 	s.guard = guard
+	go s.drain()
 
 	protocol := mcp.NewStreamableHTTPHandler(s.serverFor, &mcp.StreamableHTTPOptions{
 		// Each call stands alone: no session id, no stream, no state between

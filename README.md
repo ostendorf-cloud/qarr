@@ -161,6 +161,9 @@ token. An agent skill that explains the tools is in [`skills/qarr/SKILL.md`](ski
   recorded too, as `unknown` or the tool, with `refused:unknown_tool` or
   `refused:invalid_arguments`. It never holds a token, a text or a client address. The server
   refuses to start with tokens at a log level above `info`.
+- A refused token leaves one more line when it matches a token of the file: the token name, the
+  action `token` and the outcome `refused:expired` or `refused:revoked`. A secret that matches no
+  token leaves none. The line is best effort, and the answer to the client does not change.
 - A refused code answers the tool error with the code of the API (`invalid_fields`, `text_required`,
   `invalid_configuration`) or one of `unsupported_format`, `no_codes`, `too_many_codes`,
   `invalid_codes` and `permission_denied`. It never repeats the request.
