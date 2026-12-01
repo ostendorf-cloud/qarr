@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -150,31 +151,40 @@ func TestRefusalHook_sameWorkForEveryReason(t *testing.T) {
 	}
 }
 
-// blockingRecorder holds every Record until release is closed.
+// blockingRecorder holds every Record until unblock is called. It closes
+// entered when the first Record starts, so a test knows the drain worker holds
+// one entry and has finished its own bookkeeping.
 type blockingRecorder struct {
-	release chan struct{}
 	fakeRecorder
+	entered     chan struct{}
+	release     chan struct{}
+	enterOnce   sync.Once
+	releaseOnce sync.Once
+}
+
+func newBlockingRecorder() *blockingRecorder {
+	return &blockingRecorder{entered: make(chan struct{}), release: make(chan struct{})}
 }
 
 func (b *blockingRecorder) Record(ctx context.Context, e mcpauth.AuditEntry) error {
+	b.enterOnce.Do(func() { close(b.entered) })
 	<-b.release
 	return b.fakeRecorder.Record(ctx, e)
 }
 
-// TestAudit_refusalQueueFull: a slow audit never slows a request down. A full
-// queue drops the refusal and counts it.
-func TestAudit_refusalQueueFull(t *testing.T) {
-	t.Parallel()
+func (b *blockingRecorder) unblock() {
+	b.releaseOnce.Do(func() { close(b.release) })
+}
 
-	rec := &blockingRecorder{release: make(chan struct{})}
-	f := newFixture(t, func(o *Options) { o.Recorder = rec })
-	body := callBody(t, toolListKinds, map[string]any{})
-	const requests = refusalQueueSize + 21
+// sendRefused sends n requests with the revoked token. It fails the test when
+// a request waits, which is what a blocking hook would cause.
+func sendRefused(t *testing.T, f *fixture, body string, n int) {
+	t.Helper()
 
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		for range requests {
+		for range n {
 			f.do(t, request{secret: f.revoked, body: body})
 		}
 	}()
@@ -183,15 +193,50 @@ func TestAudit_refusalQueueFull(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Fatal("a request waits for the audit of a refused token")
 	}
-	if got := f.srv.dropped.Load(); got < 20 {
-		t.Errorf("dropped = %d, want at least 20", got)
+}
+
+// TestAudit_refusalQueueFull: a slow audit never slows a request down. A full
+// queue drops the refusal and counts it.
+//
+// The recorder blocks until the test releases it, so the order is fixed: the
+// worker holds one entry, then the queue takes refusalQueueSize entries, then
+// every further refusal is dropped. No timing decides the numbers.
+func TestAudit_refusalQueueFull(t *testing.T) {
+	t.Parallel()
+
+	const surplus = 20
+
+	rec := newBlockingRecorder()
+	f := newFixture(t, func(o *Options) { o.Recorder = rec })
+	// Registered after the fixture, so it runs before the fixture's Close.
+	t.Cleanup(rec.unblock)
+	body := callBody(t, toolListKinds, map[string]any{})
+
+	// The worker takes the first entry and stops inside Record.
+	sendRefused(t, f, body, 1)
+	select {
+	case <-rec.entered:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the audit worker never took a refusal")
 	}
 
-	close(rec.release)
+	// The queue is empty now and fills without a drop.
+	sendRefused(t, f, body, refusalQueueSize)
+	if got := f.srv.dropped.Load(); got != 0 {
+		t.Fatalf("dropped = %d with a queue that is not full, want 0", got)
+	}
+
+	// The queue is full: every further refusal is dropped and counted.
+	sendRefused(t, f, body, surplus)
+	if got := f.srv.dropped.Load(); got != surplus {
+		t.Errorf("dropped = %d, want %d", got, surplus)
+	}
+
+	rec.unblock()
 	if err := f.srv.Close(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if n := len(rec.all()); n == 0 || n > refusalQueueSize+1 {
-		t.Errorf("%d lines written, want between 1 and %d", n, refusalQueueSize+1)
+	if n := len(rec.all()); n != refusalQueueSize+1 {
+		t.Errorf("%d lines written, want %d: the entry of the worker and a full queue", n, refusalQueueSize+1)
 	}
 }
