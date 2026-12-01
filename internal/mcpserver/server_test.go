@@ -67,28 +67,38 @@ func (f *fakeRecorder) all() []mcpauth.AuditEntry {
 	return append([]mcpauth.AuditEntry(nil), f.entries...)
 }
 
-// fixture is a server with a reader, a writer and an expired token.
+// fixture is a server with a reader, a writer, an expired and a revoked token.
 type fixture struct {
 	srv     *Server
 	rec     *fakeRecorder
 	reader  string
 	writer  string
 	expired string
+	revoked string
 }
 
 func newFixture(t *testing.T, mutate ...func(*Options)) *fixture {
 	t.Helper()
 	f := &fixture{rec: &fakeRecorder{}}
-	var hr, hw, he string
+	var hr, hw, he, hv string
 	f.reader, hr = mintSecret(t)
 	f.writer, hw = mintSecret(t)
 	f.expired, he = mintSecret(t)
+	f.revoked, hv = mintSecret(t)
 	set, err := ParseTokens(
 		"reader read " + tokenExpiry + " " + hr + "\n" +
 			"writer write " + tokenExpiry + " " + hw + "\n" +
-			"expired write 2026-01-01T00:00:00Z " + he + "\n")
+			"expired write 2026-01-01T00:00:00Z " + he + "\n" +
+			"revoked write " + tokenExpiry + " " + hv + "\n")
 	if err != nil {
 		t.Fatal(err)
+	}
+	// The file has no revocation. A store with one marks the token like this.
+	for i := range set.entries {
+		if set.entries[i].token.ID == "revoked" {
+			at := testNow.Add(-time.Hour)
+			set.entries[i].token.RevokedAt = &at
+		}
 	}
 	opts := Options{
 		Tokens:   set,
@@ -104,6 +114,7 @@ func newFixture(t *testing.T, mutate ...func(*Options)) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = f.srv.Close(context.Background()) })
 	return f
 }
 
@@ -712,7 +723,8 @@ func TestAudit_failure(t *testing.T) {
 }
 
 // TestAudit_everyCall: every call is recorded once, the denied ones too, and a
-// request the guard refused is not a call.
+// request the guard refused is not a call. A refused token has its own line,
+// see TestAudit_refusedToken.
 func TestAudit_everyCall(t *testing.T) {
 	t.Parallel()
 
@@ -721,7 +733,6 @@ func TestAudit_everyCall(t *testing.T) {
 	f.tool(t, f.reader, toolCreateCode, map[string]any{"text": "x"})
 	f.tool(t, f.writer, toolCreateCode, map[string]any{"text": "x"})
 	f.do(t, request{body: callBody(t, toolCreateCode, map[string]any{"text": "x"})})
-	f.do(t, request{secret: f.expired, body: callBody(t, toolCreateCode, map[string]any{"text": "x"})})
 
 	want := []mcpauth.AuditEntry{
 		{TokenID: "reader", Owner: "reader", Action: toolListKinds, Subject: "ok"},
