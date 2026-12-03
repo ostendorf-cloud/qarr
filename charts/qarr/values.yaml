@@ -111,6 +111,27 @@ httpRoute:
     # listeners.
     sectionName: ""
 
+# Restricts who may reach the pods. Ingress only: this policy does not restrict
+# egress, the pods keep the egress they have without it. Each "from" is a raw
+# NetworkPolicy peer list: a podSelector, a namespaceSelector, both, or an
+# ipBlock. An empty list renders no rule, so the policy then admits no ingress.
+networkPolicy:
+  enabled: true
+
+  # Who may reach service.port: the ingress controller or the Gateway pods.
+  # Required while ingress.enabled or httpRoute.enabled is true, the render
+  # fails with it empty. The admin port gets no rule: only the node's own
+  # kubelet probes reach it. For example the ingress-nginx controller:
+  #   from:
+  #     - namespaceSelector:
+  #         matchLabels:
+  #           kubernetes.io/metadata.name: ingress-nginx
+  #       podSelector:
+  #         matchLabels:
+  #           app.kubernetes.io/name: ingress-nginx
+  ingressController:
+    from: []
+
 resources:
   requests:
     cpu: 50m
@@ -154,10 +175,12 @@ config:
   # templates/deployment.yaml's second container port and probes.
   adminListenAddr: ":8081"
   logLevel: "info"
-  # Comma separated CIDRs of the proxies in front of qarr (TRUSTED_PROXIES),
-  # for example the ingress controller's pod network. Only their
+  # Comma separated CIDRs of the proxies in front of qarr (TRUSTED_PROXIES).
+  # List the controller pods, not the whole pod range. Only their
   # X-Forwarded-For is believed. Empty means the TCP peer is the client, which
-  # behind an ingress is the proxy, so no view would be counted.
+  # behind an ingress is the proxy, so no view would be counted. Required while
+  # ingress.enabled or httpRoute.enabled is true: the render fails with it
+  # empty. A range with prefix length 0 is refused by values.schema.json.
   trustedProxies: ""
   # Public origin of this deployment (SITE_URL), without path, for example
   # https://qarr.de. The canonical and hreflang links and the sitemap are built

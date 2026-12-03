@@ -1,0 +1,37 @@
+{{- /*
+Restricts ingress to the pods: the application port is admitted from the ingress
+controller (or Gateway) only, the peers listed in networkPolicy.ingressController.from.
+Ingress is the only policy type. This policy does not restrict egress, the pods
+keep the egress they have without it. An empty list renders no ingress rule, so
+the policy then admits nothing. templates/deployment.yaml requires the list
+while a route is enabled.
+
+No rule admits kubelet probe traffic, and none is needed: per the Kubernetes
+documentation
+(https://kubernetes.io/docs/concepts/services-networking/network-policies/),
+traffic to and from the node where a Pod is running is always allowed.
+*/ -}}
+{{- $np := .Values.networkPolicy -}}
+{{- if or (not (hasKey $np "enabled")) $np.enabled -}}
+{{- $ic := $np.ingressController | default dict -}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "qarr.fullname" . }}
+  labels:
+    {{- include "qarr.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "qarr.selectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+  {{- with $ic.from }}
+  ingress:
+    - from:
+        {{- toYaml . | nindent 8 }}
+      ports:
+        - protocol: TCP
+          port: {{ $.Values.service.port }}
+  {{- end }}
+{{- end -}}
