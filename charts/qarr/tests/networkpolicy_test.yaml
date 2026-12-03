@@ -123,6 +123,17 @@ tests:
       - failedTemplate:
           errorPattern: networkPolicy.ingressController.from needs at least one peer
 
+  - it: refuses an empty controller peer
+    template: templates/networkpolicy.yaml
+    set:
+      networkPolicy:
+        ingressController:
+          from:
+            - {}
+    asserts:
+      - failedTemplate:
+          errorPattern: networkPolicy
+
   - it: renders an ingress without a controller peer once the policy is off
     template: templates/deployment.yaml
     set:

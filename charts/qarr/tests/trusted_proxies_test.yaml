@@ -59,6 +59,41 @@ tests:
       - failedTemplate:
           errorPattern: config.trustedProxies must be set
 
+  - it: fails the render behind an ingress with trusted proxies of only commas and blanks
+    set:
+      config:
+        trustedProxies: " , "
+      ingress:
+        enabled: true
+      networkPolicy:
+        ingressController:
+          from:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: ingress-nginx
+    asserts:
+      - failedTemplate:
+          errorPattern: config.trustedProxies must be set
+
+  - it: renders behind an ingress with an empty entry beside a real one
+    set:
+      config:
+        trustedProxies: " , 10.42.0.0/24 ,"
+      ingress:
+        enabled: true
+      networkPolicy:
+        ingressController:
+          from:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: ingress-nginx
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: TRUSTED_PROXIES
+            value: " , 10.42.0.0/24 ,"
+
   - it: renders behind an ingress with trusted proxies
     set:
       config:
@@ -128,6 +163,38 @@ tests:
     set:
       config:
         trustedProxies: "0.0.0.0/0,10.42.0.0/24"
+    asserts:
+      - failedTemplate:
+          errorPattern: trustedProxies
+
+  - it: refuses an IPv4 range with prefix length 0 followed by a no break space
+    set:
+      config:
+        trustedProxies: "0.0.0.0/0 "
+    asserts:
+      - failedTemplate:
+          errorPattern: trustedProxies
+
+  - it: refuses an IPv6 range with prefix length 0 followed by a vertical tab
+    set:
+      config:
+        trustedProxies: "::/0\v"
+    asserts:
+      - failedTemplate:
+          errorPattern: trustedProxies
+
+  - it: refuses a range with prefix length 0 followed by a tab
+    set:
+      config:
+        trustedProxies: "0.0.0.0/0\t"
+    asserts:
+      - failedTemplate:
+          errorPattern: trustedProxies
+
+  - it: refuses a range with a repeated zero as prefix length
+    set:
+      config:
+        trustedProxies: "0.0.0.0/00"
     asserts:
       - failedTemplate:
           errorPattern: trustedProxies

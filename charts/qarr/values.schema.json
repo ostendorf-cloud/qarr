@@ -85,8 +85,8 @@
           "properties": {
             "from": {
               "type": "array",
-              "description": "NetworkPolicy peers that may reach service.port, the ingress controller or Gateway pods. Required while ingress.enabled or httpRoute.enabled is true, enforced by a template fail guard.",
-              "items": { "type": "object" }
+              "description": "NetworkPolicy peers that may reach service.port, the ingress controller or Gateway pods. Required while ingress.enabled or httpRoute.enabled is true, enforced by a template fail guard. A peer sets at least one of podSelector, namespaceSelector or ipBlock: an empty peer is refused.",
+              "items": { "type": "object", "minProperties": 1 }
             }
           }
         }
@@ -108,7 +108,7 @@
         "trustedProxies": {
           "type": "string",
           "description": "Comma separated CIDRs of the proxies in front of qarr (TRUSTED_PROXIES): the ingress controller or gateway pods, not the whole pod range. A range with prefix length 0 (0.0.0.0/0 or ::/0) is refused.",
-          "not": { "pattern": "/0+($|[,\\s])" }
+          "not": { "pattern": "/0+([^0-9]|$)" }
         },
         "siteUrl": {
           "type": "string",

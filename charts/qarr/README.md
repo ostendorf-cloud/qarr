@@ -66,12 +66,15 @@ from `service.*`, not from `config.*`, so the two are kept in step by hand.
 ## Trusted proxies
 
 - `config.trustedProxies` lists the controller pods, not the whole pod range. Name the pods of
-  the ingress controller or the Gateway, for example their namespace's pod CIDR.
+  the ingress controller or the Gateway. Use the narrowest range that covers them. A namespace
+  has no address range of its own: pod addresses come from the ranges of the pod network.
 - Behind an ingress the TCP peer of every request is the proxy. Without a trusted proxy every
   caller shares one client address: the failure budget of the API and the MCP endpoint is shared
   and no page view is counted.
 - The render fails with an empty value while `ingress.enabled` or `httpRoute.enabled` is set.
-  `values.schema.json` refuses a range with prefix length 0, `0.0.0.0/0` and `::/0`.
+  A value of only commas and blanks counts as empty, the application skips such entries.
+  `values.schema.json` refuses a range with prefix length 0, `0.0.0.0/0` and `::/0`, whatever
+  character follows the prefix.
 
 ## Network policy
 
