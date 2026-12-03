@@ -21,6 +21,26 @@ spec:
   {{ fail "ingress.enabled and httpRoute.enabled cannot both be true: pick one external route and turn the other off." }}
   {{- end }}
   {{/*
+  Behind an ingress or an HTTPRoute every request comes from the proxy. With
+  no trusted proxy the client address is the proxy's own, so every caller
+  shares one budget of the API and the MCP endpoint and no page view is
+  counted. Checked here for the same reason as the routing guard above.
+  */}}
+  {{- if and (or .Values.ingress.enabled .Values.httpRoute.enabled) (not (trim (toString .Values.config.trustedProxies))) }}
+  {{ fail "config.trustedProxies must be set when ingress.enabled or httpRoute.enabled is true: set it to the CIDR of the ingress controller or gateway pods; see README.md." }}
+  {{- end }}
+  {{/*
+  The NetworkPolicy admits the application port from the listed peers only.
+  With a route on and no peer the policy would admit nothing, and the
+  controller's requests would be dropped. A missing enabled key counts as on,
+  like templates/networkpolicy.yaml.
+  */}}
+  {{- $np := .Values.networkPolicy }}
+  {{- $ic := $np.ingressController | default dict }}
+  {{- if and (or (not (hasKey $np "enabled")) $np.enabled) (or .Values.ingress.enabled .Values.httpRoute.enabled) (not $ic.from) }}
+  {{ fail "networkPolicy.ingressController.from needs at least one peer when networkPolicy.enabled and a route are set: the policy would drop every request the ingress controller or gateway sends. Name the controller's pods, or turn networkPolicy.enabled off." }}
+  {{- end }}
+  {{/*
   The preset logo source: none, a directory or a bucket, never two. Checked
   here for the same reason as the routing guard above. The application checks
   its own environment again at start, but a mistake is cheaper to see at

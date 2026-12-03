@@ -3,6 +3,14 @@ templates:
   - templates/ingress.yaml
   - templates/httproute.yaml
 set:
+  config:
+    trustedProxies: 10.42.0.0/24
+  networkPolicy:
+    ingressController:
+      from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
   ingress:
     enabled: true
     className: nginx

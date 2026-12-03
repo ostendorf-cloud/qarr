@@ -73,6 +73,25 @@
         }
       }
     },
+    "networkPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Ingress restriction of the pods. Does not restrict egress.",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "ingressController": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "from": {
+              "type": "array",
+              "description": "NetworkPolicy peers that may reach service.port, the ingress controller or Gateway pods. Required while ingress.enabled or httpRoute.enabled is true, enforced by a template fail guard.",
+              "items": { "type": "object" }
+            }
+          }
+        }
+      }
+    },
     "resources": { "type": "object" },
     "startupProbe": { "type": "object" },
     "livenessProbe": { "type": "object" },
@@ -86,7 +105,11 @@
         "listenAddr": { "type": "string", "minLength": 1 },
         "adminListenAddr": { "type": "string", "minLength": 1 },
         "logLevel": { "type": "string", "enum": ["debug", "info", "warn", "error"] },
-        "trustedProxies": { "type": "string" },
+        "trustedProxies": {
+          "type": "string",
+          "description": "Comma separated CIDRs of the proxies in front of qarr (TRUSTED_PROXIES): the ingress controller or gateway pods, not the whole pod range. A range with prefix length 0 (0.0.0.0/0 or ::/0) is refused.",
+          "not": { "pattern": "/0+($|[,\\s])" }
+        },
         "siteUrl": {
           "type": "string",
           "pattern": "^(https?://[^/@?# ]+)?$",

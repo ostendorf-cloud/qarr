@@ -129,6 +129,9 @@ Not implemented yet, later milestones:
   secret-shaped settings are the bucket key (`config.logos.s3.existingSecret`), the API keys
   (`config.api.existingSecret`) and the MCP tokens (`config.mcp.existingSecret`), all optional.
   A default install needs no Secret, and the render fails when a bucket is set without one.
-- No `NetworkPolicy` template and no single-replica guard in the Helm chart: qarr has no
-  workload to restrict egress to yet, and keeps no in-process session state, unlike
+- The Helm chart's `NetworkPolicy` restricts ingress only and does not restrict egress: qarr has
+  no workload to restrict egress to yet. It does not use the `ostendorf-netpol` library chart,
+  which is not published yet. The render fails with an empty `config.trustedProxies` or an empty
+  `networkPolicy.ingressController.from` while a route is on.
+- No single-replica guard in the Helm chart: qarr keeps no in-process session state, unlike
   ostendorf.tech's own chart.

@@ -41,7 +41,9 @@ helm pull oci://ghcr.io/ostendorf-cloud/charts/qarr --version <version>
 | `config.umami.url` | `UMAMI_URL` | empty | Umami base URL; counting is on only with the website id too. Not a secret |
 | `config.umami.websiteId` | `UMAMI_WEBSITE_ID` | empty | Umami website id, a UUID. Not a secret |
 | `config.siteUrl` | `SITE_URL` | empty | Public origin without path; canonical links, sitemap and the Umami hostname come from it. Empty keeps `https://qarr.de` |
-| `config.trustedProxies` | `TRUSTED_PROXIES` | empty | CIDRs of the proxies in front of qarr; set it behind an ingress or no view is counted |
+| `config.trustedProxies` | `TRUSTED_PROXIES` | empty | Comma separated CIDRs of the controller pods in front of qarr. Required while `ingress.enabled` or `httpRoute.enabled` is set: the render fails with it empty. A range with prefix length 0 is refused. See "Trusted proxies" |
+| `networkPolicy.enabled` | none | `true` | Renders the `NetworkPolicy` that restricts ingress to the pods. It does not restrict egress |
+| `networkPolicy.ingressController.from` | none | `[]` | Raw `NetworkPolicy` peers, the ingress controller or Gateway pods, that may reach `service.port`. Required while `ingress.enabled` or `httpRoute.enabled` is set. See "Network policy" |
 | `config.api.existingSecret.name` | none | empty | Name of a `Secret` in the release namespace that holds the API keys. Empty keeps the API closed: every call gets `401` |
 | `config.api.existingSecret.key` | `API_KEYS_FILE` | `api-keys` | Key in that `Secret` holding one or more API keys, mounted as a file |
 | `config.mcp.existingSecret.name` | none | empty | Name of a `Secret` in the release namespace that holds the MCP tokens. Empty keeps the MCP endpoint closed: every call gets `401` |
@@ -60,6 +62,41 @@ helm pull oci://ghcr.io/ostendorf-cloud/charts/qarr --version <version>
 `service.port` and `service.adminPort` must match whatever port `config.listenAddr` and
 `config.adminListenAddr` themselves encode; the probes and the container ports are derived
 from `service.*`, not from `config.*`, so the two are kept in step by hand.
+
+## Trusted proxies
+
+- `config.trustedProxies` lists the controller pods, not the whole pod range. Name the pods of
+  the ingress controller or the Gateway, for example their namespace's pod CIDR.
+- Behind an ingress the TCP peer of every request is the proxy. Without a trusted proxy every
+  caller shares one client address: the failure budget of the API and the MCP endpoint is shared
+  and no page view is counted.
+- The render fails with an empty value while `ingress.enabled` or `httpRoute.enabled` is set.
+  `values.schema.json` refuses a range with prefix length 0, `0.0.0.0/0` and `::/0`.
+
+## Network policy
+
+- The chart renders one `NetworkPolicy` for its pods. It restricts ingress only and does not
+  restrict egress: the pods keep the egress they have without it.
+- `service.port` is admitted from the peers in `networkPolicy.ingressController.from` only. It is
+  a raw peer list: a `podSelector`, a `namespaceSelector`, both, or an `ipBlock`.
+- The render fails with an empty list while `ingress.enabled` or `httpRoute.enabled` is set and
+  the policy is on. Set `networkPolicy.enabled` to `false` to render no policy.
+- The admin port gets no rule. Only the node's own kubelet probes reach it, which a
+  `NetworkPolicy` always allows. A scraper of `/metrics` is not admitted.
+- With no route set and an empty list, the policy admits no ingress. Name your own peers in
+  `from` or turn the policy off when something else than this chart's route reaches the Service.
+
+```yaml
+networkPolicy:
+  ingressController:
+    from:
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: ingress-nginx
+        podSelector:
+          matchLabels:
+            app.kubernetes.io/name: ingress-nginx
+```
 
 ## API keys
 
@@ -126,6 +163,9 @@ admin listener; only `service.port` is ever exposed externally.
 An enabled `httpRoute` requires `httpRoute.parentRefs.name` and
 `httpRoute.parentRefs.namespace`, naming the `Gateway` it attaches to; both fail the render when
 left empty, since neither has a default that could point at a `Gateway` that actually exists.
+
+A route also needs `config.trustedProxies` and `networkPolicy.ingressController.from`: the
+render fails when either is empty. See "Trusted proxies" and "Network policy" above.
 
 ## Verification
 

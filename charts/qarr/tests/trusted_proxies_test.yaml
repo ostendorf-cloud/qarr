@@ -1,0 +1,144 @@
+suite: trusted proxies
+templates:
+  - templates/deployment.yaml
+tests:
+  - it: renders without trusted proxies while no route is enabled
+    asserts:
+      - hasDocuments:
+          count: 1
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: TRUSTED_PROXIES
+            value: ""
+
+  - it: fails the render behind an ingress without trusted proxies
+    set:
+      ingress:
+        enabled: true
+      networkPolicy:
+        ingressController:
+          from:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: ingress-nginx
+    asserts:
+      - failedTemplate:
+          errorPattern: config.trustedProxies must be set
+
+  - it: fails the render behind an HTTPRoute without trusted proxies
+    set:
+      httpRoute:
+        enabled: true
+        parentRefs:
+          name: shared-gateway
+          namespace: gateway-system
+      networkPolicy:
+        ingressController:
+          from:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: gateway-system
+    asserts:
+      - failedTemplate:
+          errorPattern: config.trustedProxies must be set
+
+  - it: fails the render behind an ingress with trusted proxies of only blanks
+    set:
+      config:
+        trustedProxies: "   "
+      ingress:
+        enabled: true
+      networkPolicy:
+        ingressController:
+          from:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: ingress-nginx
+    asserts:
+      - failedTemplate:
+          errorPattern: config.trustedProxies must be set
+
+  - it: renders behind an ingress with trusted proxies
+    set:
+      config:
+        trustedProxies: 10.42.0.0/24
+      ingress:
+        enabled: true
+      networkPolicy:
+        ingressController:
+          from:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: ingress-nginx
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: TRUSTED_PROXIES
+            value: 10.42.0.0/24
+
+  - it: renders behind an HTTPRoute with trusted proxies
+    set:
+      config:
+        trustedProxies: 10.42.0.0/24
+      httpRoute:
+        enabled: true
+        parentRefs:
+          name: shared-gateway
+          namespace: gateway-system
+      networkPolicy:
+        ingressController:
+          from:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: gateway-system
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: TRUSTED_PROXIES
+            value: 10.42.0.0/24
+
+  - it: refuses an IPv4 range with prefix length 0
+    set:
+      config:
+        trustedProxies: 0.0.0.0/0
+    asserts:
+      - failedTemplate:
+          errorPattern: trustedProxies
+
+  - it: refuses an IPv6 range with prefix length 0
+    set:
+      config:
+        trustedProxies: "::/0"
+    asserts:
+      - failedTemplate:
+          errorPattern: trustedProxies
+
+  - it: refuses a range with prefix length 0 inside a list
+    set:
+      config:
+        trustedProxies: "10.42.0.0/24, 0.0.0.0/0"
+    asserts:
+      - failedTemplate:
+          errorPattern: trustedProxies
+
+  - it: refuses a range with prefix length 0 before another entry
+    set:
+      config:
+        trustedProxies: "0.0.0.0/0,10.42.0.0/24"
+    asserts:
+      - failedTemplate:
+          errorPattern: trustedProxies
+
+  - it: accepts ranges whose prefix length only starts with 0 or ends in 0
+    set:
+      config:
+        trustedProxies: "10.0.0.0/8,10.42.0.0/10,2001:db8::/32"
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: TRUSTED_PROXIES
+            value: "10.0.0.0/8,10.42.0.0/10,2001:db8::/32"
