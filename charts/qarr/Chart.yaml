@@ -4,3 +4,9 @@ description: QR codes with your own content, colours and logo, generated in your
 type: application
 version: 0.1.0
 appVersion: "0.1.0"
+# The library chart renders nothing alone. This chart uses its scraperRule helper
+# only, the rest of the NetworkPolicy stays in templates/networkpolicy.yaml.
+dependencies:
+  - name: ostendorf-netpol
+    version: 0.2.0
+    repository: oci://ghcr.io/ostendorf-cloud/charts

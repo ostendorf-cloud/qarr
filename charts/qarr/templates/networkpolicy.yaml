@@ -1,10 +1,13 @@
 {{- /*
 Restricts ingress to the pods: the application port is admitted from the ingress
-controller (or Gateway) only, the peers listed in networkPolicy.ingressController.from.
+controller (or Gateway) only, the peers listed in networkPolicy.ingressController.from,
+and the admin port is admitted from the metrics scraper only, the peers listed in
+networkPolicy.scraper.from. The scraper rule comes from the scraperRule helper of the
+ostendorf-netpol library chart, which fails the render with an empty scraper list.
 Ingress is the only policy type. This policy does not restrict egress, the pods
-keep the egress they have without it. An empty list renders no ingress rule, so
-the policy then admits nothing. templates/deployment.yaml requires the list
-while a route is enabled.
+keep the egress they have without it. An empty ingress controller list renders no
+rule for the application port, so the policy then admits nothing there.
+templates/deployment.yaml requires the list while a route is enabled.
 
 No rule admits kubelet probe traffic, and none is needed: per the Kubernetes
 documentation
@@ -14,6 +17,7 @@ traffic to and from the node where a Pod is running is always allowed.
 {{- $np := .Values.networkPolicy -}}
 {{- if or (not (hasKey $np "enabled")) $np.enabled -}}
 {{- $ic := $np.ingressController | default dict -}}
+{{- $scraper := $np.scraper | default dict -}}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -26,12 +30,13 @@ spec:
       {{- include "qarr.selectorLabels" . | nindent 6 }}
   policyTypes:
     - Ingress
-  {{- with $ic.from }}
   ingress:
+    {{- with $ic.from }}
     - from:
         {{- toYaml . | nindent 8 }}
       ports:
         - protocol: TCP
           port: {{ $.Values.service.port }}
-  {{- end }}
+    {{- end }}
+    {{- list (include "ostendorf-netpol.scraperRule" (dict "from" $scraper.from "port" .Values.service.adminPort) | fromYaml) | toYaml | nindent 4 }}
 {{- end -}}
