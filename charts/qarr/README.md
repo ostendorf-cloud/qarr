@@ -8,6 +8,8 @@ Installs [qarr](https://github.com/ostendorf-cloud/qarr) on a Kubernetes cluster
 - Only if `httpRoute.enabled` is set: the Gateway API CRDs and a running `Gateway` with a
   listener that allows this release's namespace. See "External routing" below; this chart
   ships neither.
+- Only if `metrics.serviceMonitor.enabled` is set: the `ServiceMonitor` CRD of the Prometheus
+  Operator. See "Metrics" below.
 
 ## Installing
 
@@ -44,6 +46,10 @@ helm pull oci://ghcr.io/ostendorf-cloud/charts/qarr --version <version>
 | `config.trustedProxies` | `TRUSTED_PROXIES` | empty | Comma separated CIDRs of the controller pods in front of qarr. Required while `ingress.enabled` or `httpRoute.enabled` is set: the render fails with it empty. A range with prefix length 0 is refused. See "Trusted proxies" |
 | `networkPolicy.enabled` | none | `true` | Renders the `NetworkPolicy` that restricts ingress to the pods. It does not restrict egress |
 | `networkPolicy.ingressController.from` | none | `[]` | Raw `NetworkPolicy` peers, the ingress controller or Gateway pods, that may reach `service.port`. Required while `ingress.enabled` or `httpRoute.enabled` is set. See "Network policy" |
+| `networkPolicy.scraper.from` | none | the namespace `monitoring` | Raw `NetworkPolicy` peers, the metrics scraper, that may reach `service.adminPort`. An empty list fails the render. See "Network policy" |
+| `metrics.serviceMonitor.enabled` | none | `false` | Renders a `ServiceMonitor` for the Prometheus Operator. Needs its CRD while on. See "Metrics" |
+| `metrics.serviceMonitor.interval` | none | empty | Scrape interval as a Prometheus duration, for example `30s`. Empty leaves the field out, so the interval of the Prometheus applies |
+| `metrics.serviceMonitor.labels` | none | `{}` | Extra labels on the `ServiceMonitor`, for example the label your Prometheus selects monitors by. They replace a chart label with the same key |
 | `config.api.existingSecret.name` | none | empty | Name of a `Secret` in the release namespace that holds the API keys. Empty keeps the API closed: every call gets `401` |
 | `config.api.existingSecret.key` | `API_KEYS_FILE` | `api-keys` | Key in that `Secret` holding one or more API keys, mounted as a file |
 | `config.mcp.existingSecret.name` | none | empty | Name of a `Secret` in the release namespace that holds the MCP tokens. Empty keeps the MCP endpoint closed: every call gets `401` |
@@ -84,10 +90,19 @@ from `service.*`, not from `config.*`, so the two are kept in step by hand.
   a raw peer list: a `podSelector`, a `namespaceSelector`, both, or an `ipBlock`.
 - The render fails with an empty list while `ingress.enabled` or `httpRoute.enabled` is set and
   the policy is on. Set `networkPolicy.enabled` to `false` to render no policy.
-- The admin port gets no rule. Only the node's own kubelet probes reach it, which a
-  `NetworkPolicy` always allows. A scraper of `/metrics` is not admitted.
-- With no route set and an empty list, the policy admits no ingress. Name your own peers in
-  `from` or turn the policy off when something else than this chart's route reaches the Service.
+- `service.adminPort` is admitted from the peers in `networkPolicy.scraper.from` only, through
+  the `scraperRule` helper of the `ostendorf-netpol` library chart. The default is every pod of
+  the namespace `monitoring`. That default is not verified against a running collector: check it
+  and override it where it differs. Kubelet probes need no rule, a `NetworkPolicy` always allows
+  the node's own traffic.
+- The render fails with an empty `networkPolicy.scraper.from`, because the admin port would
+  open to every source. Set `networkPolicy.enabled` to `false` to render no policy. A wide peer
+  such as `namespaceSelector: {}` passes the guard and admits every pod, that is your choice.
+- With no route set and an empty `ingressController.from`, nothing reaches `service.port`. Name
+  your own peers in `from` or turn the policy off when something else than this chart's route
+  reaches the Service.
+- The chart depends on `ostendorf-netpol` for that helper only. The rest of the policy is
+  rendered by `templates/networkpolicy.yaml`.
 
 ```yaml
 networkPolicy:
@@ -99,6 +114,31 @@ networkPolicy:
         podSelector:
           matchLabels:
             app.kubernetes.io/name: ingress-nginx
+  scraper:
+    from:
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: observability
+```
+
+## Metrics
+
+- The application serves `/metrics` on the admin port, which the `Service` names `admin`.
+- `metrics.serviceMonitor.enabled` renders one `ServiceMonitor` for that port and path. It is
+  off by default, because the `ServiceMonitor` CRD of the Prometheus Operator must exist while
+  it is on.
+- The `ServiceMonitor` selects the `Service` by the selector labels of the chart.
+- The `NetworkPolicy` admits the scraper to the admin port whether or not the monitor is on.
+  See "Network policy" for the peers.
+- The chart renders no `PodMonitor` and no scrape configuration for other collectors.
+
+```yaml
+metrics:
+  serviceMonitor:
+    enabled: true
+    interval: 30s
+    labels:
+      release: prometheus
 ```
 
 ## API keys

@@ -89,6 +89,42 @@
               "items": { "type": "object", "minProperties": 1 }
             }
           }
+        },
+        "scraper": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "from": {
+              "type": "array",
+              "description": "NetworkPolicy peers that may reach service.adminPort, the metrics scraper. An empty list fails the render, enforced by the ostendorf-netpol.scraperRule helper. A peer sets at least one of podSelector, namespaceSelector or ipBlock: an empty peer is refused.",
+              "items": { "type": "object", "minProperties": 1 }
+            }
+          }
+        }
+      }
+    },
+    "metrics": {
+      "type": "object",
+      "description": "Scraping of the admin port.",
+      "additionalProperties": false,
+      "properties": {
+        "serviceMonitor": {
+          "type": "object",
+          "description": "A ServiceMonitor for the port admin and the path /metrics. Off by default.",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "interval": {
+              "type": "string",
+              "description": "The scrape interval as a Prometheus duration, for example 30s. Empty leaves the field out.",
+              "pattern": "^(([0-9]+)y)?(([0-9]+)w)?(([0-9]+)d)?(([0-9]+)h)?(([0-9]+)m)?(([0-9]+)s)?(([0-9]+)ms)?$"
+            },
+            "labels": {
+              "type": "object",
+              "description": "Extra labels of the ServiceMonitor.",
+              "additionalProperties": { "type": "string" }
+            }
+          }
         }
       }
     },

@@ -1,0 +1,32 @@
+suite: ServiceMonitor against the Service
+templates:
+  - templates/servicemonitor.yaml
+  - templates/service.yaml
+tests:
+  - it: selects the Service by its own labels and scrapes the port the Service names admin
+    set:
+      nameOverride: other
+      metrics:
+        serviceMonitor:
+          enabled: true
+    asserts:
+      - equal:
+          path: spec.selector.matchLabels
+          value:
+            app.kubernetes.io/name: other
+            app.kubernetes.io/instance: RELEASE-NAME
+        template: templates/servicemonitor.yaml
+      - equal:
+          path: spec.selector
+          value:
+            app.kubernetes.io/name: other
+            app.kubernetes.io/instance: RELEASE-NAME
+        template: templates/service.yaml
+      - equal:
+          path: spec.ports[1].name
+          value: admin
+        template: templates/service.yaml
+      - equal:
+          path: spec.endpoints[0].port
+          value: admin
+        template: templates/servicemonitor.yaml

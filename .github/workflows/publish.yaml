@@ -172,7 +172,7 @@ jobs:
           echo "version=${version}" >> "${GITHUB_OUTPUT}"
 
       - name: Package the chart
-        run: helm package charts/qarr
+        run: helm package --dependency-update charts/qarr
 
       - name: Verify the packaged chart version matches the release
         env:

@@ -30,8 +30,16 @@ tests:
             - Ingress
       - notExists:
           path: spec.egress
-      - notExists:
+
+  - it: admits nothing on the application port with the defaults
+    template: templates/networkpolicy.yaml
+    asserts:
+      - lengthEqual:
           path: spec.ingress
+          count: 1
+      - equal:
+          path: spec.ingress[0].ports[0].port
+          value: 8081
 
   - it: renders nothing once disabled
     template: templates/networkpolicy.yaml
@@ -61,7 +69,7 @@ tests:
             - Ingress
       - lengthEqual:
           path: spec.ingress
-          count: 1
+          count: 2
       - equal:
           path: spec.ingress[0]
           value:
@@ -78,7 +86,7 @@ tests:
       - notExists:
           path: spec.egress
 
-  - it: follows a changed application port and never opens the admin port
+  - it: follows a changed application port and opens the admin port to the scraper only
     template: templates/networkpolicy.yaml
     set:
       service:
@@ -97,6 +105,110 @@ tests:
       - equal:
           path: spec.ingress[0].ports[0].port
           value: 9000
+      - lengthEqual:
+          path: spec.ingress[1].ports
+          count: 1
+      - equal:
+          path: spec.ingress[1].ports[0].port
+          value: 9001
+
+  - it: admits the admin port from the monitoring namespace by default
+    template: templates/networkpolicy.yaml
+    asserts:
+      - equal:
+          path: spec.ingress
+          value:
+            - from:
+                - namespaceSelector:
+                    matchLabels:
+                      kubernetes.io/metadata.name: monitoring
+              ports:
+                - protocol: TCP
+                  port: 8081
+
+  - it: admits the admin port from the peers of networkPolicy.scraper.from instead of the default
+    template: templates/networkpolicy.yaml
+    set:
+      networkPolicy:
+        scraper:
+          from:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: observability
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: alloy
+    asserts:
+      - lengthEqual:
+          path: spec.ingress
+          count: 1
+      - equal:
+          path: spec.ingress[0]
+          value:
+            from:
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: observability
+                podSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: alloy
+            ports:
+              - protocol: TCP
+                port: 8081
+
+  - it: puts the scraper rule after the application port rule
+    template: templates/networkpolicy.yaml
+    set:
+      networkPolicy:
+        ingressController:
+          from:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: ingress-nginx
+    asserts:
+      - lengthEqual:
+          path: spec.ingress
+          count: 2
+      - equal:
+          path: spec.ingress[0].ports[0].port
+          value: 8080
+      - equal:
+          path: spec.ingress[1].ports[0].port
+          value: 8081
+
+  - it: fails the render with an empty scraper peer list
+    template: templates/networkpolicy.yaml
+    set:
+      networkPolicy:
+        scraper:
+          from: []
+    asserts:
+      - failedTemplate:
+          errorMessage: >-
+            networkPolicy.scraper.from must name the scraper: a rule with no peer would admit the
+            admin port from every source.
+
+  - it: refuses an empty scraper peer
+    template: templates/networkpolicy.yaml
+    set:
+      networkPolicy:
+        scraper:
+          from:
+            - {}
+    asserts:
+      - failedTemplate:
+          errorPattern: networkPolicy
+
+  - it: skips the scraper guard once the policy is off
+    template: templates/networkpolicy.yaml
+    set:
+      networkPolicy:
+        enabled: false
+        scraper:
+          from: []
+    asserts:
+      - hasDocuments:
+          count: 0
 
   - it: fails the render with an ingress and no controller peer
     template: templates/deployment.yaml
