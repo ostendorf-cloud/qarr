@@ -1,4 +1,6 @@
 suite: trusted proxies
+values:
+  - ../ci/values.yaml
 templates:
   - templates/deployment.yaml
 tests:

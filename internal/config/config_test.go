@@ -253,9 +253,17 @@ func TestLoad_Logos(t *testing.T) {
 	}
 }
 
-// env builds a getenv function from a map, the shape config.Load expects.
+// env builds a getenv function from a map, the shape config.Load expects. The
+// operator variables carry the fixture operator unless values sets them, so a
+// test about another setting does not repeat them. A key set to "" in values
+// stays empty.
 func env(values map[string]string) func(string) string {
-	return func(key string) string { return values[key] }
+	return func(key string) string {
+		if v, ok := values[key]; ok {
+			return v
+		}
+		return fixtureOperatorEnv[key]
+	}
 }
 
 func TestLoad(t *testing.T) {
@@ -321,7 +329,8 @@ func TestLoad(t *testing.T) {
 			// The Umami defaults (timeout, queue size) are govue's own and
 			// are covered by TestLoad_Umami, not repeated in every row.
 			got.Umami = tc.want.Umami
-			got.SiteURL = tc.want.SiteURL // covered by TestLoad_Umami
+			got.SiteURL = tc.want.SiteURL   // covered by TestLoad_Umami
+			got.Operator = tc.want.Operator // covered by TestLoad_Operator
 			if !reflect.DeepEqual(got, tc.want) {
 				t.Fatalf("Load() = %+v, want %+v", got, tc.want)
 			}

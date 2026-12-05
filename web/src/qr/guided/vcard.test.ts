@@ -53,11 +53,11 @@ describe('encodeVcard', () => {
       payload({
         family: 'X',
         street: 'Main St; 1',
-        postal: '52070',
-        city: 'Aachen',
+        postal: '12345',
+        city: 'Exampletown',
         country: 'DE',
       }),
-    ).toContain('\r\nADR;TYPE=WORK:;;Main St\\; 1;Aachen;;52070;DE\r\n')
+    ).toContain('\r\nADR;TYPE=WORK:;;Main St\\; 1;Exampletown;;12345;DE\r\n')
   })
 
   it('treats a Windows line break in the note as one line break', () => {

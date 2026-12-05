@@ -1,4 +1,6 @@
 suite: preset logo source
+values:
+  - ../ci/values.yaml
 templates:
   - templates/deployment.yaml
 tests:

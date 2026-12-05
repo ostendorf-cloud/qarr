@@ -1,4 +1,6 @@
 suite: ingress and httpRoute are mutually exclusive
+values:
+  - ../ci/values.yaml
 templates:
   - templates/deployment.yaml
 set:

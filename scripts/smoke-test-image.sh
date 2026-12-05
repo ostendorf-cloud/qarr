@@ -8,7 +8,8 @@
 # .github/workflows/checks.yaml right after it builds and loads the image,
 # so this never needs a registry.
 #
-# No environment variable is passed to the container: ADDR and ADMIN_ADDR
+# Only the five required operator variables are passed, with an invented
+# operator: the server refuses to start without them. ADDR and ADMIN_ADDR
 # already default to the ports this script publishes, see
 # internal/config/config.go.
 set -euo pipefail
@@ -42,6 +43,11 @@ docker run \
   --name "$container" \
   --publish "127.0.0.1:8080:8080" \
   --publish "127.0.0.1:8081:8081" \
+  --env OPERATOR_NAME="Smoke Test Operator" \
+  --env OPERATOR_STREET="Example Street 1" \
+  --env OPERATOR_POSTAL_CODE="12345" \
+  --env OPERATOR_CITY="Exampletown" \
+  --env OPERATOR_EMAIL="operator@example.test" \
   "$image" >/dev/null
 
 # wait_for_health polls /healthz on the admin listener for up to
@@ -93,6 +99,15 @@ assert_contains() {
   fi
 }
 
+assert_not_contains() {
+  local path="$1" needle="$2" url="${3:-$base_url}" body
+  body="$(curl --silent "${url}${path}")" || body=""
+  if [[ $body == *"$needle"* ]]; then
+    echo "GET ${url}${path}: unexpected \"${needle}\"" >&2
+    fail=1
+  fi
+}
+
 assert_status "/healthz" "200" "$admin_url"
 assert_status "/readyz" "200" "$admin_url"
 assert_status "/metrics" "200" "$admin_url"
@@ -112,6 +127,9 @@ assert_status "/agb" "404"
 for page in /de/ /en/ /de/imprint /en/privacy; do
   assert_status "$page" "200"
   assert_contains "$page" "<html"
+  # The server wrote the operator of this run into the page.
+  assert_contains "$page" "Smoke Test Operator"
+  assert_not_contains "$page" "__QARR_OPERATOR__"
 done
 
 if [[ $fail -ne 0 ]]; then

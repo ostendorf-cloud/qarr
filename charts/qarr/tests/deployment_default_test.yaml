@@ -1,4 +1,6 @@
 suite: deployment with default values
+values:
+  - ../ci/values.yaml
 templates:
   - templates/deployment.yaml
   - templates/service.yaml

@@ -1,4 +1,6 @@
 suite: API keys
+values:
+  - ../ci/values.yaml
 templates:
   - templates/deployment.yaml
 tests:

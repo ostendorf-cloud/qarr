@@ -16,6 +16,7 @@ import (
 	"github.com/ostendorf-cloud/govue/analytics"
 	"github.com/ostendorf-cloud/govue/clientip"
 	"github.com/ostendorf-cloud/govue/envconf"
+	"github.com/ostendorf-cloud/govue/operator"
 	"github.com/ostendorf-cloud/qarr/internal/api"
 	"github.com/ostendorf-cloud/qarr/internal/mcpserver"
 )
@@ -59,6 +60,12 @@ type Config struct {
 	// MCPOrigins are the browser origins that may call the MCP endpoint
 	// (MCP_ORIGINS, comma separated). Empty means no browser origin.
 	MCPOrigins []string
+	// Operator is who the imprint names and the privacy page names as the
+	// controller, from the OPERATOR_* variables. Five are required, and a
+	// value that is empty or still a placeholder is refused, so a deployment
+	// without them does not start. It prints as a fixed text, never its
+	// values.
+	Operator operator.Operator
 }
 
 // Logos is the preset logo source: a local directory or an S3 compatible
@@ -106,8 +113,9 @@ var validLogLevels = map[string]bool{
 
 // Load reads every setting from the environment through getenv, so a test
 // can pass a fake instead of the real process environment. Every field has a
-// documented default; Load returns every validation problem at once rather
-// than stopping at the first one.
+// documented default except the operator, whose five required variables have
+// none. Load returns every validation problem at once rather than stopping at
+// the first one.
 func Load(getenv func(string) string) (Config, error) {
 	cfg := Config{
 		Addr:      valueOrDefault(getenv("ADDR"), ":8080"),
@@ -148,6 +156,13 @@ func Load(getenv func(string) string) (Config, error) {
 		problems = append(problems, err)
 	}
 	cfg.MCPTokens, cfg.MCPOrigins = tokens, origins
+	// govue's loader names every refused variable and the rule, and never a
+	// value, so its error joins the others as it is.
+	op, err := operator.Load(getenv)
+	if err != nil {
+		problems = append(problems, err)
+	}
+	cfg.Operator = op
 	if !validLogLevels[cfg.LogLevel] {
 		problems = append(problems, fmt.Errorf("LOG_LEVEL: %q is not one of debug, info, warn, error", cfg.LogLevel))
 	}

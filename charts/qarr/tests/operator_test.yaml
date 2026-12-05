@@ -1,0 +1,236 @@
+suite: operator
+templates:
+  - templates/deployment.yaml
+tests:
+  - it: fails the render with the chart defaults, which name no operator
+    asserts:
+      - failedTemplate:
+          errorPattern: operator
+
+  - it: wires the five required values and leaves the optional ones out
+    values:
+      - ../ci/values.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OPERATOR_NAME
+            value: Erika Mustermann
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OPERATOR_STREET
+            value: Musterstrasse 12
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OPERATOR_POSTAL_CODE
+            value: "10115"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OPERATOR_CITY
+            value: Berlin
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OPERATOR_EMAIL
+            value: operator@example.test
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OPERATOR_PHONE
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OPERATOR_VAT_ID
+          any: true
+
+  - it: wires every optional value to its variable
+    values:
+      - ../ci/values.yaml
+    set:
+      operator:
+        country: Germany
+        phone: +49 30 1234567
+        representative: Max Beispiel
+        register: Amtsgericht Berlin, HRB 000000
+        vatId: DE000000000
+        contentResponsible: Johanna Beispiel, Musterweg 3, 10115 Berlin
+        dataProtection: datenschutz@example.test
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OPERATOR_COUNTRY
+            value: Germany
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OPERATOR_PHONE
+            value: +49 30 1234567
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OPERATOR_REPRESENTATIVE
+            value: Max Beispiel
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OPERATOR_REGISTER
+            value: Amtsgericht Berlin, HRB 000000
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OPERATOR_VAT_ID
+            value: DE000000000
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OPERATOR_CONTENT_RESPONSIBLE
+            value: Johanna Beispiel, Musterweg 3, 10115 Berlin
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OPERATOR_DATA_PROTECTION
+            value: datenschutz@example.test
+
+  - it: quotes a value that YAML would read as another type
+    values:
+      - ../ci/values.yaml
+    set:
+      operator:
+        name: "true"
+        country: "1e3"
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OPERATOR_NAME
+            value: "true"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OPERATOR_COUNTRY
+            value: "1e3"
+
+  - it: fails the render without the name
+    values:
+      - ../ci/values.yaml
+    set:
+      operator:
+        name: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: operator.name
+
+  - it: fails the render without the street
+    values:
+      - ../ci/values.yaml
+    set:
+      operator:
+        street: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: operator.street
+
+  - it: fails the render without the postal code
+    values:
+      - ../ci/values.yaml
+    set:
+      operator:
+        postalCode: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: operator.postalCode
+
+  - it: fails the render without the city
+    values:
+      - ../ci/values.yaml
+    set:
+      operator:
+        city: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: operator.city
+
+  - it: fails the render without the email address
+    values:
+      - ../ci/values.yaml
+    set:
+      operator:
+        email: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: operator.email
+
+  - it: fails the render with a name of spaces only
+    values:
+      - ../ci/values.yaml
+    set:
+      operator:
+        name: "   "
+    asserts:
+      - failedTemplate:
+          errorPattern: operator.name
+
+  - it: fails the render with a value that has a trailing space
+    values:
+      - ../ci/values.yaml
+    set:
+      operator:
+        city: "Berlin "
+    asserts:
+      - failedTemplate:
+          errorPattern: operator.city
+
+  # The two long values below are about 360 characters, folded by a trailing
+  # backslash so each line stays short.
+  - it: fails the render with a value over 300 characters
+    values:
+      - ../ci/values.yaml
+    set:
+      operator:
+        register: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\
+          xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\
+          xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\
+          xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\
+          xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    asserts:
+      - failedTemplate:
+          errorPattern: operator.register
+
+  - it: fails the render with a required value over 300 characters
+    values:
+      - ../ci/values.yaml
+    set:
+      operator:
+        name: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\
+          xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\
+          xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\
+          xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\
+          xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    asserts:
+      - failedTemplate:
+          errorPattern: operator.name
+
+  - it: fails the render with a value that is not a string
+    values:
+      - ../ci/values.yaml
+    set:
+      operator:
+        phone: 12345
+    asserts:
+      - failedTemplate:
+          errorPattern: operator.phone
+
+  - it: fails the render with an unknown operator key
+    values:
+      - ../ci/values.yaml
+    set:
+      operator:
+        fax: "+49 30 7654321"
+    asserts:
+      - failedTemplate:
+          errorPattern: operator
