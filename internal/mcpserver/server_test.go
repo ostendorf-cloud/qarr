@@ -10,15 +10,19 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	govueapi "github.com/ostendorf-cloud/govue/api"
+	"github.com/ostendorf-cloud/govue/clientip"
 	"github.com/ostendorf-cloud/govue/mcpauth"
 	"github.com/ostendorf-cloud/qarr/internal/api"
 )
@@ -75,6 +79,8 @@ type fixture struct {
 	writer  string
 	expired string
 	revoked string
+	// clients counts the addresses sendRefused has used.
+	clients int
 }
 
 func newFixture(t *testing.T, mutate ...func(*Options)) *fixture {
@@ -116,6 +122,12 @@ func newFixture(t *testing.T, mutate ...func(*Options)) *fixture {
 	}
 	t.Cleanup(func() { _ = f.srv.Close(context.Background()) })
 	return f
+}
+
+// trustedPeer is a resolver that trusts the address httptest gives every request
+// as its peer, so a test sets the client address with X-Forwarded-For.
+func trustedPeer() *clientip.Resolver {
+	return clientip.NewResolver([]netip.Prefix{netip.MustParsePrefix("192.0.2.1/32")})
 }
 
 // request is one HTTP request to the endpoint.
@@ -314,13 +326,14 @@ func TestEndpoint_callBudget(t *testing.T) {
 	}
 }
 
-// TestEndpoint_emptyFailureBudget pins the behaviour the ADR accepts: an address
-// with an empty failure budget still gets its lookup, so a wrong token is
-// answered 429 and a correct one passes.
+// TestEndpoint_emptyFailureBudget pins the order of the guard: it peeks at the
+// failure budget before it reads the token. An address with an empty budget is
+// answered 429 whatever it sends, a correct token included, like the API gate.
+// The budget is per address, so another address still gets in.
 func TestEndpoint_emptyFailureBudget(t *testing.T) {
 	t.Parallel()
 
-	f := newFixture(t)
+	f := newFixture(t, func(o *Options) { o.ClientIP = trustedPeer() })
 	wrong, _ := mintSecret(t)
 	list := rpc(t, "tools/list", map[string]any{})
 	for range api.FailedAttemptsPerMinute {
@@ -329,8 +342,12 @@ func TestEndpoint_emptyFailureBudget(t *testing.T) {
 	if got := f.do(t, request{secret: wrong, body: list}).Code; got != http.StatusTooManyRequests {
 		t.Fatalf("wrong token over the budget: status = %d, want %d", got, http.StatusTooManyRequests)
 	}
-	if got := f.do(t, request{secret: f.reader, body: list}).Code; got != http.StatusOK {
-		t.Fatalf("correct token over the budget: status = %d, want %d", got, http.StatusOK)
+	if got := f.do(t, request{secret: f.reader, body: list}).Code; got != http.StatusTooManyRequests {
+		t.Fatalf("correct token over the budget: status = %d, want %d", got, http.StatusTooManyRequests)
+	}
+	other := request{secret: f.reader, body: list, header: map[string]string{"X-Forwarded-For": "198.51.100.7"}}
+	if got := f.do(t, other).Code; got != http.StatusOK {
+		t.Fatalf("correct token from another address: status = %d, want %d", got, http.StatusOK)
 	}
 }
 
@@ -375,6 +392,95 @@ func TestEndpoint_oneMessage(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestOneMessage_alone runs oneMessage without the guard in front of it. The
+// guard of mcpauth refuses an array and a body over the cap before this handler
+// sees them, so a test through the endpoint no longer reaches these checks.
+// oneMessage stays as the second line, and this test fails when its array check
+// or its cap is removed.
+func TestOneMessage_alone(t *testing.T) {
+	t.Parallel()
+
+	call := callBody(t, toolCreateCode, map[string]any{"text": "x"})
+	tests := []struct {
+		name       string
+		body       string
+		want       int
+		wantPassed bool
+	}{
+		{"one message", call, http.StatusOK, true},
+		{"empty body", "", http.StatusOK, true},
+		{"array", "[" + call + "," + call + "]", http.StatusBadRequest, false},
+		{"array of one", "[" + call + "]", http.StatusBadRequest, false},
+		{"array after white space", " \r\n\t[" + call + "]", http.StatusBadRequest, false},
+		{"body over the cap", strings.Repeat(" ", maxBody+1) + call, http.StatusRequestEntityTooLarge, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var passed bool
+			next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				passed = true
+				got, err := io.ReadAll(r.Body)
+				if err != nil || string(got) != tt.body {
+					t.Errorf("the next handler read %d bytes (%v), want the body unchanged", len(got), err)
+				}
+				w.WriteHeader(http.StatusOK)
+			})
+			req := httptest.NewRequestWithContext(context.Background(), http.MethodPost, endpointPath, strings.NewReader(tt.body))
+			w := httptest.NewRecorder()
+			oneMessage(next).ServeHTTP(w, req)
+			if w.Code != tt.want || passed != tt.wantPassed {
+				t.Fatalf("status = %d, passed on = %t, want %d, %t", w.Code, passed, tt.want, tt.wantPassed)
+			}
+		})
+	}
+}
+
+// TestEndpoint_bodyCap pins the cap the guard gets from mcpauth.Config. A body
+// of exactly maxBody bytes passes, so a cap set below it fails the first case.
+// A body of one byte more gets the guard's own JSON answer, not the plain text
+// of oneMessage behind it, so a cap that is missing or set above maxBody fails
+// the second case. The guard reads the body after the token and the call budget,
+// so a refused body runs no tool and writes no audit line.
+func TestEndpoint_bodyCap(t *testing.T) {
+	t.Parallel()
+
+	list := rpc(t, "tools/list", map[string]any{})
+	atCap := list + strings.Repeat(" ", maxBody-len(list))
+	overCap := atCap + " "
+
+	t.Run("at the cap", func(t *testing.T) {
+		t.Parallel()
+		f := newFixture(t)
+		if got := f.do(t, request{secret: f.reader, body: atCap}).Code; got != http.StatusOK {
+			t.Fatalf("status = %d, want %d", got, http.StatusOK)
+		}
+	})
+
+	t.Run("over the cap", func(t *testing.T) {
+		t.Parallel()
+		f := newFixture(t)
+		w := f.do(t, request{secret: f.writer, body: overCap})
+		if w.Code != http.StatusRequestEntityTooLarge {
+			t.Fatalf("status = %d, want %d", w.Code, http.StatusRequestEntityTooLarge)
+		}
+		var env struct {
+			Error struct {
+				Code string `json:"code"`
+			} `json:"error"`
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &env); err != nil {
+			t.Fatalf("body %q is not the guard's JSON answer: %v", w.Body, err)
+		}
+		if env.Error.Code != govueapi.CodeRequestTooLarge {
+			t.Fatalf("code = %q, want %q", env.Error.Code, govueapi.CodeRequestTooLarge)
+		}
+		if got := f.rec.all(); len(got) != 0 {
+			t.Fatalf("audit = %+v, want no entry: no tool may run", got)
+		}
+	})
 }
 
 // TestEndpoint_budgetsFollowTheClock fails when a limiter reads the wall clock
