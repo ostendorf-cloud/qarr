@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"reflect"
 	"strings"
 	"sync"
@@ -199,8 +200,12 @@ func (b *blockingRecorder) unblock() {
 	b.releaseOnce.Do(func() { close(b.release) })
 }
 
-// sendRefused sends n requests with the revoked token. It fails the test when
-// a request waits, which is what a blocking hook would cause.
+// sendRefused sends n requests with the revoked token, each from an address no
+// earlier request used. One address that fails more than the failure budget
+// allows is blocked, and a blocked request has no token id and never reaches
+// the audit. The fixture must resolve the client address with trustedPeer. It
+// fails the test when a request waits, which is what a blocking hook would
+// cause.
 func sendRefused(t *testing.T, f *fixture, body string, n int) {
 	t.Helper()
 
@@ -208,7 +213,9 @@ func sendRefused(t *testing.T, f *fixture, body string, n int) {
 	go func() {
 		defer close(done)
 		for range n {
-			f.do(t, request{secret: f.revoked, body: body})
+			f.clients++
+			addr := netip.AddrFrom4([4]byte{10, 0, byte(f.clients >> 8), byte(f.clients)})
+			f.do(t, request{secret: f.revoked, body: body, header: map[string]string{"X-Forwarded-For": addr.String()}})
 		}
 	}()
 	select {
@@ -230,7 +237,10 @@ func TestAudit_refusalQueueFull(t *testing.T) {
 	const surplus = 20
 
 	rec := newBlockingRecorder()
-	f := newFixture(t, func(o *Options) { o.Recorder = rec })
+	f := newFixture(t, func(o *Options) {
+		o.Recorder = rec
+		o.ClientIP = trustedPeer()
+	})
 	// Registered after the fixture, so it runs before the fixture's Close.
 	t.Cleanup(rec.unblock)
 	body := callBody(t, toolListKinds, map[string]any{})

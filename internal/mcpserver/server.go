@@ -130,6 +130,7 @@ func New(opts Options) (*Server, error) {
 		FailedAttempts: failures,
 		ClientIP:       opts.ClientIP,
 		Calls:          calls,
+		MaxBodyBytes:   maxBody,
 		Origins:        opts.Origins,
 		Covers:         covers,
 		OnRefusal:      s.onRefusal,
