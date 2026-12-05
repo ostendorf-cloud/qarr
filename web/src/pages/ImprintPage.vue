@@ -78,7 +78,9 @@ const operator = readOperator()
 
         <section v-if="operator.vatId" class="flex flex-col gap-3">
           <h2 class="text-xl font-semibold">VAT ID</h2>
-          <p>VAT identification number per Section 27a of the German VAT Act: {{ operator.vatId }}</p>
+          <p>
+            VAT identification number per Section 27a of the German VAT Act: {{ operator.vatId }}
+          </p>
         </section>
 
         <section class="flex flex-col gap-3">

@@ -16,8 +16,7 @@ defineProps<{ operator: Operator; locale: 'de' | 'en' }>()
       {{ locale === 'de' ? 'Telefon:' : 'Phone:' }}
       <a class="text-accent-text hover:underline" :href="phoneHref(operator.phone)">{{
         operator.phone
-      }}</a
-      ><br />
+      }}</a><br />
     </template>
     {{ locale === 'de' ? 'E-Mail:' : 'Email:' }}
     <a class="text-accent-text hover:underline" :href="`mailto:${operator.email}`">{{
