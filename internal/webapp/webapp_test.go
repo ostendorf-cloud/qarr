@@ -30,7 +30,7 @@ func TestHandler_ServesTheEmbeddedSPA(t *testing.T) {
 	if rec.Code != 200 {
 		t.Fatalf("GET /de/ status = %d, want 200", rec.Code)
 	}
-	if got := rec.Body.String(); got != "page de home" {
+	if got := rec.Body.String(); got != "page de home"+injectedTag(t, fixtureOperator) {
 		t.Fatalf("GET /de/ body = %q, want the prerendered page", got)
 	}
 }

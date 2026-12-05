@@ -108,7 +108,7 @@ func run() error {
 		return fmt.Errorf("qarr: %w", err)
 	}
 
-	handler, err := webapp.Handler(dist, cfg.SiteURL, logger, views, presets, webapp.WithAPI(surface), webapp.WithMCP(mcp))
+	handler, err := webapp.Handler(dist, cfg.SiteURL, cfg.Operator, logger, views, presets, webapp.WithAPI(surface), webapp.WithMCP(mcp))
 	if err != nil {
 		return fmt.Errorf("qarr: %w", err)
 	}

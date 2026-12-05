@@ -191,6 +191,41 @@ nodeSelector: {}
 tolerations: []
 affinity: {}
 
+# Who runs this deployment. The imprint and the privacy statement name this
+# operator, and the application reads it from the environment at start
+# (OPERATOR_NAME and the variables below). The chart ships no default: the five
+# required values fail the render while empty, so a default install never
+# publishes a made up or a foreign address. The application refuses to start
+# on a required value that is missing, a placeholder such as [bracketed] text,
+# TODO or changeme, or an email address without a domain. No value is a secret:
+# they are printed on public pages. At most 300 characters each, no leading or
+# trailing space, no line break.
+operator:
+  # Required. The name of the person or the company.
+  name: ""
+  # Required. Street and house number.
+  street: ""
+  # Required.
+  postalCode: ""
+  # Required.
+  city: ""
+  # Required. The address the pages name for contact.
+  email: ""
+  # Optional. A value left empty leaves its line out of the pages.
+  country: ""
+  phone: ""
+  # Who represents a company.
+  representative: ""
+  # The register entry of a company, for example the court and the number.
+  register: ""
+  # The VAT identification number.
+  vatId: ""
+  # The person responsible for the editorial content, with an address. Empty
+  # falls back to the operator above.
+  contentResponsible: ""
+  # The contact for data protection questions.
+  dataProtection: ""
+
 # Plain, non-secret configuration. The one secret-shaped setting, the bucket
 # key of the preset logos, is never a value here: config.logos.s3.existingSecret
 # names a Secret that already exists in the release's namespace.

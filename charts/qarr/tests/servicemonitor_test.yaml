@@ -1,4 +1,6 @@
 suite: ServiceMonitor
+values:
+  - ../ci/values.yaml
 templates:
   - templates/servicemonitor.yaml
 tests:

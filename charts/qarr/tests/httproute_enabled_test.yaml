@@ -1,4 +1,6 @@
 suite: httpRoute enabled
+values:
+  - ../ci/values.yaml
 templates:
   - templates/httproute.yaml
   - templates/ingress.yaml

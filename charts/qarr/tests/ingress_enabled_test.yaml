@@ -1,4 +1,6 @@
 suite: ingress enabled
+values:
+  - ../ci/values.yaml
 templates:
   - templates/ingress.yaml
   - templates/httproute.yaml

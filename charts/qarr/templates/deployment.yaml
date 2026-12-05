@@ -74,6 +74,21 @@ spec:
   {{- $mcpSecret := .Values.config.mcp.existingSecret }}
   {{- $mcpSet := $mcpSecret.name }}
   {{- $mcpDir := "/var/run/secrets/qarr/mcp-tokens" }}
+  {{- /* The values key of each operator value and the variable it sets. */}}
+  {{- $operatorVars := list
+    (list "name" "OPERATOR_NAME")
+    (list "street" "OPERATOR_STREET")
+    (list "postalCode" "OPERATOR_POSTAL_CODE")
+    (list "city" "OPERATOR_CITY")
+    (list "email" "OPERATOR_EMAIL")
+    (list "country" "OPERATOR_COUNTRY")
+    (list "phone" "OPERATOR_PHONE")
+    (list "representative" "OPERATOR_REPRESENTATIVE")
+    (list "register" "OPERATOR_REGISTER")
+    (list "vatId" "OPERATOR_VAT_ID")
+    (list "contentResponsible" "OPERATOR_CONTENT_RESPONSIBLE")
+    (list "dataProtection" "OPERATOR_DATA_PROTECTION")
+  }}
   {{- if and $dir.path $s3Set }}
   {{ fail "config.logos.directory and config.logos.s3 cannot both be set: pick one source for the preset logos." }}
   {{- end }}
@@ -142,6 +157,17 @@ spec:
               value: {{ .Values.config.adminListenAddr | quote }}
             - name: LOG_LEVEL
               value: {{ .Values.config.logLevel | quote }}
+            {{- /*
+            The operator. values.schema.json requires the first five, so an
+            empty one never gets here, and the application refuses to start
+            without them anyway. None of them is a secret.
+            */}}
+            {{- range $pair := $operatorVars }}
+            {{- with index $.Values.operator (index $pair 0) }}
+            - name: {{ index $pair 1 }}
+              value: {{ . | quote }}
+            {{- end }}
+            {{- end }}
             {{- with .Values.config.trustedProxies }}
             - name: TRUSTED_PROXIES
               value: {{ . | quote }}

@@ -11,6 +11,19 @@ services:
       # Counting is off unless both UMAMI_ values are set, in .env.
       UMAMI_URL: "${UMAMI_URL:-}"
       UMAMI_WEBSITE_ID: "${UMAMI_WEBSITE_ID:-}"
+      # The five required operator facts come from .env. Compose stops while one is empty.
+      OPERATOR_NAME: "${OPERATOR_NAME:?set OPERATOR_NAME in .env}"
+      OPERATOR_STREET: "${OPERATOR_STREET:?set OPERATOR_STREET in .env}"
+      OPERATOR_POSTAL_CODE: "${OPERATOR_POSTAL_CODE:?set OPERATOR_POSTAL_CODE in .env}"
+      OPERATOR_CITY: "${OPERATOR_CITY:?set OPERATOR_CITY in .env}"
+      OPERATOR_EMAIL: "${OPERATOR_EMAIL:?set OPERATOR_EMAIL in .env}"
+      OPERATOR_COUNTRY: "${OPERATOR_COUNTRY:-}"
+      OPERATOR_PHONE: "${OPERATOR_PHONE:-}"
+      OPERATOR_REPRESENTATIVE: "${OPERATOR_REPRESENTATIVE:-}"
+      OPERATOR_REGISTER: "${OPERATOR_REGISTER:-}"
+      OPERATOR_VAT_ID: "${OPERATOR_VAT_ID:-}"
+      OPERATOR_CONTENT_RESPONSIBLE: "${OPERATOR_CONTENT_RESPONSIBLE:-}"
+      OPERATOR_DATA_PROTECTION: "${OPERATOR_DATA_PROTECTION:-}"
       SITE_URL: "${SITE_URL:-https://qarr.de}"
       TRUSTED_PROXIES: "${TRUSTED_PROXIES:-}"
     ports:

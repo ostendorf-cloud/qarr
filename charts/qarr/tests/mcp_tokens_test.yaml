@@ -1,4 +1,6 @@
 suite: MCP tokens
+values:
+  - ../ci/values.yaml
 templates:
   - templates/deployment.yaml
 tests:

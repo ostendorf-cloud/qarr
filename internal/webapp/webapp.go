@@ -21,6 +21,7 @@ import (
 	"github.com/ostendorf-cloud/govue/language"
 	"github.com/ostendorf-cloud/govue/metrics"
 	"github.com/ostendorf-cloud/govue/middleware"
+	"github.com/ostendorf-cloud/govue/operator"
 	"github.com/ostendorf-cloud/qarr/internal/api"
 	"github.com/ostendorf-cloud/qarr/internal/config"
 	"github.com/ostendorf-cloud/qarr/internal/logos"
@@ -44,6 +45,11 @@ import (
 // the hashed assets and answers 404 for the rest. Handler fails when the
 // sitemap or a page it lists is missing.
 //
+// op is the operator of the deployment. It is written into the qarr-operator
+// tag of every HTML file of dist, where the imprint and the privacy page read
+// it, see withOperator. Handler fails when the operator does not validate or
+// a file lacks the placeholder.
+//
 // views counts page views. It sits innermost, directly around the mux,
 // because it reads r.Pattern, which only the mux sets and which RequestID's
 // WithContext would hide from anything outside it. A counted view is
@@ -62,13 +68,17 @@ import (
 // /api/ and are registered on the same mux, so the chain below covers them
 // too. The counter skips that subtree, see NewViews. Without it the prefix
 // falls to the file server, which answers 404.
-func Handler(dist fs.FS, siteURL *url.URL, logger *slog.Logger, views *analytics.Client, presets logos.Source, opts ...Option) (http.Handler, error) {
+func Handler(dist fs.FS, siteURL *url.URL, op operator.Operator, logger *slog.Logger, views *analytics.Client, presets logos.Source, opts ...Option) (http.Handler, error) {
 	var o options
 	for _, opt := range opts {
 		opt(&o)
 	}
 	if presets == nil {
 		presets = logos.Empty{}
+	}
+	dist, err := withOperator(dist, op)
+	if err != nil {
+		return nil, err
 	}
 	s, err := loadSite(dist, siteURL)
 	if err != nil {

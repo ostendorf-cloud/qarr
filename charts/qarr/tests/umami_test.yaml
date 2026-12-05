@@ -1,4 +1,6 @@
 suite: page view counting through Umami
+values:
+  - ../ci/values.yaml
 templates:
   - templates/deployment.yaml
 tests:

@@ -4,13 +4,16 @@
 package main
 
 import (
+	"errors"
 	"io/fs"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 
+	"github.com/ostendorf-cloud/govue/operator"
 	"github.com/ostendorf-cloud/qarr/internal/webapp"
 )
 
@@ -30,7 +33,16 @@ func TestEmbeddedDistBuildsAWorkingHandler(t *testing.T) {
 
 	// The real prerender output must load as a site: the sitemap, the start
 	// page and the legal pages of both languages.
-	handler, err := webapp.Handler(dist, &url.URL{Scheme: "https", Host: "qarr.de"}, slog.New(slog.DiscardHandler), nil, nil)
+	// The operator is invented: it proves every page of the real build carries
+	// the placeholder the server fills.
+	op := operator.Operator{
+		Name:       "Erika Mustermann",
+		Street:     "Musterstrasse 12",
+		PostalCode: "10115",
+		City:       "Berlin",
+		Email:      "operator@example.test",
+	}
+	handler, err := webapp.Handler(dist, &url.URL{Scheme: "https", Host: "qarr.de"}, op, slog.New(slog.DiscardHandler), nil, nil)
 	if err != nil {
 		t.Fatalf("webapp.Handler on the embedded dist: %v", err)
 	}
@@ -40,6 +52,24 @@ func TestEmbeddedDistBuildsAWorkingHandler(t *testing.T) {
 		if rec.Code != http.StatusOK {
 			t.Errorf("GET %s = %d, want 200", path, rec.Code)
 		}
+		if body := rec.Body.String(); strings.Contains(body, "__QARR_OPERATOR__") || !strings.Contains(body, "Mustermann") {
+			t.Errorf("GET %s does not carry the injected operator", path)
+		}
+	}
+}
+
+// TestRunRefusesToStartWithoutAnOperator proves the server stops before it
+// binds a port when the deployment names no operator.
+func TestRunRefusesToStartWithoutAnOperator(t *testing.T) {
+	for _, name := range []string{
+		operator.EnvName, operator.EnvStreet, operator.EnvPostalCode, operator.EnvCity, operator.EnvEmail,
+	} {
+		t.Setenv(name, "")
+	}
+
+	err := run()
+	if !errors.Is(err, operator.ErrRequired) {
+		t.Fatalf("run() = %v, want an error wrapping operator.ErrRequired", err)
 	}
 }
 

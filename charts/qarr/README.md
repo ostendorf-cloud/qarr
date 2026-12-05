@@ -14,8 +14,11 @@ Installs [qarr](https://github.com/ostendorf-cloud/qarr) on a Kubernetes cluster
 ## Installing
 
 ```sh
-helm install qarr charts/qarr
+helm install qarr charts/qarr --values my-values.yaml
 ```
+
+The values file names the operator of the instance, see "Operator" below. The install fails
+without it.
 
 A default install needs no `Secret`. The one secret-shaped setting is the read-only key of a
 preset logo bucket, and the bucket is optional. See "Preset logos" below.
@@ -32,6 +35,49 @@ or pull it without installing:
 ```sh
 helm pull oci://ghcr.io/ostendorf-cloud/charts/qarr --version <version>
 ```
+
+## Operator
+
+The imprint and the privacy page name the person or company that runs the instance. The chart
+takes these facts from `operator.*` and passes them to the container as `OPERATOR_*` variables.
+No default is a real address: the five required values are empty.
+
+- The render fails while `operator.name`, `operator.street`, `operator.postalCode`,
+  `operator.city` or `operator.email` is empty. `values.schema.json` enforces it, so `helm
+  install`, `helm template` and `helm lint` all stop with the key named.
+- Every value is at most 300 characters, with no leading or trailing space and no line break.
+- The application refuses to start on a value it takes for a placeholder, such as `[Name]`,
+  `TODO` or `changeme`, and on an email address without an `@` and a dot in the domain. The pod
+  then crashes at start and its log names the variable, never the value.
+- An optional value left empty is not passed on, and its line stays out of the pages.
+- The values are public text on a public page, not secrets. They go into the `Deployment` as
+  plain `env` values.
+- `ci/values.yaml` holds an invented operator. The unit tests and the lint and kubeconform
+  tasks use it. `.helmignore` keeps it out of the packaged chart.
+
+```sh
+helm install qarr charts/qarr \
+  --set operator.name="Example Operator" \
+  --set operator.street="Example Street 1" \
+  --set operator.postalCode="12345" \
+  --set operator.city="Exampletown" \
+  --set operator.email="operator@example.test"
+```
+
+| `values.yaml` key | Env var | Required | Purpose |
+| --- | --- | --- | --- |
+| `operator.name` | `OPERATOR_NAME` | yes | Name of the person or company in the imprint |
+| `operator.street` | `OPERATOR_STREET` | yes | Street and house number |
+| `operator.postalCode` | `OPERATOR_POSTAL_CODE` | yes | Postal code. Quote a number, so YAML keeps it a string |
+| `operator.city` | `OPERATOR_CITY` | yes | City |
+| `operator.email` | `OPERATOR_EMAIL` | yes | Contact address in the imprint and the privacy page |
+| `operator.country` | `OPERATOR_COUNTRY` | no | Country line of the address |
+| `operator.phone` | `OPERATOR_PHONE` | no | Telephone number |
+| `operator.representative` | `OPERATOR_REPRESENTATIVE` | no | Authorised representative of a company |
+| `operator.register` | `OPERATOR_REGISTER` | no | Commercial register and its number |
+| `operator.vatId` | `OPERATOR_VAT_ID` | no | VAT identification number |
+| `operator.contentResponsible` | `OPERATOR_CONTENT_RESPONSIBLE` | no | Person responsible for the content |
+| `operator.dataProtection` | `OPERATOR_DATA_PROTECTION` | no | Contact of a data protection officer |
 
 ## Configuration
 
@@ -213,10 +259,13 @@ render fails when either is empty. See "Trusted proxies" and "Network policy" ab
 ## Verification
 
 ```sh
-helm lint charts/qarr
-helm template charts/qarr | kubeconform -strict -summary
+helm lint charts/qarr --values charts/qarr/ci/values.yaml
+helm template charts/qarr --values charts/qarr/ci/values.yaml | kubeconform -strict -summary
 helm unittest charts/qarr
 ```
+
+Lint and template need the `ci/values.yaml` fixture, because the chart refuses to render without
+an operator. The unit suites load it themselves.
 
 `helm lint` cannot see a render-time `fail`: it is logged, not propagated, and the exit code
 stays zero. The `helm-unittest` suites under `tests/` are what actually exercise every guard,

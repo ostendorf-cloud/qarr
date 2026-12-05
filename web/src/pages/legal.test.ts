@@ -3,10 +3,18 @@
 
 import { createGovueI18n } from '@ostendorf-cloud/govue'
 import { render, screen, within } from '@testing-library/vue'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
+import { clearOperatorMeta, fixtureOperator, setOperatorMeta } from '../operatorFixture'
 import ImprintPage from './ImprintPage.vue'
 import PrivacyPage from './PrivacyPage.vue'
+
+// The operator comes from the deployment. Every test starts with the fixture operator in the
+// head, the way the server writes it, and the ones about a missing value set their own.
+beforeEach(() => {
+  setOperatorMeta(JSON.stringify(fixtureOperator))
+})
+afterEach(clearOperatorMeta)
 
 // The texts follow the ostendorf.tech texts and differ where qarr does something else. These
 // tests pin the sections in their order and the claims the adaptation rests on, so a later edit
@@ -52,25 +60,84 @@ describe.each(locales)('the imprint in %s', (locale) => {
     expect(headings([2])).toEqual(IMPRINT_HEADINGS[locale])
   })
 
-  it('names the operator, the contact and the VAT ID', () => {
+  it('names the operator, the contact and the VAT ID from the injected values', () => {
     show(ImprintPage, locale)
     const main = screen.getByRole('main')
 
-    expect(main).toHaveTextContent('Simon Ostendorf')
-    expect(main).toHaveTextContent('Frankenstr. 8')
-    expect(main).toHaveTextContent('52070 Aachen')
-    expect(main).toHaveTextContent('+49 1573 0971784')
-    expect(within(main).getByRole('link', { name: 'info@qarr.de' })).toHaveAttribute(
+    expect(main).toHaveTextContent(fixtureOperator.name)
+    expect(main).toHaveTextContent(fixtureOperator.street)
+    expect(main).toHaveTextContent(`${fixtureOperator.postalCode} ${fixtureOperator.city}`)
+    expect(main).toHaveTextContent(fixtureOperator.country)
+    expect(within(main).getByRole('link', { name: fixtureOperator.phone })).toHaveAttribute(
       'href',
-      'mailto:info@qarr.de',
+      'tel:+49301234567',
     )
-    expect(main).toHaveTextContent('DE362164357')
+    expect(within(main).getByRole('link', { name: fixtureOperator.email })).toHaveAttribute(
+      'href',
+      `mailto:${fixtureOperator.email}`,
+    )
+    expect(main).toHaveTextContent(fixtureOperator.vatId)
+    expect(main).toHaveTextContent(fixtureOperator.representative)
+    expect(main).toHaveTextContent(fixtureOperator.register)
   })
 
-  it('names the operator again as the editorially responsible person', () => {
+  it('names the content responsible person the deployment sets', () => {
     show(ImprintPage, locale)
 
-    expect(mainText().split('Frankenstr. 8')).toHaveLength(3)
+    expect(mainText()).toContain(fixtureOperator.contentResponsible)
+    expect(mainText().split(fixtureOperator.street)).toHaveLength(2)
+  })
+
+  it('names the operator again as the editorially responsible person when none is set', () => {
+    setOperatorMeta(JSON.stringify({ ...fixtureOperator, contentResponsible: undefined }))
+    show(ImprintPage, locale)
+
+    expect(mainText().split(fixtureOperator.street)).toHaveLength(3)
+  })
+
+  it('leaves out the lines and sections of the optional values that are not set', () => {
+    setOperatorMeta(
+      JSON.stringify({
+        name: fixtureOperator.name,
+        street: fixtureOperator.street,
+        postalCode: fixtureOperator.postalCode,
+        city: fixtureOperator.city,
+        email: fixtureOperator.email,
+      }),
+    )
+    show(ImprintPage, locale)
+    const main = screen.getByRole('main')
+
+    expect(headings([2])).toEqual([IMPRINT_HEADINGS[locale][0], IMPRINT_HEADINGS[locale][2]])
+    expect(within(main).queryByRole('link', { name: /^\+/ })).toBeNull()
+    expect(main.querySelector('a[href^="tel:"]')).toBeNull()
+    expect(mainText()).not.toMatch(/Vertreten durch|Represented by|Registereintrag|Register entry/)
+    expect(mainText()).not.toContain(fixtureOperator.country)
+  })
+
+  it('shows markup in a value as text', () => {
+    setOperatorMeta(JSON.stringify({ ...fixtureOperator, name: '<b>Erika</b> & "Sohn"' }))
+    show(ImprintPage, locale)
+
+    expect(screen.getByRole('main').querySelector('b')).toBeNull()
+    expect(mainText()).toContain('<b>Erika</b> & "Sohn"')
+  })
+
+  it.each([
+    ['no tag', undefined],
+    ['the unsubstituted placeholder', '__QARR_OPERATOR__'],
+    ['an operator without a name', JSON.stringify({ ...fixtureOperator, name: '' })],
+  ])('names nobody and still renders with %s', (_name, content) => {
+    if (content === undefined) {
+      clearOperatorMeta()
+    } else {
+      setOperatorMeta(content)
+    }
+    show(ImprintPage, locale)
+
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+    expect(headings([2])).toEqual([])
+    expect(mainText()).not.toContain(fixtureOperator.street)
   })
 
   it('has one h1 and no dispute resolution section', () => {
@@ -290,18 +357,49 @@ describe.each(locales)('the privacy page in %s', (locale) => {
     expect(headings([2, 3])).toEqual(PRIVACY_HEADINGS[locale])
   })
 
-  it('names the controller and the contact', () => {
+  it('names the controller and the contact from the injected values', () => {
     show(PrivacyPage, locale)
     const main = screen.getByRole('main')
 
-    expect(main).toHaveTextContent('Simon Ostendorf')
-    expect(main).toHaveTextContent('Frankenstr. 8')
-    expect(main).toHaveTextContent('52070 Aachen')
-    expect(main).toHaveTextContent('+49 1573 0971784')
-    expect(within(main).getByRole('link', { name: 'info@qarr.de' })).toHaveAttribute(
+    expect(main).toHaveTextContent(fixtureOperator.name)
+    expect(main).toHaveTextContent(fixtureOperator.street)
+    expect(main).toHaveTextContent(`${fixtureOperator.postalCode} ${fixtureOperator.city}`)
+    expect(within(main).getByRole('link', { name: fixtureOperator.phone })).toHaveAttribute(
       'href',
-      'mailto:info@qarr.de',
+      'tel:+49301234567',
     )
+    expect(within(main).getByRole('link', { name: fixtureOperator.email })).toHaveAttribute(
+      'href',
+      `mailto:${fixtureOperator.email}`,
+    )
+    expect(main).toHaveTextContent(fixtureOperator.dataProtection)
+  })
+
+  it('leaves out the lines of the optional values that are not set', () => {
+    setOperatorMeta(
+      JSON.stringify({
+        name: fixtureOperator.name,
+        street: fixtureOperator.street,
+        postalCode: fixtureOperator.postalCode,
+        city: fixtureOperator.city,
+        email: fixtureOperator.email,
+      }),
+    )
+    show(PrivacyPage, locale)
+    const main = screen.getByRole('main')
+
+    expect(main).toHaveTextContent(fixtureOperator.email)
+    expect(main.querySelector('a[href^="tel:"]')).toBeNull()
+    expect(mainText()).not.toContain(fixtureOperator.dataProtection)
+    expect(mainText()).not.toMatch(/Datenschutz: |Data protection: /)
+  })
+
+  it('still renders the whole statement with no operator', () => {
+    clearOperatorMeta()
+    show(PrivacyPage, locale)
+
+    expect(headings([2, 3])).toEqual(PRIVACY_HEADINGS[locale])
+    expect(mainText()).not.toContain(fixtureOperator.street)
   })
 
   it('pins the claims about what the site collects and keeps', () => {
