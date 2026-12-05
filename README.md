@@ -152,8 +152,8 @@ token. An agent skill that explains the tools is in [`skills/qarr/SKILL.md`](ski
 - A browser page may call only from an origin in `MCP_ORIGINS`. A request with no `Origin` header
   is not from a page and passes to the token check. Any other origin gets `403`.
 - A failed token spends from a budget of the size of the API's (10 a minute per client address,
-  then `429`), kept apart from it. An address with an empty budget still gets a lookup, and a
-  valid token from it passes, unlike on the API. A valid token may make 60 calls a minute. A call
+  then `429`), kept apart from it. An address with an empty budget gets `429` before the token is
+  read, a valid token included, as on the API. A valid token may make 60 calls a minute. A call
   of `create_codes` costs one of them. A body holds one JSON-RPC message: an array is refused
   with `400`. Behind a proxy set `TRUSTED_PROXIES`.
 - The audit is one log line per call: the token name, the tool and the outcome (`ok`, `ok:<n>`,

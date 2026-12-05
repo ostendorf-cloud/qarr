@@ -10,9 +10,9 @@ accepted
 - [0001](0001-the-browser-renders-the-api-is-a-second-surface.md) keeps payloads out of every
   server by default and lets the API require a key from every caller.
 - qarr stores nothing and has no database. The owner decided on 2026-11-30 that this stays so.
-- govue `mcpauth` (v0.14.0) owns the guard: Origin check, bearer parse, scope check, failure
-  budget, per token call budget, the audit hook and the refusal hook. It needs a `Store` to look a
-  token up by hash.
+- govue `mcpauth` (v0.14.0 when this was decided) owns the guard: Origin check, bearer parse,
+  scope check, failure budget, per token call budget, the audit hook and the refusal hook. It
+  needs a `Store` to look a token up by hash.
 - The HTTP API keys already arrive as a Secret mounted as a file, read once at start.
 - A token must tell who called, so the audit can name a caller without holding a secret.
 - govue names two modes for an MCP endpoint: token mode for an app with accounts and anonymous mode
@@ -60,14 +60,20 @@ mounts, implementing `mcpauth.Store` read only over that file.
 - Positive: a token is revoked or rotated by editing the Secret and restarting the pods.
 - Negative: tokens are static. Nothing mints or revokes at runtime, and `Create` and `Revoke` of the
   store return an error by design. A change needs a restart.
-- Negative: `mcpauth` v0.14.0 takes from the failure budget after the lookup and has no `Peek`
-  before it. An address with an empty budget still gets a lookup on every request. A wrong or
-  missing token from it gets `429` instead of `401`, and a correct token from it passes. The
-  budget limits the noise, not the guesses. The 256 bit token is what protects the endpoint. The
-  HTTP API differs: its gate reads the budget first with `Peek`, so it refuses even a valid key
-  from such an address (`TestAPI_gateReadsTheBudgetWithPeek`). The owner accepted the difference
-  on 2026-11-30. Each surface keeps its own budget of the same size, so an address has one on
-  the API and one on the MCP endpoint. Follow-up in govue: `Peek` before the lookup in `mcpauth`.
+- Negative: the failure budget limits the noise, not the guesses. The 256 bit token is what
+  protects the endpoint. Each surface keeps its own budget of the same size, so an address has
+  one on the API and one on the MCP endpoint.
+- Resolved: `mcpauth` v0.14.0, which this ADR was written against, took from the failure budget
+  after the lookup and had no `Peek` before it. An address with an empty budget still got a
+  lookup on every request, a wrong or missing token from it got `429` instead of `401`, and a
+  correct token from it passed. The HTTP API differed: its gate reads the budget first with
+  `Peek` (`TestAPI_gateReadsTheBudgetWithPeek`). The owner accepted the difference on
+  2026-11-30 and the follow-up was `Peek` before the lookup in `mcpauth`. The guard does that
+  from govue v0.15.0, and v0.16.0 keeps it. An address with an empty budget is answered `429`
+  before the token is read, a correct token included, so the endpoint now behaves like the API
+  gate. `TestEndpoint_emptyFailureBudget` pins it. A request refused that way reaches the
+  refusal hook with the reason `blocked` and no token id, and the worker drops it like an
+  unknown secret.
 - Negative: a bulk call costs one call of the 60 a minute budget of its token, so a token can make
   1200 codes a minute. The cap of 20 per call is what bounds the work.
 - Negative: the create tools carry the MCP read only hint, because they change nothing on a server,

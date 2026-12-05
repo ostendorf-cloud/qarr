@@ -33,16 +33,24 @@ README section "MCP" for the contract. The guard is govue's `mcpauth`, the proto
   `TestRefusalHook_sameWorkForEveryReason` fails when the hook filters in the request.
   The ADR owns the exception of static tokens against the anonymous mode of govue.
 - An empty set refuses every call. The call limiter is `ratelimit.New(60, time.Minute, ...)`. A
-  bulk call costs one call. `MaxCodes` (20) bounds the work. The budget counts requests, so
-  `oneMessage` refuses a body that is an array with `400`: the SDK would run each message of it.
-  `TestEndpoint_oneMessage` fails when that check is removed. Both limiters read `Options.Now`,
-  so a test fixes the clock and never waits. `TestEndpoint_budgetsFollowTheClock` fails when one
-  reads the wall clock.
-- `mcpauth` takes from the failure budget after the lookup. An address with an empty budget
-  still gets a lookup per request: a wrong token gets `429`, a correct one passes. The API's
-  gate reads the budget first with `Peek` and refuses even a valid key. That deviation is
-  accepted, see the ADR. Follow-up lives in govue. The MCP budget is its own instance, the same
-  size as the API's.
+  bulk call costs one call. `MaxCodes` (20) bounds the work. The budget counts requests, so a
+  body that is an array gets `400`: the SDK would run each message of it.
+- The body is capped at `maxBody` (128 KiB) twice. `mcpauth.Config.MaxBodyBytes` is the first
+  line: the guard reads the body after the token and the call budget, answers `413` with its JSON
+  error `request_too_large` and refuses an array with `400`. `oneMessage` and the SDK's
+  `MaxRequestBodyBytes` are the second line and stay. A request cannot reach `oneMessage` with
+  such a body, so `TestOneMessage_alone` runs it alone and fails when its array check or its cap
+  is removed. `TestEndpoint_bodyCap` fails when `MaxBodyBytes` is set below or above `maxBody`
+  or is removed. `TestEndpoint_oneMessage` pins the answer of the whole endpoint.
+- Both limiters read `Options.Now`, so a test fixes the clock and never waits.
+  `TestEndpoint_budgetsFollowTheClock` fails when one reads the wall clock.
+- `mcpauth` peeks at the failure budget before it reads the token, like the API's gate. An
+  address with an empty budget gets `429` whatever it sends, a correct token included, and costs
+  no lookup. A failed token spends one unit after the lookup. The MCP budget is its own
+  instance, the same size as the API's. A blocked request reaches `onRefusal` with the reason
+  `blocked` and no token id, and `drain` drops it. `TestEndpoint_emptyFailureBudget` fails when
+  a correct token passes from a blocked address. A test that needs many refusals sends each from
+  its own address, see `sendRefused`, or the first ten block the rest. See the ADR.
 - A test makes its token with `crypto/rand` and hashes it. A token literal in a test is wrong.
   Tests use a fake `mcpauth.Recorder`.
   `TestScopes`, `TestEndpoint_origin` and `TestAudit_everyCall` fail when the scope check, the
