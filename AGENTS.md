@@ -70,6 +70,8 @@ calls no API, so the API can require one from every caller without exception.
 - Batch generation: [`docs/web-batch-generation.md`](docs/web-batch-generation.md).
 - Page view counting: [`docs/page-view-counting.md`](docs/page-view-counting.md). A new public
   route is registered with a pattern, an API route goes under `/api/`.
+- Operator facts of the imprint and privacy page:
+  [`docs/legal-operator.md`](docs/legal-operator.md).
 
 ## Legal pages
 
@@ -83,18 +85,8 @@ Nothing govue provides is built here: `language.HandleLegal`, `GovueLegalPage` a
 - `task web:build` runs the client build, the SSR build, `govue-prerender` and
   `govue-check-legal`. A page without the imprint and privacy links of its language fails it.
 - The operator, who the imprint and the privacy page name, is never in the source. It comes from
-  the `OPERATOR_*` variables through govue's `operator` package. Five are required (name,
-  street, postal code, city, email), seven are optional. `config.Load` refuses a missing, empty
-  or placeholder value, so the server does not start. `webapp.Handler` writes the operator into
-  the `qarr-operator` meta tag of every HTML file in `dist/`, in place of `__QARR_OPERATOR__`
-  in `web/index.html`, and fails when a file lacks the placeholder. `web/src/operator.ts` is the
-  one place in the web package that reads the tag. A missing optional value leaves its line out.
-  Tests and docs use the invented operator in `web/src/operatorFixture.ts`, the Go test
-  fixtures and `charts/qarr/ci/values.yaml`. The chart renders the variables from `operator.*`
-  and fails while a required value is empty.
-- The prerender has no `document`, so the static HTML carries no operator text. The pages show
-  it once the client mounts. A change that renders it at build time needs the operator at build
-  time, which the image does not have.
+  the `OPERATOR_*` variables and shows once the client mounts, see
+  [`docs/legal-operator.md`](docs/legal-operator.md).
 - qarr has no terms. `LegalConfig.Terms` stays off and `terms` stays out of `pages`. Add both
   together if that ever changes.
 - The imprint and privacy texts (`web/src/pages`) follow the ostendorf.tech texts in structure
