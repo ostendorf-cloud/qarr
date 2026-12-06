@@ -33,7 +33,7 @@
 
 ## Approach
 
-- A Go binary on govue serves the embedded SPA and the admin surface (health, readiness,
+- A Go binary on govue serves the embedded SPA and the metrics surface (health, readiness,
   metrics); the API/CLI split the old concept carried is gone, the API is the only second
   surface.
 - Rendering, the repair loop and the decode check live in the browser; the API mirrors the same
@@ -79,7 +79,7 @@
 
 ## Metrics
 
-The admin listener serves `/metrics` from one govue registry. Names follow
+The metrics listener serves `/metrics` from one govue registry. Names follow
 `<app>_<noun>_<verb>_total`. No label holds a user, token, id, mail, address, path or error text.
 A value outside a declared set becomes `other`. Domain code takes a small interface and never
 imports Prometheus: `qr.Recorder` and `mcpserver.CallRecorder`, built in `internal/qr/metrics.go`

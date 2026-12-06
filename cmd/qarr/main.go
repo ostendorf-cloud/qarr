@@ -120,7 +120,7 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("qarr: %w", err)
 	}
-	adminHandler := webapp.AdminHandler(healthRegistry, metricsRegistry, logger)
+	metricsHandler := webapp.MetricsHandler(healthRegistry, metricsRegistry, logger)
 
 	runErr := httpserver.RunAdmin(ctx, httpserver.Config{
 		Addr:    cfg.Addr,
@@ -131,8 +131,8 @@ func run() error {
 		// stops accepting connections at all.
 		BeforeShutdown: healthRegistry.Drain,
 	}, httpserver.AdminConfig{
-		Addr:    cfg.AdminAddr,
-		Handler: adminHandler,
+		Addr:    cfg.MetricsAddr,
+		Handler: metricsHandler,
 	})
 
 	// The server has stopped: send the views still queued, within a bound.

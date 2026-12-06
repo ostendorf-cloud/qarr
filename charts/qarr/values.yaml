@@ -49,14 +49,15 @@ service:
   # config.listenAddr (default ":8080" for both). This is the only port the
   # chart's own Ingress or HTTPRoute ever routes to.
   port: 8080
-  # govue's admin listener: health, readiness and metrics, never routed by
+  # The metrics listener: health, readiness and metrics, never routed by
   # this chart's own Ingress or HTTPRoute (templates/ingress.yaml and
   # templates/httproute.yaml only ever reference service.port above).
-  # Reached only from inside the cluster, by a kubelet's probe or the metrics
-  # scraper (networkPolicy.scraper, metrics.serviceMonitor). Must
-  # match the port encoded in config.adminListenAddr (default ":8081" for
-  # both).
-  adminPort: 8081
+  # It has its own Service, <fullname>-metrics, always ClusterIP and not
+  # configurable. Reached only from inside the cluster, by a kubelet's probe
+  # or the metrics scraper (networkPolicy.scraper, metrics.serviceMonitor).
+  # Must match the port encoded in config.metricsListenAddr (default ":9090"
+  # for both).
+  metricsPort: 9090
 
 # Ingress and httpRoute below are two ways to reach this chart's own Service
 # externally, chosen by their own enabled flag. Mutually exclusive (see
@@ -133,9 +134,9 @@ networkPolicy:
   ingressController:
     from: []
 
-  # Who may scrape service.adminPort: the metrics collector. The rule comes
+  # Who may scrape service.metricsPort: the metrics collector. The rule comes
   # from the scraperRule helper of the ostendorf-netpol library chart. An
-  # empty list fails the render, because the admin port would open to every
+  # empty list fails the render, because the metrics port would open to every
   # source. The monitoring namespace is an unverified default, check it
   # against the cluster and override it where it differs.
   scraper:
@@ -144,10 +145,10 @@ networkPolicy:
           matchLabels:
             kubernetes.io/metadata.name: monitoring
 
-# Scraping of the admin port, path /metrics. Copied from the metrics values of
+# Scraping of the metrics port, path /metrics. Copied from the metrics values of
 # the ostendorf-netpol library chart.
 metrics:
-  # A ServiceMonitor for the Prometheus Operator, port admin, path /metrics.
+  # A ServiceMonitor for the Prometheus Operator, port metrics, path /metrics.
   # Off by default, because the ServiceMonitor CRD must exist while it is on.
   serviceMonitor:
     enabled: false
@@ -231,10 +232,10 @@ operator:
 # names a Secret that already exists in the release's namespace.
 config:
   listenAddr: ":8080"
-  # govue's admin listener (ADMIN_ADDR): health, readiness and metrics,
-  # served separately from listenAddr above; see service.adminPort and
+  # The metrics listener (METRICS_ADDR): health, readiness and metrics,
+  # served separately from listenAddr above; see service.metricsPort and
   # templates/deployment.yaml's second container port and probes.
-  adminListenAddr: ":8081"
+  metricsListenAddr: ":9090"
   logLevel: "info"
   # Comma separated CIDRs of the proxies in front of qarr (TRUSTED_PROXIES).
   # List the controller pods, not the whole pod range. Only their

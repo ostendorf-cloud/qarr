@@ -30,9 +30,9 @@ const DefaultSiteURL = "https://qarr.de"
 type Config struct {
 	// Addr is the public listener's address: the embedded SPA.
 	Addr string
-	// AdminAddr is govue's admin listener's address: health, readiness and
+	// MetricsAddr is the metrics listener's address: health, readiness and
 	// metrics, never reached through this app's own Ingress.
-	AdminAddr string
+	MetricsAddr string
 	// LogLevel is one of "debug", "info", "warn" or "error".
 	LogLevel string
 	// Umami is govue's page view counting. It is off unless UMAMI_URL and
@@ -118,9 +118,9 @@ var validLogLevels = map[string]bool{
 // the first one.
 func Load(getenv func(string) string) (Config, error) {
 	cfg := Config{
-		Addr:      valueOrDefault(getenv("ADDR"), ":8080"),
-		AdminAddr: valueOrDefault(getenv("ADMIN_ADDR"), ":8081"),
-		LogLevel:  valueOrDefault(getenv("LOG_LEVEL"), "info"),
+		Addr:        valueOrDefault(getenv("ADDR"), ":8080"),
+		MetricsAddr: valueOrDefault(getenv("METRICS_ADDR"), ":9090"),
+		LogLevel:    valueOrDefault(getenv("LOG_LEVEL"), "info"),
 	}
 
 	l := envconf.New(getenv)

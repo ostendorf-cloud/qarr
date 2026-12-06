@@ -1,0 +1,23 @@
+{{- /*
+The metrics Service, copied from the reference template of the ostendorf-netpol metrics
+contract. It is always ClusterIP, never configurable, and carries only the port named
+metrics. Its labels are the chart labels with the component set to metrics, which the
+ServiceMonitor selects. The main Service never carries that label. The pod selector stays
+the selector labels of the chart.
+*/}}
+{{- $labels := mergeOverwrite (include "qarr.labels" . | fromYaml) (dict "app.kubernetes.io/component" "metrics") }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ printf "%s-metrics" (include "qarr.fullname" .) | trunc 63 | trimSuffix "-" }}
+  labels:
+    {{- toYaml $labels | nindent 4 }}
+spec:
+  type: ClusterIP
+  ports:
+    - name: metrics
+      port: {{ .Values.service.metricsPort }}
+      targetPort: metrics
+      protocol: TCP
+  selector:
+    {{- include "qarr.selectorLabels" . | nindent 4 }}

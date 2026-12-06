@@ -278,26 +278,31 @@ func TestLoad(t *testing.T) {
 		{
 			name:   "defaults with nothing set",
 			values: map[string]string{},
-			want:   config.Config{Addr: ":8080", AdminAddr: ":8081", LogLevel: "info"},
+			want:   config.Config{Addr: ":8080", MetricsAddr: ":9090", LogLevel: "info"},
 		},
 		{
 			name: "every value set",
 			values: map[string]string{
-				"ADDR":       ":9090",
-				"ADMIN_ADDR": ":9091",
-				"LOG_LEVEL":  "debug",
+				"ADDR":         ":9000",
+				"METRICS_ADDR": ":9091",
+				"LOG_LEVEL":    "debug",
 			},
-			want: config.Config{Addr: ":9090", AdminAddr: ":9091", LogLevel: "debug"},
+			want: config.Config{Addr: ":9000", MetricsAddr: ":9091", LogLevel: "debug"},
+		},
+		{
+			name:   "the old ADMIN_ADDR name is ignored",
+			values: map[string]string{"ADMIN_ADDR": ":9091"},
+			want:   config.Config{Addr: ":8080", MetricsAddr: ":9090", LogLevel: "info"},
 		},
 		{
 			name:   "warn log level",
 			values: map[string]string{"LOG_LEVEL": "warn"},
-			want:   config.Config{Addr: ":8080", AdminAddr: ":8081", LogLevel: "warn"},
+			want:   config.Config{Addr: ":8080", MetricsAddr: ":9090", LogLevel: "warn"},
 		},
 		{
 			name:   "error log level",
 			values: map[string]string{"LOG_LEVEL": "error"},
-			want:   config.Config{Addr: ":8080", AdminAddr: ":8081", LogLevel: "error"},
+			want:   config.Config{Addr: ":8080", MetricsAddr: ":9090", LogLevel: "error"},
 		},
 		{
 			name:    "invalid log level",
@@ -307,7 +312,7 @@ func TestLoad(t *testing.T) {
 		{
 			name:    "empty log level string set explicitly still falls back to the default",
 			values:  map[string]string{"LOG_LEVEL": ""},
-			want:    config.Config{Addr: ":8080", AdminAddr: ":8081", LogLevel: "info"},
+			want:    config.Config{Addr: ":8080", MetricsAddr: ":9090", LogLevel: "info"},
 			wantErr: false,
 		},
 	}

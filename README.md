@@ -19,7 +19,7 @@ bin/qarr
 
 The server reads its configuration from the environment; see the Configuration table below.
 It serves the embedded single page application on its public listener, and health, readiness
-and metrics on a second, administrative listener, never on the public one.
+and metrics on a second, metrics listener, never on the public one.
 
 ## Configuration
 
@@ -28,7 +28,7 @@ and metrics on a second, administrative listener, never on the public one.
 | `OPERATOR_NAME`, `OPERATOR_STREET`, `OPERATOR_POSTAL_CODE`, `OPERATOR_CITY`, `OPERATOR_EMAIL` | Who runs the instance, named in the imprint and the privacy page. Required: the server refuses to start while one is missing, empty or a placeholder. See "Legal pages" | none |
 | `OPERATOR_COUNTRY`, `OPERATOR_PHONE`, `OPERATOR_REPRESENTATIVE`, `OPERATOR_REGISTER`, `OPERATOR_VAT_ID`, `OPERATOR_CONTENT_RESPONSIBLE`, `OPERATOR_DATA_PROTECTION` | Optional operator facts. An empty value leaves its line out of the pages | unset |
 | `ADDR` | Address the public HTTP server listens on | `:8080` |
-| `ADMIN_ADDR` | Address govue's admin listener listens on: `/healthz`, `/readyz` and `/metrics` | `:8081` |
+| `METRICS_ADDR` | Address the metrics listener listens on: `/healthz`, `/readyz` and `/metrics` | `:9090` |
 | `LOG_LEVEL` | `debug`, `info`, `warn` or `error` | `info` |
 | `UMAMI_URL` | Base URL of a Umami instance; page views are reported to it from the server | unset |
 | `UMAMI_WEBSITE_ID` | Umami website id (a UUID) | unset |

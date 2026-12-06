@@ -84,7 +84,7 @@ helm install qarr charts/qarr \
 | `values.yaml` key | Env var | Default | Purpose |
 | --- | --- | --- | --- |
 | `config.listenAddr` | `ADDR` | `:8080` | Public listener, the embedded SPA |
-| `config.adminListenAddr` | `ADMIN_ADDR` | `:8081` | govue's admin listener: `/healthz`, `/readyz`, `/metrics` |
+| `config.metricsListenAddr` | `METRICS_ADDR` | `:9090` | The metrics listener: `/healthz`, `/readyz`, `/metrics` |
 | `config.logLevel` | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
 | `config.umami.url` | `UMAMI_URL` | empty | Umami base URL; counting is on only with the website id too. Not a secret |
 | `config.umami.websiteId` | `UMAMI_WEBSITE_ID` | empty | Umami website id, a UUID. Not a secret |
@@ -92,7 +92,7 @@ helm install qarr charts/qarr \
 | `config.trustedProxies` | `TRUSTED_PROXIES` | empty | Comma separated CIDRs of the controller pods in front of qarr. Required while `ingress.enabled` or `httpRoute.enabled` is set: the render fails with it empty. A range with prefix length 0 is refused. See "Trusted proxies" |
 | `networkPolicy.enabled` | none | `true` | Renders the `NetworkPolicy` that restricts ingress to the pods. It does not restrict egress |
 | `networkPolicy.ingressController.from` | none | `[]` | Raw `NetworkPolicy` peers, the ingress controller or Gateway pods, that may reach `service.port`. Required while `ingress.enabled` or `httpRoute.enabled` is set. See "Network policy" |
-| `networkPolicy.scraper.from` | none | the namespace `monitoring` | Raw `NetworkPolicy` peers, the metrics scraper, that may reach `service.adminPort`. An empty list fails the render. See "Network policy" |
+| `networkPolicy.scraper.from` | none | the namespace `monitoring` | Raw `NetworkPolicy` peers, the metrics scraper, that may reach `service.metricsPort`. An empty list fails the render. See "Network policy" |
 | `metrics.serviceMonitor.enabled` | none | `false` | Renders a `ServiceMonitor` for the Prometheus Operator. Needs its CRD while on. See "Metrics" |
 | `metrics.serviceMonitor.interval` | none | empty | Scrape interval as a Prometheus duration, for example `30s`. Empty leaves the field out, so the interval of the Prometheus applies |
 | `metrics.serviceMonitor.labels` | none | `{}` | Extra labels on the `ServiceMonitor`, for example the label your Prometheus selects monitors by. They replace a chart label with the same key |
@@ -111,8 +111,8 @@ helm install qarr charts/qarr \
 | `config.logos.s3.existingSecret.accessKeyIdKey` | `LOGOS_S3_ACCESS_KEY_ID_FILE` | `access-key-id` | Key in that `Secret` holding the access key id, mounted as a file |
 | `config.logos.s3.existingSecret.secretAccessKeyKey` | `LOGOS_S3_SECRET_ACCESS_KEY_FILE` | `secret-access-key` | Key in that `Secret` holding the secret access key, mounted as a file |
 
-`service.port` and `service.adminPort` must match whatever port `config.listenAddr` and
-`config.adminListenAddr` themselves encode; the probes and the container ports are derived
+`service.port` and `service.metricsPort` must match whatever port `config.listenAddr` and
+`config.metricsListenAddr` themselves encode; the probes and the container ports are derived
 from `service.*`, not from `config.*`, so the two are kept in step by hand.
 
 ## Trusted proxies
@@ -136,12 +136,12 @@ from `service.*`, not from `config.*`, so the two are kept in step by hand.
   a raw peer list: a `podSelector`, a `namespaceSelector`, both, or an `ipBlock`.
 - The render fails with an empty list while `ingress.enabled` or `httpRoute.enabled` is set and
   the policy is on. Set `networkPolicy.enabled` to `false` to render no policy.
-- `service.adminPort` is admitted from the peers in `networkPolicy.scraper.from` only, through
+- `service.metricsPort` is admitted from the peers in `networkPolicy.scraper.from` only, through
   the `scraperRule` helper of the `ostendorf-netpol` library chart. The default is every pod of
   the namespace `monitoring`. That default is not verified against a running collector: check it
   and override it where it differs. Kubelet probes need no rule, a `NetworkPolicy` always allows
   the node's own traffic.
-- The render fails with an empty `networkPolicy.scraper.from`, because the admin port would
+- The render fails with an empty `networkPolicy.scraper.from`, because the metrics port would
   open to every source. Set `networkPolicy.enabled` to `false` to render no policy. A wide peer
   such as `namespaceSelector: {}` passes the guard and admits every pod, that is your choice.
 - With no route set and an empty `ingressController.from`, nothing reaches `service.port`. Name
@@ -169,12 +169,15 @@ networkPolicy:
 
 ## Metrics
 
-- The application serves `/metrics` on the admin port, which the `Service` names `admin`.
+- The application serves `/metrics` on the metrics port, `service.metricsPort`, named `metrics`.
+- The metrics port has its own `Service`, `<fullname>-metrics`. It is always `ClusterIP`, not
+  configurable, and carries only the port `metrics`. The main `Service` carries `http` only.
 - `metrics.serviceMonitor.enabled` renders one `ServiceMonitor` for that port and path. It is
   off by default, because the `ServiceMonitor` CRD of the Prometheus Operator must exist while
   it is on.
-- The `ServiceMonitor` selects the `Service` by the selector labels of the chart.
-- The `NetworkPolicy` admits the scraper to the admin port whether or not the monitor is on.
+- The `ServiceMonitor` selects the metrics `Service` by the selector labels of the chart and
+  the label `app.kubernetes.io/component: metrics`.
+- The `NetworkPolicy` admits the scraper to the metrics port whether or not the monitor is on.
   See "Network policy" for the peers.
 - The chart renders no `PodMonitor` and no scrape configuration for other collectors.
 
@@ -246,8 +249,8 @@ presets are a soft dependency: readiness does not check them and upload keeps wo
 
 `ingress.enabled` and `httpRoute.enabled` are two ways to reach this chart's Service from
 outside the cluster, each off by default. They are mutually exclusive: turning both on fails
-the render, naming which one to turn off. Neither ever routes to `service.adminPort`, govue's
-admin listener; only `service.port` is ever exposed externally.
+the render, naming which one to turn off. Neither ever routes to `service.metricsPort`, the
+metrics listener; only `service.port` is ever exposed externally.
 
 An enabled `httpRoute` requires `httpRoute.parentRefs.name` and
 `httpRoute.parentRefs.namespace`, naming the `Gateway` it attaches to; both fail the render when

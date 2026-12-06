@@ -31,11 +31,11 @@
     "securityContext": { "type": "object" },
     "service": {
       "type": "object",
-      "required": ["type", "port", "adminPort"],
+      "required": ["type", "port", "metricsPort"],
       "properties": {
         "type": { "type": "string" },
         "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
-        "adminPort": { "type": "integer", "minimum": 1, "maximum": 65535 }
+        "metricsPort": { "type": "integer", "minimum": 1, "maximum": 65535 }
       }
     },
     "ingress": {
@@ -96,7 +96,7 @@
           "properties": {
             "from": {
               "type": "array",
-              "description": "NetworkPolicy peers that may reach service.adminPort, the metrics scraper. An empty list fails the render, enforced by the ostendorf-netpol.scraperRule helper. A peer sets at least one of podSelector, namespaceSelector or ipBlock: an empty peer is refused.",
+              "description": "NetworkPolicy peers that may reach service.metricsPort, the metrics scraper. An empty list fails the render, enforced by the ostendorf-netpol.scraperRule helper. A peer sets at least one of podSelector, namespaceSelector or ipBlock: an empty peer is refused.",
               "items": { "type": "object", "minProperties": 1 }
             }
           }
@@ -105,12 +105,12 @@
     },
     "metrics": {
       "type": "object",
-      "description": "Scraping of the admin port.",
+      "description": "Scraping of the metrics port.",
       "additionalProperties": false,
       "properties": {
         "serviceMonitor": {
           "type": "object",
-          "description": "A ServiceMonitor for the port admin and the path /metrics. Off by default.",
+          "description": "A ServiceMonitor for the port metrics and the path /metrics. Off by default.",
           "additionalProperties": false,
           "properties": {
             "enabled": { "type": "boolean" },
@@ -159,7 +159,7 @@
       "type": "object",
       "properties": {
         "listenAddr": { "type": "string", "minLength": 1 },
-        "adminListenAddr": { "type": "string", "minLength": 1 },
+        "metricsListenAddr": { "type": "string", "minLength": 1 },
         "logLevel": { "type": "string", "enum": ["debug", "info", "warn", "error"] },
         "trustedProxies": {
           "type": "string",

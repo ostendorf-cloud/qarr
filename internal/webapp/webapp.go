@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Package webapp builds the two http.Handlers qarr serves: the public one,
-// the embedded SPA, and the admin one, govue's health, readiness and
+// the embedded SPA, and the metrics one, govue's health, readiness and
 // metrics surface. Both mirror govue's own example/app.go (*app).handler and
-// (*app).adminHandler, trimmed to what a static SPA with no API yet needs.
+// (*app).metricsHandler, trimmed to what a static SPA with no API yet needs.
 package webapp
 
 import (
@@ -191,8 +191,8 @@ func NewViews(cfg config.Config, logger *slog.Logger, registry prometheus.Regist
 	})
 }
 
-// AdminHandler builds the admin handler govue's httpserver.RunAdmin serves
-// on the second, administrative listener: liveness and readiness probes and
+// MetricsHandler builds the handler govue's httpserver.RunMetrics serves
+// on the second, metrics listener: liveness and readiness probes and
 // a Prometheus scrape, none of which this application's Ingress ever routes
 // to.
 //
@@ -203,8 +203,8 @@ func NewViews(cfg config.Config, logger *slog.Logger, registry prometheus.Regist
 // limiter or fill an access log the way a public request would. Recover and
 // RequestID stay, because a panic here is still worth catching and still
 // worth a correlatable log line; see govue's own example/app.go
-// (*app).adminHandler for the same reasoning.
-func AdminHandler(reg *health.Registry, gatherer prometheus.Gatherer, logger *slog.Logger) http.Handler {
+// (*app).metricsHandler for the same reasoning.
+func MetricsHandler(reg *health.Registry, gatherer prometheus.Gatherer, logger *slog.Logger) http.Handler {
 	mux := http.NewServeMux()
 	reg.Handle(mux)
 	mux.Handle("GET /metrics", metrics.Handler(gatherer))
