@@ -127,9 +127,139 @@ func TestAudit_refusedTokenLogLine(t *testing.T) {
 	}
 }
 
-// TestRefusalHook_sameWorkForEveryReason: the hook queues every refusal, the
-// unknown ones too. Only the drain filters, so the hook is no faster or slower
-// for one reason.
+// TestRefusalHook_blockedIsCountedNotQueued: a refusal with the reason blocked
+// never takes a slot of the queue. It is only counted.
+// It fails when the blocked check is removed from onRefusal.
+func TestRefusalHook_blockedIsCountedNotQueued(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		n    int
+	}{
+		{"one", 1},
+		{"a full queue", refusalQueueSize},
+		{"more than the queue holds", refusalQueueSize + 20},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			s := &Server{refusals: make(chan mcpauth.Refusal, refusalQueueSize)}
+			for range tt.n {
+				if err := s.onRefusal(nil, mcpauth.Refusal{Reason: mcpauth.ReasonBlocked}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if got := len(s.refusals); got != 0 {
+				t.Errorf("%d refusals queued, want 0", got)
+			}
+			if got := s.blocked.Load(); got != uint64(tt.n) {
+				t.Errorf("blocked = %d, want %d", got, tt.n)
+			}
+			if got := s.dropped.Load(); got != 0 {
+				t.Errorf("dropped = %d, want 0", got)
+			}
+		})
+	}
+}
+
+// TestRefusalHook_blockedRunKeepsTheRevokedLine: a run of blocked refusals that
+// is longer than the queue does not push out the line of a revoked token that
+// follows. Nothing is lost and nothing counts as dropped.
+// It fails when the blocked check is removed from onRefusal.
+func TestRefusalHook_blockedRunKeepsTheRevokedLine(t *testing.T) {
+	t.Parallel()
+
+	rec := newBlockingRecorder()
+	f := newFixture(t, func(o *Options) { o.Recorder = rec })
+	// Registered after the fixture, so it runs before the fixture's Close.
+	t.Cleanup(rec.unblock)
+
+	// The worker holds this refusal inside Record, so the queue is empty
+	// and the next entries decide what it holds.
+	if err := f.srv.onRefusal(nil, mcpauth.Refusal{Reason: mcpauth.ReasonRevoked, TokenID: "first"}); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-rec.entered:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the audit worker never took a refusal")
+	}
+
+	for range refusalQueueSize + 20 {
+		if err := f.srv.onRefusal(nil, mcpauth.Refusal{Reason: mcpauth.ReasonBlocked}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := f.srv.onRefusal(nil, mcpauth.Refusal{Reason: mcpauth.ReasonRevoked, TokenID: "revoked"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.srv.dropped.Load(); got != 0 {
+		t.Errorf("dropped = %d, want 0", got)
+	}
+
+	rec.unblock()
+	if err := f.srv.Close(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	want := []mcpauth.AuditEntry{
+		{TokenID: "first", Owner: "first", Action: actionRefusedToken, Subject: "refused:revoked"},
+		{TokenID: "revoked", Owner: "revoked", Action: actionRefusedToken, Subject: "refused:revoked"},
+	}
+	if got := rec.all(); !reflect.DeepEqual(got, want) {
+		t.Errorf("audit = %+v, want %+v", got, want)
+	}
+}
+
+// TestRefusalHook_blockedCountIsReportedAtClose: blocked refusals with no
+// later refusal still leave their warning, with the count, when the worker
+// stops.
+// It fails when drain does not report the counts before it returns.
+func TestRefusalHook_blockedCountIsReportedAtClose(t *testing.T) {
+	t.Parallel()
+
+	const n = 5
+	var buf bytes.Buffer
+	f := newFixture(t, func(o *Options) {
+		o.Logger = slog.New(slog.NewJSONHandler(&buf, nil))
+	})
+	for range n {
+		if err := f.srv.onRefusal(nil, mcpauth.Refusal{Reason: mcpauth.ReasonBlocked}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Close waits for the worker, so the buffer is safe to read after it.
+	if err := f.srv.Close(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	var warns []map[string]any
+	for _, raw := range strings.Split(strings.TrimSpace(buf.String()), "\n") {
+		var m map[string]any
+		if err := json.Unmarshal([]byte(raw), &m); err != nil {
+			t.Fatalf("log line %q: %v", raw, err)
+		}
+		if m["level"] == "WARN" {
+			warns = append(warns, m)
+		}
+	}
+	if len(warns) != 1 {
+		t.Fatalf("%d warnings in %s, want 1", len(warns), buf.String())
+	}
+	if msg, _ := warns[0]["msg"].(string); !strings.Contains(msg, "blocked") || warns[0]["refusals"] != float64(n) {
+		t.Errorf("warning = %v, want the blocked one with refusals %d", warns[0], n)
+	}
+	if got := f.srv.blocked.Load(); got != 0 {
+		t.Errorf("blocked = %d after the report, want 0", got)
+	}
+}
+
+// TestRefusalHook_sameWorkForEveryReason: the hook queues every refusal that
+// can name a token or must cost the same as one: unknown, revoked and expired.
+// Only the drain filters those, so the hook is no faster or slower for one of
+// them. Blocked is the one reason it counts instead, see
+// TestRefusalHook_blockedIsCountedNotQueued.
 func TestRefusalHook_sameWorkForEveryReason(t *testing.T) {
 	t.Parallel()
 
