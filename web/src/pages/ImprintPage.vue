@@ -4,19 +4,23 @@
 
 import { GovueFooter, GovueLegalPage, legalPath, useLanguage } from '@ostendorf-cloud/govue'
 
-import { readOperator } from '../operator'
+import { useOperator } from '../operator'
 import OperatorAddress from './OperatorAddress.vue'
 import OperatorContact from './OperatorContact.vue'
+import OperatorLine from './OperatorLine'
 
 // The imprint of qarr, in the govue page shell. Its sections and wording follow
 // the ostendorf.tech imprint, which the owner declared the template of all his
 // sites. The operator is no part of this file: the deployment supplies it and
-// the server writes it into the page, see operator.ts. The prerender has no
-// operator, so the sections that name one render in the browser. A value the
-// deployment leaves out leaves its line or section out.
+// the server writes it into the page, see operator.ts. The prerender writes
+// tokens, the server fills them at start, and the browser renders the values.
+// A value the deployment leaves out leaves its line or section out. The
+// editorial section is the one exception: tokens cannot say "else the
+// address", so the prerender drops it with an empty value and the browser
+// shows the operator address there.
 
 const { locale } = useLanguage()
-const operator = readOperator()
+const operator = useOperator()
 </script>
 
 <template>
@@ -27,8 +31,12 @@ const operator = readOperator()
       <template v-if="operator">
         <section class="flex flex-col gap-3">
           <OperatorAddress :operator="operator" />
-          <p v-if="operator.representative">Vertreten durch: {{ operator.representative }}</p>
-          <p v-if="operator.register">Registereintrag: {{ operator.register }}</p>
+          <OperatorLine field="representative" :operator="operator"
+            ><p>Vertreten durch: {{ operator.representative }}</p></OperatorLine
+          >
+          <OperatorLine field="register" :operator="operator"
+            ><p>Registereintrag: {{ operator.register }}</p></OperatorLine
+          >
         </section>
 
         <section class="flex flex-col gap-3">
@@ -36,18 +44,23 @@ const operator = readOperator()
           <OperatorContact :operator="operator" locale="de" />
         </section>
 
-        <section v-if="operator.vatId" class="flex flex-col gap-3">
-          <h2 class="text-xl font-semibold">Umsatzsteuer-ID</h2>
-          <p>
-            Umsatzsteuer-Identifikationsnummer gemäß §27a Umsatzsteuergesetz: {{ operator.vatId }}
-          </p>
-        </section>
+        <OperatorLine field="vatId" :operator="operator">
+          <section class="flex flex-col gap-3">
+            <h2 class="text-xl font-semibold">Umsatzsteuer-ID</h2>
+            <p>
+              Umsatzsteuer-Identifikationsnummer gemäß §27a Umsatzsteuergesetz:
+              {{ operator.vatId }}
+            </p>
+          </section>
+        </OperatorLine>
 
-        <section class="flex flex-col gap-3">
-          <h2 class="text-xl font-semibold">Redaktionell verantwortlich nach § 18 Abs. 2 MStV</h2>
-          <p v-if="operator.contentResponsible">{{ operator.contentResponsible }}</p>
-          <OperatorAddress v-else :operator="operator" />
-        </section>
+        <OperatorLine field="contentResponsible" :operator="operator" always>
+          <section class="flex flex-col gap-3">
+            <h2 class="text-xl font-semibold">Redaktionell verantwortlich nach § 18 Abs. 2 MStV</h2>
+            <p v-if="operator.contentResponsible">{{ operator.contentResponsible }}</p>
+            <OperatorAddress v-else :operator="operator" />
+          </section>
+        </OperatorLine>
       </template>
     </div>
 
@@ -67,8 +80,12 @@ const operator = readOperator()
       <template v-if="operator">
         <section class="flex flex-col gap-3">
           <OperatorAddress :operator="operator" />
-          <p v-if="operator.representative">Represented by: {{ operator.representative }}</p>
-          <p v-if="operator.register">Register entry: {{ operator.register }}</p>
+          <OperatorLine field="representative" :operator="operator"
+            ><p>Represented by: {{ operator.representative }}</p></OperatorLine
+          >
+          <OperatorLine field="register" :operator="operator"
+            ><p>Register entry: {{ operator.register }}</p></OperatorLine
+          >
         </section>
 
         <section class="flex flex-col gap-3">
@@ -76,20 +93,26 @@ const operator = readOperator()
           <OperatorContact :operator="operator" locale="en" />
         </section>
 
-        <section v-if="operator.vatId" class="flex flex-col gap-3">
-          <h2 class="text-xl font-semibold">VAT ID</h2>
-          <p>
-            VAT identification number per Section 27a of the German VAT Act: {{ operator.vatId }}
-          </p>
-        </section>
+        <OperatorLine field="vatId" :operator="operator">
+          <section class="flex flex-col gap-3">
+            <h2 class="text-xl font-semibold">VAT ID</h2>
+            <p>
+              VAT identification number per Section 27a of the German VAT Act:
+              {{ operator.vatId }}
+            </p>
+          </section>
+        </OperatorLine>
 
-        <section class="flex flex-col gap-3">
-          <h2 class="text-xl font-semibold">
-            Editorially responsible under Section 18(2) of the German Interstate Media Treaty (MStV)
-          </h2>
-          <p v-if="operator.contentResponsible">{{ operator.contentResponsible }}</p>
-          <OperatorAddress v-else :operator="operator" />
-        </section>
+        <OperatorLine field="contentResponsible" :operator="operator" always>
+          <section class="flex flex-col gap-3">
+            <h2 class="text-xl font-semibold">
+              Editorially responsible under Section 18(2) of the German Interstate Media Treaty
+              (MStV)
+            </h2>
+            <p v-if="operator.contentResponsible">{{ operator.contentResponsible }}</p>
+            <OperatorAddress v-else :operator="operator" />
+          </section>
+        </OperatorLine>
       </template>
     </div>
   </GovueLegalPage>

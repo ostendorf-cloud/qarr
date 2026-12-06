@@ -20,7 +20,8 @@ const operatorPlaceholder = "__QARR_OPERATOR__"
 
 // withOperator returns dist with the operator written into the tag of every
 // HTML file, through govue's operator.Inject, which escapes the values for the
-// attribute and refuses an operator that does not validate. A file that has no
+// attribute and refuses an operator that does not validate, and into the text
+// of the imprint and the privacy page, through operator.Fill. A file that has no
 // placeholder is an error, so a build whose template lost the tag fails here
 // at start instead of serving legal pages that name nobody. The files are
 // found by walking dist, so no second list of pages exists next to the build.
@@ -42,5 +43,25 @@ func withOperator(dist fs.FS, op operator.Operator) (fs.FS, error) {
 	if err != nil {
 		return nil, fmt.Errorf("webapp: inject operator: %w", err)
 	}
-	return injected, nil
+	// The tag is for the page script. The tokens are for a visitor without
+	// JavaScript: the prerender writes them as text into the imprint and the
+	// privacy page, and Fill replaces them with the escaped values. Fill
+	// refuses a file without a token, so a build that lost them fails at start.
+	filled, err := op.Fill(injected, operatorPages()...)
+	if err != nil {
+		return nil, fmt.Errorf("webapp: fill operator: %w", err)
+	}
+	return filled, nil
+}
+
+// operatorPages are the files that carry the operator tokens: the imprint and
+// the privacy page of every language.
+func operatorPages() []string {
+	var files []string
+	for _, lang := range languages {
+		for _, page := range requiredPages {
+			files = append(files, lang+"/"+page+"/index.html")
+		}
+	}
+	return files
 }

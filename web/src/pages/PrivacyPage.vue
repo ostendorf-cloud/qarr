@@ -4,13 +4,14 @@
 
 import { GovueFooter, GovueLegalPage, legalPath, useLanguage } from '@ostendorf-cloud/govue'
 
-import { readOperator } from '../operator'
+import { useOperator } from '../operator'
 import OperatorAddress from './OperatorAddress.vue'
 import OperatorContact from './OperatorContact.vue'
+import OperatorLine from './OperatorLine'
 
 // The controller is no part of this file: the deployment supplies it and the
-// server writes it into the page, see operator.ts. The prerender has no
-// operator, so the controller block renders in the browser.
+// server writes it into the page, see operator.ts. The prerender writes
+// tokens, the server fills them at start, and the browser renders the values.
 //
 // The privacy statement of qarr, in the govue page shell. The structure and
 // the wording follow the ostendorf.tech privacy statement, which the owner
@@ -25,7 +26,7 @@ import OperatorContact from './OperatorContact.vue'
 // languages say the same.
 
 const { locale } = useLanguage()
-const operator = readOperator()
+const operator = useOperator()
 </script>
 
 <template>
@@ -172,7 +173,9 @@ const operator = readOperator()
           <template v-if="operator">
             <OperatorAddress :operator="operator" />
             <OperatorContact :operator="operator" locale="de" />
-            <p v-if="operator.dataProtection">Datenschutz: {{ operator.dataProtection }}</p>
+            <OperatorLine field="dataProtection" :operator="operator"
+              ><p>Datenschutz: {{ operator.dataProtection }}</p></OperatorLine
+            >
           </template>
           <p>
             Verantwortliche Stelle ist die natürliche oder juristische Person, die allein oder
@@ -744,7 +747,9 @@ const operator = readOperator()
           <template v-if="operator">
             <OperatorAddress :operator="operator" />
             <OperatorContact :operator="operator" locale="en" />
-            <p v-if="operator.dataProtection">Data protection: {{ operator.dataProtection }}</p>
+            <OperatorLine field="dataProtection" :operator="operator"
+              ><p>Data protection: {{ operator.dataProtection }}</p></OperatorLine
+            >
           </template>
           <p>
             The controller is the natural or legal person who alone, or jointly with others,

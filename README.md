@@ -210,7 +210,8 @@ the start.
 - The texts are `web/src/pages/ImprintPage.vue` and `PrivacyPage.vue`. The sitemap origin is
   `ORIGIN` in `web/src/entry-prerender.ts`.
 - The operator named on both pages comes from the `OPERATOR_*` variables, never from the source.
-  The server writes them into every page when it starts. It stops with the name of the variable,
+  The server writes them into the text of the imprint and the privacy page and into every page's
+  head when it starts, so they show without JavaScript. It stops with the name of the variable,
   never its value, when a required one is missing, empty or a placeholder such as `[Name]` or
   `TODO`. Each value has at most 300 characters. The values are public text, not secrets.
 

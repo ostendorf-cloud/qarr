@@ -9,8 +9,46 @@
  * (internal/webapp).
  */
 
+import { inject, type InjectionKey } from 'vue'
+
 /** The <meta> tag index.html carries a placeholder for. */
 export const META_NAME = 'qarr-operator'
+
+/**
+ * The prerender provides true under this key. A page then writes the tokens
+ * of govue's operator.Fill in place of every operator value, and the server
+ * fills them when it starts, so a visitor without JavaScript reads the
+ * operator. The browser provides nothing: a page renders the values of the
+ * tag, which the client mount swaps in for the filled markup.
+ */
+export const operatorTokensKey: InjectionKey<boolean> = Symbol('qarr-operator-tokens')
+
+/** useOperatorTokens reports whether the page renders tokens. */
+export function useOperatorTokens(): boolean {
+  return inject(operatorTokensKey, false)
+}
+
+const TOKEN_PREFIX = '__GOVUE_OPERATOR_'
+
+/** upperSnake turns a JSON name such as vatId into VAT_ID, as Fill names it. */
+function upperSnake(name: string): string {
+  return name.replace(/[A-Z]/g, (c) => `_${c}`).toUpperCase()
+}
+
+/** fieldToken is the token Fill replaces with the escaped value of a field. */
+export function fieldToken(name: keyof Operator): string {
+  return `${TOKEN_PREFIX}${upperSnake(name)}__`
+}
+
+/** beginToken opens the line of an optional field, which Fill drops when it is empty. */
+export function beginToken(name: OptionalField): string {
+  return `${TOKEN_PREFIX}BEGIN_${upperSnake(name)}__`
+}
+
+/** endToken closes the line beginToken opened. */
+export function endToken(name: OptionalField): string {
+  return `${TOKEN_PREFIX}END_${upperSnake(name)}__`
+}
 
 /**
  * Operator is who the imprint names and the privacy page names as the
@@ -44,16 +82,25 @@ const optionalFields = [
   'dataProtection',
 ] as const
 
-/**
- * addressLines is the postal address, one line each: the street, the postal
- * code with the city, and the country where one is set.
- */
-export function addressLines(operator: Operator): string[] {
-  const lines = [operator.street, `${operator.postalCode} ${operator.city}`]
-  if (operator.country) {
-    lines.push(operator.country)
+/** The optional fields, each of which has a line of its own for Fill. */
+export type OptionalField = (typeof optionalFields)[number]
+
+/** tokenOperator is the operator with every field replaced by its token. */
+export function tokenOperator(): Operator {
+  const operator: Partial<Record<keyof Operator, string>> = {}
+  for (const field of [...requiredFields, ...optionalFields]) {
+    operator[field] = fieldToken(field)
   }
-  return lines
+  return operator as Operator
+}
+
+/**
+ * useOperator is the operator a page renders. The prerender gets the tokens.
+ * The browser gets the values of the tag, or undefined when there are none,
+ * and the page then names nobody.
+ */
+export function useOperator(): Operator | undefined {
+  return useOperatorTokens() ? tokenOperator() : readOperator()
 }
 
 /**

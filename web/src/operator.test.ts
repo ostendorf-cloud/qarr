@@ -3,7 +3,15 @@
 
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { addressLines, META_NAME, phoneHref, readOperator } from './operator'
+import {
+  beginToken,
+  endToken,
+  fieldToken,
+  META_NAME,
+  phoneHref,
+  readOperator,
+  tokenOperator,
+} from './operator'
 import { clearOperatorMeta, fixtureOperator, setOperatorMeta } from './operatorFixture'
 
 const complete = {
@@ -16,17 +24,22 @@ const complete = {
 
 afterEach(clearOperatorMeta)
 
-describe('addressLines', () => {
-  it('lists the street and the postal code with the city', () => {
-    expect(addressLines(complete)).toEqual(['Musterstrasse 12', '10115 Berlin'])
+describe('tokens', () => {
+  it('names the fields the way operator.Fill does', () => {
+    expect(fieldToken('name')).toBe('__GOVUE_OPERATOR_NAME__')
+    expect(fieldToken('postalCode')).toBe('__GOVUE_OPERATOR_POSTAL_CODE__')
+    expect(fieldToken('vatId')).toBe('__GOVUE_OPERATOR_VAT_ID__')
+    expect(beginToken('dataProtection')).toBe('__GOVUE_OPERATOR_BEGIN_DATA_PROTECTION__')
+    expect(endToken('contentResponsible')).toBe('__GOVUE_OPERATOR_END_CONTENT_RESPONSIBLE__')
   })
 
-  it('adds the country when one is set', () => {
-    expect(addressLines({ ...complete, country: 'Germany' })).toEqual([
-      'Musterstrasse 12',
-      '10115 Berlin',
-      'Germany',
-    ])
+  it('holds a token for every field and no value', () => {
+    const tokens = tokenOperator()
+
+    expect(Object.keys(tokens)).toHaveLength(12)
+    for (const value of Object.values(tokens)) {
+      expect(value).toMatch(/^__GOVUE_OPERATOR_[A-Z_]+__$/)
+    }
   })
 })
 

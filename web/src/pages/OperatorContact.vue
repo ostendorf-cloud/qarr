@@ -2,24 +2,31 @@
 // Copyright 2026 Simon Ostendorf
 // SPDX-License-Identifier: Apache-2.0
 
-import { phoneHref, type Operator } from '../operator'
+import { phoneHref, useOperatorTokens, type Operator } from '../operator'
+import OperatorLine from './OperatorLine'
 
 // The phone number and the email address of the operator. The phone line is
 // left out when no number is set. Shared by the imprint and the privacy page.
+// The prerender writes the values as plain text, because a token never sits in
+// an attribute. The links appear once the client mounts.
 
 defineProps<{ operator: Operator; locale: 'de' | 'en' }>()
+
+const tokens = useOperatorTokens()
 </script>
 
 <template>
   <p>
-    <template v-if="operator.phone">
+    <OperatorLine field="phone" :operator="operator">
       {{ locale === 'de' ? 'Telefon:' : 'Phone:' }}
-      <a class="text-accent-text hover:underline" :href="phoneHref(operator.phone)">{{
+      <template v-if="tokens">{{ operator.phone }}</template>
+      <a v-else class="text-accent-text hover:underline" :href="phoneHref(operator.phone ?? '')">{{
         operator.phone
       }}</a><br />
-    </template>
+    </OperatorLine>
     {{ locale === 'de' ? 'E-Mail:' : 'Email:' }}
-    <a class="text-accent-text hover:underline" :href="`mailto:${operator.email}`">{{
+    <template v-if="tokens">{{ operator.email }}</template>
+    <a v-else class="text-accent-text hover:underline" :href="`mailto:${operator.email}`">{{
       operator.email
     }}</a>
   </p>
