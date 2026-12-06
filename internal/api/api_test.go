@@ -600,14 +600,17 @@ func TestAPI_metricsAndLogsCarryNoKey(t *testing.T) {
 	}
 }
 
-func TestNew_duplicateMetricsFail(t *testing.T) {
+func TestNew_duplicateMetricsPanic(t *testing.T) {
 	t.Parallel()
 
 	reg := prometheus.NewRegistry()
 	if _, err := api.New(api.Options{Registry: reg}); err != nil {
 		t.Fatalf("first New: %v", err)
 	}
-	if _, err := api.New(api.Options{Registry: reg}); err == nil {
-		t.Fatal("a second API in one registry was accepted")
-	}
+	defer func() {
+		if recover() == nil {
+			t.Fatal("a second API in one registry was accepted")
+		}
+	}()
+	_, _ = api.New(api.Options{Registry: reg})
 }
