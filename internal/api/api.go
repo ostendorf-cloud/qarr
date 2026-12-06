@@ -18,6 +18,7 @@ import (
 	govueapi "github.com/ostendorf-cloud/govue/api"
 	"github.com/ostendorf-cloud/govue/clientip"
 	"github.com/ostendorf-cloud/govue/logging"
+	"github.com/ostendorf-cloud/govue/metrics"
 	"github.com/ostendorf-cloud/govue/ratelimit"
 	"github.com/ostendorf-cloud/qarr/internal/qr"
 	"github.com/ostendorf-cloud/qarr/internal/qr/guided"
@@ -143,11 +144,7 @@ func New(opts Options) (*API, error) {
 		a.logger = slog.New(slog.DiscardHandler)
 	}
 	if opts.Registry != nil {
-		m, err := newMetrics(opts.Registry)
-		if err != nil {
-			return nil, err
-		}
-		a.m = m
+		a.m = newMetrics(opts.Registry)
 	}
 	if a.keys.Len() == 0 {
 		a.logger.Info("the API is closed: no key is configured, every request is refused")
@@ -379,28 +376,24 @@ func fail(w http.ResponseWriter, r *http.Request, err *govueapi.Error) {
 
 // metricSet is the API's own metrics, apart from anything the page counts.
 type metricSet struct {
-	requests *prometheus.CounterVec
-	duration prometheus.Histogram
+	requests *metrics.CounterVec
+	duration func(seconds float64)
 }
 
-func newMetrics(reg prometheus.Registerer) (*metricSet, error) {
-	m := &metricSet{
-		requests: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "qarr_api_requests_total",
-			Help: "API requests answered, by status. A key never labels a metric.",
-		}, []string{"status"}),
-		duration: prometheus.NewHistogram(prometheus.HistogramOpts{
-			Name:    "qarr_api_request_duration_seconds",
-			Help:    "Time to answer an API request.",
-			Buckets: prometheus.DefBuckets,
-		}),
+// answeredStatuses are the statuses the API answers with. Any other status is
+// counted as "other".
+var answeredStatuses = []string{"200", "400", "401", "404", "405", "406", "413", "415", "422", "429", "500"}
+
+// newMetrics registers the API's metrics. A second call with the same
+// registry panics, like every registration of govue's metrics package.
+func newMetrics(reg prometheus.Registerer) *metricSet {
+	return &metricSet{
+		requests: metrics.NewCounterVec(reg, "qarr_api_requests_total",
+			"API requests answered, by status. A key never labels a metric.",
+			metrics.Label{Name: "status", Values: answeredStatuses, Wide: true}),
+		duration: metrics.NewHistogram(reg, "qarr_api_request_duration_seconds",
+			"Time to answer an API request.", nil),
 	}
-	for _, c := range []prometheus.Collector{m.requests, m.duration} {
-		if err := reg.Register(c); err != nil {
-			return nil, fmt.Errorf("api: register metrics: %w", err)
-		}
-	}
-	return m, nil
 }
 
 // observe counts and times what passes through it, refused requests
@@ -420,8 +413,8 @@ func (a *API) observe(next http.Handler) http.Handler {
 			if p != nil {
 				rec.status = http.StatusInternalServerError
 			}
-			a.m.requests.WithLabelValues(strconv.Itoa(rec.status)).Inc()
-			a.m.duration.Observe(time.Since(start).Seconds())
+			a.m.requests.Inc(strconv.Itoa(rec.status))
+			a.m.duration(time.Since(start).Seconds())
 			if p != nil {
 				panic(p)
 			}
