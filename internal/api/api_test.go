@@ -44,6 +44,7 @@ type rigOptions struct {
 	failures *ratelimit.Limiter
 	resolver *clientip.Resolver
 	noKeys   bool
+	codes    qr.Recorder
 }
 
 func newRig(t *testing.T, limiter *ratelimit.Limiter, withKeys bool) *rig {
@@ -69,6 +70,7 @@ func newRigWith(t *testing.T, o rigOptions) *rig {
 		FailureLimiter: o.failures,
 		ClientIP:       o.resolver,
 		Registry:       r.reg,
+		Codes:          o.codes,
 		Logger:         logger,
 	})
 	if err != nil {

@@ -57,4 +57,8 @@ README section "MCP" for the contract. The guard is govue's `mcpauth`, the proto
   Origin option or the audit is removed. `TestAudit_beforeTheBody` fails when the audit moves
   back into a tool body.
 - The endpoint sits under `/api/`, so `webapp.NewViews` skips it for the view counter.
+- `metrics.go` holds `qarr_mcp_calls_total`. `audited` counts every call before it audits, so an
+  unknown tool is counted as `unknown`. `refuse` counts a refusal in `qr.Recorder`,
+  `refusalResult` does not: `createCodes` counts each failed code itself. A new tool needs its name
+  in the tool set of `NewMetrics`. The tool code never imports Prometheus.
 - `skills/qarr/SKILL.md` teaches an agent the tools. A new tool or field changes it in the same PR.

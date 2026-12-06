@@ -100,6 +100,9 @@ type Options struct {
 	ClientIP *clientip.Resolver
 	// Registry receives the API's own metrics. Nil registers none.
 	Registry prometheus.Registerer
+	// Codes counts the codes made and the requests refused. Nil counts
+	// nothing. See qr.NewMetrics.
+	Codes qr.Recorder
 	// Logger receives the line at start. A server side failure is logged
 	// through the logger of the request, which carries its request id. It
 	// never receives a key, a digest or the text of a request.
@@ -114,6 +117,7 @@ type API struct {
 	clients  *clientip.Resolver
 	logger   *slog.Logger
 	m        *metricSet
+	rec      qr.Recorder
 	// render draws a configuration. It is a field so a test can make it fail.
 	render func(qr.Config) (*qr.Result, error)
 }
@@ -126,7 +130,11 @@ func New(opts Options) (*API, error) {
 		failures: opts.FailureLimiter,
 		clients:  opts.ClientIP,
 		logger:   opts.Logger,
+		rec:      opts.Codes,
 		render:   qr.Render,
+	}
+	if a.rec == nil {
+		a.rec = qr.Nop{}
 	}
 	if a.clients == nil {
 		a.clients = clientip.NewResolver(nil)
@@ -231,16 +239,16 @@ func bearer(r *http.Request) string {
 func (a *API) codes(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		w.Header().Set("Allow", http.MethodPost)
-		fail(w, r, govueapi.New(http.StatusMethodNotAllowed, codeMethodNotAllowed, "use POST"))
+		a.refuse(w, r, govueapi.New(http.StatusMethodNotAllowed, codeMethodNotAllowed, "use POST"))
 		return
 	}
 	if media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || media != mimeJSON {
-		fail(w, r, govueapi.New(http.StatusUnsupportedMediaType, govueapi.CodeUnsupportedMediaType, "content type must be application/json"))
+		a.refuse(w, r, govueapi.New(http.StatusUnsupportedMediaType, govueapi.CodeUnsupportedMediaType, "content type must be application/json"))
 		return
 	}
 	format, ok := negotiate(r.Header.Get("Accept"))
 	if !ok {
-		fail(w, r, govueapi.New(http.StatusNotAcceptable, codeNotAcceptable, "Accept must allow image/png or image/svg+xml"))
+		a.refuse(w, r, govueapi.New(http.StatusNotAcceptable, codeNotAcceptable, "Accept must allow image/png or image/svg+xml"))
 		return
 	}
 
@@ -248,11 +256,11 @@ func (a *API) codes(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		var tooBig *http.MaxBytesError
 		if errors.As(err, &tooBig) {
-			fail(w, r, govueapi.New(http.StatusRequestEntityTooLarge, govueapi.CodeRequestTooLarge,
+			a.refuse(w, r, govueapi.New(http.StatusRequestEntityTooLarge, govueapi.CodeRequestTooLarge,
 				fmt.Sprintf("body must be at most %d bytes", maxBody)))
 			return
 		}
-		fail(w, r, govueapi.Invalid("the request body could not be read"))
+		a.refuse(w, r, govueapi.Invalid("the request body could not be read"))
 		return
 	}
 	cfg, err := qr.Parse(body)
@@ -263,14 +271,26 @@ func (a *API) codes(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	fail(w, r, Classify(err))
+	a.refuse(w, r, Classify(err))
+}
+
+// refuse counts a refused request of a code under the code of its error and
+// answers it. A request that fails the key check or the budget never gets
+// here: the status counter of the API holds those.
+func (a *API) refuse(w http.ResponseWriter, r *http.Request, err *govueapi.Error) {
+	a.rec.Refused(qr.SurfaceAPI, err.Code)
+	fail(w, r, err)
 }
 
 // write sends the drawn code in the negotiated format.
 func (a *API) write(w http.ResponseWriter, r *http.Request, res *qr.Result, format string) {
-	var body []byte
+	var (
+		body  []byte
+		label = qr.FormatPNG
+	)
 	switch format {
 	case mimeSVG:
+		label = qr.FormatSVG
 		body = []byte(res.SVG())
 		// An SVG opened on its own address must run no script. It has no
 		// style element and no style attribute, so nothing needs
@@ -279,11 +299,12 @@ func (a *API) write(w http.ResponseWriter, r *http.Request, res *qr.Result, form
 	default:
 		png, err := res.PNG()
 		if err != nil {
-			fail(w, r, govueapi.Internal(fmt.Errorf("encode png: %w", err)))
+			a.refuse(w, r, govueapi.Internal(fmt.Errorf("encode png: %w", err)))
 			return
 		}
 		body = png
 	}
+	a.rec.Created(qr.SurfaceAPI, label, res.Kind)
 	h := w.Header()
 	h.Set("Content-Type", format)
 	h.Set("Content-Length", strconv.Itoa(len(body)))

@@ -118,7 +118,9 @@ A second surface for scripts. The page never calls it, so every call needs a key
   text.
 - Keys are stored as SHA-256 digests only and compared in constant time. No key is in a log, a
   metric label or a test fixture. `qarr_api_requests_total` and `qarr_api_request_duration_seconds`
-  count the API apart from the page.
+  count the API apart from the page. The codes made and refused, on the API and over MCP, and
+  the MCP tool calls are counted too, see the Metrics section of
+  [the concept](docs/concepts/qarr.md#metrics).
 - Without a key setting a server answers `401` to every API call and says so once at startup.
   With one it says once how many keys it holds, never which.
 

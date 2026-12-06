@@ -182,6 +182,8 @@ func (s *Server) audited(token mcpauth.Token) mcp.Middleware {
 					outcome = outcomeUnknownTool
 				}
 			}
+			// Counted before the audit, so a call whose record fails still counts.
+			s.calls.Call(tool, callLabel(outcome))
 			if aerr := audit(ctx, tool, outcome); aerr != nil {
 				s.logger.ErrorContext(ctx, "an MCP call could not be recorded", "tool", tool, "error", aerr)
 				return failure(refusal{Code: codeAuditUnavailable, Message: "the call could not be recorded and was not answered"}), nil
@@ -229,6 +231,7 @@ func (s *Server) createCode(ctx context.Context, in CreateCodeInput) (*mcp.CallT
 	if err != nil {
 		return s.refuse(ctx, govueapi.Internal(err), err)
 	}
+	s.codes.Created(qr.SurfaceMCP, format, res.Kind)
 	return &mcp.CallToolResult{Content: content}, "ok"
 }
 
@@ -253,18 +256,24 @@ func (s *Server) createCodes(ctx context.Context, in CreateCodesInput) (*mcp.Cal
 			if ae.Status >= http.StatusInternalServerError {
 				return s.refuse(ctx, ae, err)
 			}
+			// Each refused code is counted under its own reason. The answer
+			// that names them all is not counted again.
+			s.codes.Refused(qr.SurfaceMCP, ae.Code)
 			failed[strconv.Itoa(i)] = refusal{Code: ae.Code, Message: ae.Message, Details: ae.Details}
 			continue
 		}
 		drawn = append(drawn, res)
 	}
 	if len(failed) > 0 {
-		return s.refuse(ctx, govueapi.New(http.StatusBadRequest, codeInvalidCodes,
+		return s.refusalResult(ctx, govueapi.New(http.StatusBadRequest, codeInvalidCodes,
 			"some codes are not valid, none was made").WithDetails(failed), nil)
 	}
 	content, err := answer(drawn, format)
 	if err != nil {
 		return s.refuse(ctx, govueapi.Internal(err), err)
+	}
+	for _, res := range drawn {
+		s.codes.Created(qr.SurfaceMCP, format, res.Kind)
 	}
 	return &mcp.CallToolResult{Content: content}, "ok:" + strconv.Itoa(len(drawn))
 }
@@ -336,10 +345,17 @@ func answer(results []*qr.Result, format string) ([]mcp.Content, error) {
 	return append(summary, pictures...), nil
 }
 
-// refuse answers a tool error in the codes of the HTTP API. A server side
+// refuse counts a refused request under the code of its error and answers it,
+// see refusalResult.
+func (s *Server) refuse(ctx context.Context, ae *govueapi.Error, cause error) (*mcp.CallToolResult, string) {
+	s.codes.Refused(qr.SurfaceMCP, ae.Code)
+	return s.refusalResult(ctx, ae, cause)
+}
+
+// refusalResult answers a tool error in the codes of the HTTP API. A server side
 // failure is logged with its cause and the caller gets the generic message. The
 // outcome is the code, never a message or a value of the request.
-func (s *Server) refuse(ctx context.Context, ae *govueapi.Error, cause error) (*mcp.CallToolResult, string) {
+func (s *Server) refusalResult(ctx context.Context, ae *govueapi.Error, cause error) (*mcp.CallToolResult, string) {
 	if ae.Status >= http.StatusInternalServerError {
 		s.logger.ErrorContext(ctx, "an MCP tool could not answer", "error", cause)
 	}
