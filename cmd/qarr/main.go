@@ -122,7 +122,7 @@ func run() error {
 	}
 	metricsHandler := webapp.MetricsHandler(healthRegistry, metricsRegistry, logger)
 
-	runErr := httpserver.RunAdmin(ctx, httpserver.Config{
+	runErr := httpserver.RunMetrics(ctx, httpserver.Config{
 		Addr:    cfg.Addr,
 		Handler: handler,
 		Logger:  logger,
@@ -130,7 +130,7 @@ func run() error {
 		// lets a load balancer stop sending new requests before the server
 		// stops accepting connections at all.
 		BeforeShutdown: healthRegistry.Drain,
-	}, httpserver.AdminConfig{
+	}, httpserver.MetricsConfig{
 		Addr:    cfg.MetricsAddr,
 		Handler: metricsHandler,
 	})
