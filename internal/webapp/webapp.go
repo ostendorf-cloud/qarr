@@ -123,6 +123,12 @@ func Handler(dist fs.FS, siteURL *url.URL, op operator.Operator, logger *slog.Lo
 	if views != nil {
 		chain = append(chain, views.Middleware)
 	}
+	// Innermost, with the counter, for the same reason: the route pattern
+	// is read once the mux has set it, and RequestID's WithContext hides it
+	// from anything outside.
+	if o.http != nil {
+		chain = append(chain, o.http.Middleware)
+	}
 	return middleware.Chain(mux, chain...), nil
 }
 
@@ -130,8 +136,17 @@ func Handler(dist fs.FS, siteURL *url.URL, op operator.Operator, logger *slog.Lo
 type Option func(*options)
 
 type options struct {
-	api *api.API
-	mcp *mcpserver.Server
+	api  *api.API
+	mcp  *mcpserver.Server
+	http *metrics.HTTP
+}
+
+// WithHTTPMetrics counts and times every request of the public handler by
+// method, route pattern and status, as govue's `http_*` metrics. The API's own
+// `qarr_api_*` metrics stay: each request is counted once in each family under
+// a different name, so no series is counted twice. A nil value counts nothing.
+func WithHTTPMetrics(h *metrics.HTTP) Option {
+	return func(o *options) { o.http = h }
 }
 
 // WithMCP mounts the MCP endpoint, see internal/mcpserver. It sits under /api/

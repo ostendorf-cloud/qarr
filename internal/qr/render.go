@@ -51,6 +51,8 @@ type Result struct {
 	// Adjusted says what the repair changed. Empty when the first try read
 	// back.
 	Adjusted []string
+	// Kind is the kind of the configuration the code was drawn from.
+	Kind string
 
 	size   int
 	dark   []bool
@@ -140,7 +142,7 @@ func Render(cfg Config) (*Result, error) {
 		if err != nil {
 			return nil, err
 		}
-		r := &Result{Level: level, size: size, dark: dark, style: style, fg: fg, bg: bg, Adjusted: adjusted}
+		r := &Result{Level: level, Kind: cfg.Kind, size: size, dark: dark, style: style, fg: fg, bg: bg, Adjusted: adjusted}
 		r.Image = r.paint()
 		if r.decodes(cfg.Text) {
 			return r, nil

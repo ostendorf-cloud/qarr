@@ -20,6 +20,7 @@ import (
 	"github.com/ostendorf-cloud/govue/mcpauth"
 	"github.com/ostendorf-cloud/govue/ratelimit"
 	"github.com/ostendorf-cloud/qarr/internal/api"
+	"github.com/ostendorf-cloud/qarr/internal/qr"
 )
 
 const (
@@ -58,6 +59,11 @@ type Options struct {
 	Logger *slog.Logger
 	// Recorder is the audit. Nil is a LogRecorder on Logger.
 	Recorder mcpauth.Recorder
+	// Codes counts the codes the tools make and the requests they refuse. Nil
+	// counts nothing. See qr.NewMetrics.
+	Codes qr.Recorder
+	// Calls counts every tool call. Nil counts nothing. See NewMetrics.
+	Calls CallRecorder
 	// Version is what the server reports as its own. Empty is "dev".
 	Version string
 	// Now is the clock of the token expiry and of an appointment's time stamp.
@@ -71,6 +77,8 @@ type Server struct {
 	handler  http.Handler
 	recorder mcpauth.Recorder
 	logger   *slog.Logger
+	codes    qr.Recorder
+	calls    CallRecorder
 	schemas  *mcp.SchemaCache
 	version  string
 	now      func() time.Time
@@ -91,6 +99,8 @@ func New(opts Options) (*Server, error) {
 	s := &Server{
 		recorder: opts.Recorder,
 		logger:   opts.Logger,
+		codes:    opts.Codes,
+		calls:    opts.Calls,
 		schemas:  mcp.NewSchemaCache(),
 		version:  opts.Version,
 		now:      opts.Now,
@@ -107,6 +117,12 @@ func New(opts Options) (*Server, error) {
 			return nil, fmt.Errorf("mcpserver: %w", ErrAuditDisabled)
 		}
 		s.recorder = LogRecorder{Logger: opts.Logger}
+	}
+	if s.codes == nil {
+		s.codes = qr.Nop{}
+	}
+	if s.calls == nil {
+		s.calls = nopCalls{}
 	}
 	if s.version == "" {
 		s.version = "dev"

@@ -73,6 +73,9 @@ type Style struct {
 type Config struct {
 	Text  string
 	Style Style
+	// Kind is the guided kind the text was built from, or KindFree. It labels
+	// a metric and changes nothing about the drawing.
+	Kind string
 	// MaxLevel is the highest error correction level a repair may reach.
 	// Empty means H. A SEPA code is held at M, as on the page.
 	MaxLevel Level
@@ -102,7 +105,7 @@ func ParseAt(data []byte, now time.Time) (Config, error) {
 	if err := json.Unmarshal(raw["v"], &version); err != nil || version != Version {
 		return Config{}, ErrVersion
 	}
-	cfg := Config{Style: DefaultStyle()}
+	cfg := Config{Style: DefaultStyle(), Kind: KindFree}
 	// A guided kind builds its own text and the page then ignores any text
 	// beside it. Any other kind is read as free text.
 	kind, _ := stringOf(raw["kind"])
@@ -112,6 +115,7 @@ func ParseAt(data []byte, now time.Time) (Config, error) {
 			return Config{}, err
 		}
 		cfg.Text = text
+		cfg.Kind = kind
 		if kind == string(guided.SEPA) {
 			cfg.MaxLevel = "M"
 		}

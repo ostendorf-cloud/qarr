@@ -24,6 +24,7 @@ import (
 	"github.com/ostendorf-cloud/qarr/internal/config"
 	"github.com/ostendorf-cloud/qarr/internal/logos"
 	"github.com/ostendorf-cloud/qarr/internal/mcpserver"
+	"github.com/ostendorf-cloud/qarr/internal/qr"
 	"github.com/ostendorf-cloud/qarr/internal/webapp"
 )
 
@@ -84,7 +85,11 @@ func run() error {
 	// every request, and api.New says so in one log line. The page never
 	// calls the API, so it is unaffected.
 	keys := cfg.APIKeys
+	// One set of code counters serves both surfaces. The surface label tells
+	// them apart.
+	codes := qr.NewMetrics(metricsRegistry)
 	surface, err := api.New(api.Options{
+		Codes:          codes,
 		Keys:           keys,
 		Limiter:        api.NewLimiter(keys),
 		FailureLimiter: api.NewFailureLimiter(),
@@ -103,12 +108,15 @@ func run() error {
 		Origins:  cfg.MCPOrigins,
 		ClientIP: clientip.NewResolver(cfg.TrustedProxies),
 		Logger:   logger,
+		Codes:    codes,
+		Calls:    mcpserver.NewMetrics(metricsRegistry),
 	})
 	if err != nil {
 		return fmt.Errorf("qarr: %w", err)
 	}
 
-	handler, err := webapp.Handler(dist, cfg.SiteURL, cfg.Operator, logger, views, presets, webapp.WithAPI(surface), webapp.WithMCP(mcp))
+	handler, err := webapp.Handler(dist, cfg.SiteURL, cfg.Operator, logger, views, presets,
+		webapp.WithAPI(surface), webapp.WithMCP(mcp), webapp.WithHTTPMetrics(metrics.NewHTTP(metricsRegistry)))
 	if err != nil {
 		return fmt.Errorf("qarr: %w", err)
 	}

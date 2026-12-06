@@ -64,58 +64,59 @@ func TestParse(t *testing.T) {
 		{
 			name:  "full configuration",
 			input: `{"v":1,"text":"hello","style":{"shape":"round","foreground":"#112233","background":"#ffeedd"}}`,
-			want:  Config{Text: "hello", Style: Style{Shape: ShapeRound, Foreground: "#112233", Background: "#ffeedd"}},
+			want:  Config{Text: "hello", Kind: KindFree, Style: Style{Shape: ShapeRound, Foreground: "#112233", Background: "#ffeedd"}},
 		},
 		{
 			name:  "style left out falls back to the default",
 			input: `{"v":1,"text":"hello"}`,
-			want:  Config{Text: "hello", Style: DefaultStyle()},
+			want:  Config{Text: "hello", Kind: KindFree, Style: DefaultStyle()},
 		},
 		{
 			name:  "unknown shape falls back, other fields stay",
 			input: `{"v":1,"text":"hello","style":{"shape":"hexagon","foreground":"#112233"}}`,
-			want:  Config{Text: "hello", Style: Style{Shape: ShapeSquare, Foreground: "#112233", Background: "#ffffff"}},
+			want:  Config{Text: "hello", Kind: KindFree, Style: Style{Shape: ShapeSquare, Foreground: "#112233", Background: "#ffffff"}},
 		},
 		{
 			name:  "wrong typed field falls back",
 			input: `{"v":1,"text":"hello","style":{"foreground":7}}`,
-			want:  Config{Text: "hello", Style: DefaultStyle()},
+			want:  Config{Text: "hello", Kind: KindFree, Style: DefaultStyle()},
 		},
 		{
 			name:  "empty background means transparent",
 			input: `{"v":1,"text":"hello","style":{"background":""}}`,
-			want:  Config{Text: "hello", Style: Style{Shape: ShapeSquare, Foreground: "#000000"}},
+			want:  Config{Text: "hello", Kind: KindFree, Style: Style{Shape: ShapeSquare, Foreground: "#000000"}},
 		},
 		{
 			name:  "an unknown kind is read as free text, as the page does",
 			input: `{"v":1,"kind":"poem","text":"hello"}`,
-			want:  Config{Text: "hello", Style: DefaultStyle()},
+			want:  Config{Text: "hello", Kind: KindFree, Style: DefaultStyle()},
 		},
 		{
 			name:  "a guided kind builds its text from its fields",
 			input: `{"v":1,"kind":"wifi","fields":{"ssid":"Home","security":"WPA","password":"secret123"}}`,
-			want:  Config{Text: "WIFI:T:WPA;S:Home;P:secret123;;", Style: DefaultStyle()},
+			want:  Config{Text: "WIFI:T:WPA;S:Home;P:secret123;;", Kind: "wifi", Style: DefaultStyle()},
 		},
 		{
 			name:  "a guided kind beside a text ignores the text, as the page does",
 			input: `{"v":1,"kind":"tel","text":"other","fields":{"number":"+49 (0) 151 123456"}}`,
-			want:  Config{Text: "tel:+49151123456", Style: DefaultStyle()},
+			want:  Config{Text: "tel:+49151123456", Kind: "tel", Style: DefaultStyle()},
 		},
 		{
 			name:  "a guided kind keeps its style",
 			input: `{"v":1,"kind":"tel","fields":{"number":"123"},"style":{"shape":"round","foreground":"#112233"}}`,
-			want:  Config{Text: "tel:123", Style: Style{Shape: ShapeRound, Foreground: "#112233", Background: "#ffffff"}},
+			want:  Config{Text: "tel:123", Kind: "tel", Style: Style{Shape: ShapeRound, Foreground: "#112233", Background: "#ffffff"}},
 		},
 		{
 			name:  "a field of another type or an unknown field is as if left out",
 			input: `{"v":1,"kind":"wifi","fields":{"ssid":"Home","security":"nopass","password":5,"extra":"x"}}`,
-			want:  Config{Text: "WIFI:T:nopass;S:Home;;", Style: DefaultStyle()},
+			want:  Config{Text: "WIFI:T:nopass;S:Home;;", Kind: "wifi", Style: DefaultStyle()},
 		},
 		{
 			name:  "a SEPA code is held at level M",
 			input: `{"v":1,"kind":"sepa","fields":{"name":"Max","iban":"DE89 3704 0044 0532 0130 00"}}`,
 			want: Config{
 				Text:     "BCD\n002\n1\nSCT\n\nMax\nDE89370400440532013000",
+				Kind:     "sepa",
 				Style:    DefaultStyle(),
 				MaxLevel: "M",
 			},
@@ -126,6 +127,7 @@ func TestParse(t *testing.T) {
 			want: Config{
 				Text: "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//qarr//EN\r\nBEGIN:VEVENT\r\nUID:4a9e7c12@qarr\r\n" +
 					"DTSTAMP:20261119T100000Z\r\nDTSTART:20261201T090000\r\nSUMMARY:Call\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+				Kind:  "event",
 				Style: DefaultStyle(),
 			},
 		},

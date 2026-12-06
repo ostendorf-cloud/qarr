@@ -93,6 +93,71 @@ func TestHandler_ServesTheAPIBehindItsKeyAndCountsNoView(t *testing.T) {
 	}
 }
 
+// TestHandler_HTTPMetricsDoNotCountTheAPITwice fails when a request lands more
+// than once in a family, or when the route is the raw path. The route is the
+// pattern of the mux, so a path never becomes a label value.
+func TestHandler_HTTPMetricsDoNotCountTheAPITwice(t *testing.T) {
+	t.Parallel()
+
+	raw := make([]byte, 32)
+	if _, err := rand.Read(raw); err != nil {
+		t.Fatal(err)
+	}
+	key := hex.EncodeToString(raw)
+	keys, err := api.NewKeys([]string{api.Digest(key)})
+	if err != nil {
+		t.Fatalf("NewKeys: %v", err)
+	}
+	registry := metrics.NewRegistry()
+	surface, err := api.New(api.Options{Keys: keys, Registry: registry, Logger: testLogger()})
+	if err != nil {
+		t.Fatalf("api.New: %v", err)
+	}
+	h, err := webapp.Handler(siteFS(), &url.URL{Scheme: "https", Host: "qarr.test"}, fixtureOperator, testLogger(), nil, nil,
+		webapp.WithAPI(surface), webapp.WithHTTPMetrics(metrics.NewHTTP(registry)))
+	if err != nil {
+		t.Fatalf("Handler: %v", err)
+	}
+
+	post(t, h, key)
+	post(t, h, key)
+	post(t, h, "")
+	visit(t, h, "/de/", nil)
+
+	families, err := registry.Gather()
+	if err != nil {
+		t.Fatalf("Gather: %v", err)
+	}
+	got := map[string]float64{}
+	for _, family := range families {
+		if family.GetName() != "http_requests_total" && family.GetName() != "qarr_api_requests_total" {
+			continue
+		}
+		for _, m := range family.GetMetric() {
+			key := family.GetName()
+			for _, l := range m.GetLabel() {
+				key += " " + l.GetName() + "=" + l.GetValue()
+			}
+			got[key] = m.GetCounter().GetValue()
+		}
+	}
+	want := map[string]float64{
+		"http_requests_total method=POST route=/api/v1/codes status=200": 2,
+		"http_requests_total method=POST route=/api/v1/codes status=401": 1,
+		"http_requests_total method=GET route=GET /de/{$} status=200":    1,
+		"qarr_api_requests_total status=200":                             2,
+		"qarr_api_requests_total status=401":                             1,
+	}
+	if len(got) != len(want) {
+		t.Fatalf("series = %v, want %v", got, want)
+	}
+	for k, v := range want {
+		if got[k] != v {
+			t.Errorf("%s = %v, want %v", k, got[k], v)
+		}
+	}
+}
+
 func TestHandler_WithoutTheAPIItsPrefixIsNotFound(t *testing.T) {
 	t.Parallel()
 
