@@ -39,7 +39,7 @@ func presetHandler(t *testing.T, fake *fakeUmami) (http.Handler, *analytics.Clie
 	if err != nil {
 		t.Fatalf("NewViews: %v", err)
 	}
-	h, err := webapp.Handler(siteFS(), siteURL, testLogger(), views, presets)
+	h, err := webapp.Handler(siteFS(), siteURL, fixtureOperator, testLogger(), views, presets)
 	if err != nil {
 		t.Fatalf("Handler: %v", err)
 	}

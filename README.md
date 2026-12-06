@@ -25,6 +25,8 @@ and metrics on a second, administrative listener, never on the public one.
 
 | Variable | Purpose | Default |
 | --- | --- | --- |
+| `OPERATOR_NAME`, `OPERATOR_STREET`, `OPERATOR_POSTAL_CODE`, `OPERATOR_CITY`, `OPERATOR_EMAIL` | Who runs the instance, named in the imprint and the privacy page. Required: the server refuses to start while one is missing, empty or a placeholder. See "Legal pages" | none |
+| `OPERATOR_COUNTRY`, `OPERATOR_PHONE`, `OPERATOR_REPRESENTATIVE`, `OPERATOR_REGISTER`, `OPERATOR_VAT_ID`, `OPERATOR_CONTENT_RESPONSIBLE`, `OPERATOR_DATA_PROTECTION` | Optional operator facts. An empty value leaves its line out of the pages | unset |
 | `ADDR` | Address the public HTTP server listens on | `:8080` |
 | `ADMIN_ADDR` | Address govue's admin listener listens on: `/healthz`, `/readyz` and `/metrics` | `:8081` |
 | `LOG_LEVEL` | `debug`, `info`, `warn` or `error` | `info` |
@@ -205,6 +207,10 @@ the start.
 - `/` redirects to the start page of the visitor's language.
 - The texts are `web/src/pages/ImprintPage.vue` and `PrivacyPage.vue`. The sitemap origin is
   `ORIGIN` in `web/src/entry-prerender.ts`.
+- The operator named on both pages comes from the `OPERATOR_*` variables, never from the source.
+  The server writes them into every page when it starts. It stops with the name of the variable,
+  never its value, when a required one is missing, empty or a placeholder such as `[Name]` or
+  `TODO`. Each value has at most 300 characters. The values are public text, not secrets.
 
 ## Container
 
@@ -213,7 +219,8 @@ docker compose up --build
 ```
 
 Builds the multi-stage `Dockerfile` (frontend, static Go binary, then a minimal non-root
-runtime stage with no shell) and serves the app at `http://localhost:8080`.
+runtime stage with no shell) and serves the app at `http://localhost:8080`. Copy `.env.example`
+to `.env` first and fill the five required `OPERATOR_*` values, or compose stops.
 The published image is one manifest list for `linux/amd64` and `linux/arm64`.
 `docker-compose.yaml` is for local development only; see `charts/qarr/README.md` for a cluster
 installation.

@@ -53,7 +53,7 @@ func mcpHandler(t *testing.T, fake *fakeUmami) (http.Handler, string, *analytics
 	if err != nil {
 		t.Fatalf("NewViews: %v", err)
 	}
-	h, err := webapp.Handler(siteFS(), siteURL, testLogger(), views, nil, webapp.WithMCP(server))
+	h, err := webapp.Handler(siteFS(), siteURL, fixtureOperator, testLogger(), views, nil, webapp.WithMCP(server))
 	if err != nil {
 		t.Fatalf("Handler: %v", err)
 	}

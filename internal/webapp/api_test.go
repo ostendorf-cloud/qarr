@@ -47,7 +47,7 @@ func apiHandler(t *testing.T, fake *fakeUmami) (http.Handler, string, *analytics
 	if err != nil {
 		t.Fatalf("NewViews: %v", err)
 	}
-	h, err := webapp.Handler(siteFS(), siteURL, testLogger(), views, nil, webapp.WithAPI(surface))
+	h, err := webapp.Handler(siteFS(), siteURL, fixtureOperator, testLogger(), views, nil, webapp.WithAPI(surface))
 	if err != nil {
 		t.Fatalf("Handler: %v", err)
 	}

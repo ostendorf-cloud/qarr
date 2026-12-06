@@ -4,6 +4,14 @@
 
 import { GovueFooter, GovueLegalPage, legalPath, useLanguage } from '@ostendorf-cloud/govue'
 
+import { readOperator } from '../operator'
+import OperatorAddress from './OperatorAddress.vue'
+import OperatorContact from './OperatorContact.vue'
+
+// The controller is no part of this file: the deployment supplies it and the
+// server writes it into the page, see operator.ts. The prerender has no
+// operator, so the controller block renders in the browser.
+//
 // The privacy statement of qarr, in the govue page shell. The structure and
 // the wording follow the ostendorf.tech privacy statement, which the owner
 // declared the template of all his sites. A passage stays where qarr does the
@@ -17,6 +25,7 @@ import { GovueFooter, GovueLegalPage, legalPath, useLanguage } from '@ostendorf-
 // languages say the same.
 
 const { locale } = useLanguage()
+const operator = readOperator()
 </script>
 
 <template>
@@ -160,19 +169,11 @@ const { locale } = useLanguage()
             Hinweis zur verantwortlichen Stelle
           </h3>
           <p>Die verantwortliche Stelle für die Datenverarbeitung auf dieser Website ist:</p>
-          <p>
-            Simon Ostendorf<br />
-            Frankenstr. 8<br />
-            52070 Aachen
-          </p>
-          <p>
-            Telefon:
-            <a class="text-accent-text hover:underline" href="tel:+4915730971784"
-              >+49 1573 0971784</a
-            ><br />
-            E-Mail:
-            <a class="text-accent-text hover:underline" href="mailto:info@qarr.de">info@qarr.de</a>
-          </p>
+          <template v-if="operator">
+            <OperatorAddress :operator="operator" />
+            <OperatorContact :operator="operator" locale="de" />
+            <p v-if="operator.dataProtection">Datenschutz: {{ operator.dataProtection }}</p>
+          </template>
           <p>
             Verantwortliche Stelle ist die natürliche oder juristische Person, die allein oder
             gemeinsam mit anderen über die Zwecke und Mittel der Verarbeitung von personenbezogenen
@@ -740,19 +741,11 @@ const { locale } = useLanguage()
         <div class="flex flex-col gap-3">
           <h3 id="responsible" class="text-lg font-semibold">Information about the controller</h3>
           <p>The controller responsible for data processing on this website is:</p>
-          <p>
-            Simon Ostendorf<br />
-            Frankenstr. 8<br />
-            52070 Aachen, Germany
-          </p>
-          <p>
-            Phone:
-            <a class="text-accent-text hover:underline" href="tel:+4915730971784"
-              >+49 1573 0971784</a
-            ><br />
-            Email:
-            <a class="text-accent-text hover:underline" href="mailto:info@qarr.de">info@qarr.de</a>
-          </p>
+          <template v-if="operator">
+            <OperatorAddress :operator="operator" />
+            <OperatorContact :operator="operator" locale="en" />
+            <p v-if="operator.dataProtection">Data protection: {{ operator.dataProtection }}</p>
+          </template>
           <p>
             The controller is the natural or legal person who alone, or jointly with others,
             determines the purposes and means of the processing of personal data (such as names,

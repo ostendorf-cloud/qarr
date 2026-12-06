@@ -38,13 +38,13 @@ func TestEncode_vcard(t *testing.T) {
 		{name: "a family name alone", fields: fields("family", "Schmidt"), want: card("N:Schmidt;;;;", "FN:Schmidt")},
 		{
 			name:   "the address is one value, each part escaped on its own",
-			fields: fields("family", "X", "street", "Main St; 1", "postal", "52070", "city", "Aachen", "country", "DE"),
-			want:   card("N:X;;;;", "FN:X", `ADR;TYPE=WORK:;;Main St\; 1;Aachen;;52070;DE`),
+			fields: fields("family", "X", "street", "Main St; 1", "postal", "12345", "city", "Exampletown", "country", "DE"),
+			want:   card("N:X;;;;", "FN:X", `ADR;TYPE=WORK:;;Main St\; 1;Exampletown;;12345;DE`),
 		},
 		{
 			name:   "an address of one part",
-			fields: fields("family", "X", "city", "Aachen"),
-			want:   card("N:X;;;;", "FN:X", "ADR;TYPE=WORK:;;;Aachen;;;"),
+			fields: fields("family", "X", "city", "Exampletown"),
+			want:   card("N:X;;;;", "FN:X", "ADR;TYPE=WORK:;;;Exampletown;;;"),
 		},
 		{
 			name:   "a Windows line break in the note is one line break",

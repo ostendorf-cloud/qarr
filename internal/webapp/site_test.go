@@ -34,31 +34,28 @@ var allLocs = []string{
 }
 
 // siteFS is a stand-in for the prerendered dist: the pages and the sitemap
-// the build writes, plus an asset.
+// the build writes, plus an asset. Every HTML file carries the operator
+// placeholder, as every file made from web/index.html does.
 func siteFS() fstest.MapFS {
 	return fstest.MapFS{
-		"index.html":              {Data: []byte("<!doctype html><title>template</title>")},
+		"index.html":              {Data: []byte("<!doctype html><title>template</title>" + placeholderTag)},
 		"sitemap.xml":             {Data: []byte(sitemapOf(allLocs...))},
-		"de/index.html":           {Data: []byte("page de home")},
-		"en/index.html":           {Data: []byte("page en home")},
-		"de/imprint/index.html":   {Data: []byte("page de imprint")},
-		"en/imprint/index.html":   {Data: []byte("page en imprint")},
-		"de/privacy/index.html":   {Data: []byte("page de privacy")},
-		"en/privacy/index.html":   {Data: []byte("page en privacy")},
+		"de/index.html":           {Data: []byte("page de home" + placeholderTag)},
+		"en/index.html":           {Data: []byte("page en home" + placeholderTag)},
+		"de/imprint/index.html":   {Data: []byte("page de imprint" + placeholderTag)},
+		"en/imprint/index.html":   {Data: []byte("page en imprint" + placeholderTag)},
+		"de/privacy/index.html":   {Data: []byte("page de privacy" + placeholderTag)},
+		"en/privacy/index.html":   {Data: []byte("page en privacy" + placeholderTag)},
 		"assets/app.js":           {Data: []byte("console.log(2)")},
-		"de/secret/index.html":    {Data: []byte("not in the sitemap")},
-		"de/imprint/other.html":   {Data: []byte("other")},
+		"de/secret/index.html":    {Data: []byte("not in the sitemap" + placeholderTag)},
+		"de/imprint/other.html":   {Data: []byte("other" + placeholderTag)},
 		"assets/nested/file.json": {Data: []byte("{}")},
 	}
 }
 
 func newHandler(t *testing.T, dist fs.FS) http.Handler {
 	t.Helper()
-	h, err := webapp.Handler(dist, &url.URL{Scheme: "https", Host: "qarr.test"}, testLogger(), nil, nil)
-	if err != nil {
-		t.Fatalf("Handler: %v", err)
-	}
-	return h
+	return handlerFor(t, dist, fixtureOperator)
 }
 
 // TestHandler_ReplacesTheBakedInOriginBySiteURL proves the canonical and
@@ -71,16 +68,17 @@ func TestHandler_ReplacesTheBakedInOriginBySiteURL(t *testing.T) {
 	dist := siteFS()
 	dist["sitemap.xml"] = &fstest.MapFile{Data: []byte(sitemapOf(
 		built+"/de/", built+"/en/", built+"/de/imprint", built+"/en/imprint", built+"/de/privacy", built+"/en/privacy"))}
-	dist["de/index.html"] = &fstest.MapFile{Data: []byte(page)}
+	dist["de/index.html"] = &fstest.MapFile{Data: []byte(page + placeholderTag)}
+	served := page + injectedTag(t, fixtureOperator)
 
 	site := &url.URL{Scheme: "https", Host: "staging.example.test:8443"}
-	h, err := webapp.Handler(dist, site, testLogger(), nil, nil)
+	h, err := webapp.Handler(dist, site, fixtureOperator, testLogger(), nil, nil)
 	if err != nil {
 		t.Fatalf("Handler: %v", err)
 	}
 
 	body := get(t, h, "/de/", nil).Body.String()
-	want := `<link rel="canonical" href="https://staging.example.test:8443/de/"><link rel="alternate" hreflang="en" href="https://staging.example.test:8443/en/">`
+	want := `<link rel="canonical" href="https://staging.example.test:8443/de/"><link rel="alternate" hreflang="en" href="https://staging.example.test:8443/en/">` + injectedTag(t, fixtureOperator)
 	if body != want {
 		t.Errorf("page = %q, want %q", body, want)
 	}
@@ -90,11 +88,11 @@ func TestHandler_ReplacesTheBakedInOriginBySiteURL(t *testing.T) {
 	}
 
 	// The default origin leaves the files as built.
-	h, err = webapp.Handler(dist, &url.URL{Scheme: "https", Host: "qarr.de"}, testLogger(), nil, nil)
+	h, err = webapp.Handler(dist, &url.URL{Scheme: "https", Host: "qarr.de"}, fixtureOperator, testLogger(), nil, nil)
 	if err != nil {
 		t.Fatalf("Handler: %v", err)
 	}
-	if got := get(t, h, "/de/", nil).Body.String(); got != page {
+	if got := get(t, h, "/de/", nil).Body.String(); got != served {
 		t.Errorf("page with the default origin = %q, want it unchanged", got)
 	}
 }
@@ -114,13 +112,14 @@ func TestHandler_ServesEveryPageOfTheSitemapAtItsExactPath(t *testing.T) {
 	t.Parallel()
 
 	h := newHandler(t, siteFS())
+	tag := injectedTag(t, fixtureOperator)
 	cases := map[string]string{
-		"/de/":           "page de home",
-		"/en/":           "page en home",
-		"/de/imprint":    "page de imprint",
-		"/en/imprint":    "page en imprint",
-		"/de/privacy":    "page de privacy",
-		"/en/privacy":    "page en privacy",
+		"/de/":           "page de home" + tag,
+		"/en/":           "page en home" + tag,
+		"/de/imprint":    "page de imprint" + tag,
+		"/en/imprint":    "page en imprint" + tag,
+		"/de/privacy":    "page de privacy" + tag,
+		"/en/privacy":    "page en privacy" + tag,
 		"/assets/app.js": "console.log(2)",
 	}
 	for path, want := range cases {
@@ -285,7 +284,7 @@ func TestHandler_FailsWhenTheSiteIsIncomplete(t *testing.T) {
 		"a duplicate loc":           withSitemap(append(append([]string{}, allLocs...), allLocs[0])...),
 	}
 	for name, dist := range cases {
-		if _, err := webapp.Handler(dist, &url.URL{Scheme: "https", Host: "qarr.test"}, testLogger(), nil, nil); err == nil {
+		if _, err := webapp.Handler(dist, &url.URL{Scheme: "https", Host: "qarr.test"}, fixtureOperator, testLogger(), nil, nil); err == nil {
 			t.Errorf("%s: Handler returned no error", name)
 		}
 	}

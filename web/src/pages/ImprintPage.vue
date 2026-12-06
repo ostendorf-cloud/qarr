@@ -4,12 +4,19 @@
 
 import { GovueFooter, GovueLegalPage, legalPath, useLanguage } from '@ostendorf-cloud/govue'
 
+import { readOperator } from '../operator'
+import OperatorAddress from './OperatorAddress.vue'
+import OperatorContact from './OperatorContact.vue'
+
 // The imprint of qarr, in the govue page shell. Its sections and wording follow
 // the ostendorf.tech imprint, which the owner declared the template of all his
-// sites. The operator facts are the ones the owner confirmed for all of his
-// sites. The contact address info@qarr.de is the owner's to confirm.
+// sites. The operator is no part of this file: the deployment supplies it and
+// the server writes it into the page, see operator.ts. The prerender has no
+// operator, so the sections that name one render in the browser. A value the
+// deployment leaves out leaves its line or section out.
 
 const { locale } = useLanguage()
+const operator = readOperator()
 </script>
 
 <template>
@@ -17,38 +24,31 @@ const { locale } = useLanguage()
     <div v-if="locale === 'de'" class="flex flex-col gap-6 text-text">
       <p class="text-text-muted">Rechtlich verbindlich ist die deutsche Fassung.</p>
 
-      <section class="flex flex-col gap-3">
-        <p>
-          Simon Ostendorf<br />
-          Frankenstr. 8<br />
-          52070 Aachen
-        </p>
-      </section>
+      <template v-if="operator">
+        <section class="flex flex-col gap-3">
+          <OperatorAddress :operator="operator" />
+          <p v-if="operator.representative">Vertreten durch: {{ operator.representative }}</p>
+          <p v-if="operator.register">Registereintrag: {{ operator.register }}</p>
+        </section>
 
-      <section class="flex flex-col gap-3">
-        <h2 class="text-xl font-semibold">Kontakt</h2>
-        <p>
-          Telefon:
-          <a class="text-accent-text hover:underline" href="tel:+4915730971784">+49 1573 0971784</a
-          ><br />
-          E-Mail:
-          <a class="text-accent-text hover:underline" href="mailto:info@qarr.de">info@qarr.de</a>
-        </p>
-      </section>
+        <section class="flex flex-col gap-3">
+          <h2 class="text-xl font-semibold">Kontakt</h2>
+          <OperatorContact :operator="operator" locale="de" />
+        </section>
 
-      <section class="flex flex-col gap-3">
-        <h2 class="text-xl font-semibold">Umsatzsteuer-ID</h2>
-        <p>Umsatzsteuer-Identifikationsnummer gemäß §27a Umsatzsteuergesetz: DE362164357</p>
-      </section>
+        <section v-if="operator.vatId" class="flex flex-col gap-3">
+          <h2 class="text-xl font-semibold">Umsatzsteuer-ID</h2>
+          <p>
+            Umsatzsteuer-Identifikationsnummer gemäß §27a Umsatzsteuergesetz: {{ operator.vatId }}
+          </p>
+        </section>
 
-      <section class="flex flex-col gap-3">
-        <h2 class="text-xl font-semibold">Redaktionell verantwortlich nach § 18 Abs. 2 MStV</h2>
-        <p>
-          Simon Ostendorf<br />
-          Frankenstr. 8<br />
-          52070 Aachen
-        </p>
-      </section>
+        <section class="flex flex-col gap-3">
+          <h2 class="text-xl font-semibold">Redaktionell verantwortlich nach § 18 Abs. 2 MStV</h2>
+          <p v-if="operator.contentResponsible">{{ operator.contentResponsible }}</p>
+          <OperatorAddress v-else :operator="operator" />
+        </section>
+      </template>
     </div>
 
     <div v-else class="flex flex-col gap-6 text-text">
@@ -64,40 +64,33 @@ const { locale } = useLanguage()
         >
       </p>
 
-      <section class="flex flex-col gap-3">
-        <p>
-          Simon Ostendorf<br />
-          Frankenstr. 8<br />
-          52070 Aachen, Germany
-        </p>
-      </section>
+      <template v-if="operator">
+        <section class="flex flex-col gap-3">
+          <OperatorAddress :operator="operator" />
+          <p v-if="operator.representative">Represented by: {{ operator.representative }}</p>
+          <p v-if="operator.register">Register entry: {{ operator.register }}</p>
+        </section>
 
-      <section class="flex flex-col gap-3">
-        <h2 class="text-xl font-semibold">Contact</h2>
-        <p>
-          Phone:
-          <a class="text-accent-text hover:underline" href="tel:+4915730971784">+49 1573 0971784</a
-          ><br />
-          Email:
-          <a class="text-accent-text hover:underline" href="mailto:info@qarr.de">info@qarr.de</a>
-        </p>
-      </section>
+        <section class="flex flex-col gap-3">
+          <h2 class="text-xl font-semibold">Contact</h2>
+          <OperatorContact :operator="operator" locale="en" />
+        </section>
 
-      <section class="flex flex-col gap-3">
-        <h2 class="text-xl font-semibold">VAT ID</h2>
-        <p>VAT identification number per Section 27a of the German VAT Act: DE362164357</p>
-      </section>
+        <section v-if="operator.vatId" class="flex flex-col gap-3">
+          <h2 class="text-xl font-semibold">VAT ID</h2>
+          <p>
+            VAT identification number per Section 27a of the German VAT Act: {{ operator.vatId }}
+          </p>
+        </section>
 
-      <section class="flex flex-col gap-3">
-        <h2 class="text-xl font-semibold">
-          Editorially responsible under Section 18(2) of the German Interstate Media Treaty (MStV)
-        </h2>
-        <p>
-          Simon Ostendorf<br />
-          Frankenstr. 8<br />
-          52070 Aachen, Germany
-        </p>
-      </section>
+        <section class="flex flex-col gap-3">
+          <h2 class="text-xl font-semibold">
+            Editorially responsible under Section 18(2) of the German Interstate Media Treaty (MStV)
+          </h2>
+          <p v-if="operator.contentResponsible">{{ operator.contentResponsible }}</p>
+          <OperatorAddress v-else :operator="operator" />
+        </section>
+      </template>
     </div>
   </GovueLegalPage>
   <GovueFooter :legal="['imprint', 'privacy']" />

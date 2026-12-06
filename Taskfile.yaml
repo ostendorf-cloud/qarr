@@ -90,13 +90,13 @@ tasks:
     desc: Helm chart lint
     deps: [helm:deps]
     cmds:
-      - helm lint charts/qarr
+      - helm lint charts/qarr --values charts/qarr/ci/values.yaml
 
   validate:kubeconform:
     desc: Schema validation of the rendered Helm chart
     deps: [helm:deps]
     cmds:
-      - helm template charts/qarr | kubeconform -strict -summary
+      - helm template charts/qarr --values charts/qarr/ci/values.yaml | kubeconform -strict -summary
 
   # helm-unittest is a Helm plugin, and helm only finds a plugin inside HELM_PLUGINS.
   # The mise entry's postinstall copies it into helm's own plugin directory, but that

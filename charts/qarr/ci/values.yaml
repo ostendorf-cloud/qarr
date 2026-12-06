@@ -1,0 +1,9 @@
+# The values a render needs beyond the defaults: the operator, which the chart
+# leaves empty on purpose. Used by helm lint, kubeconform and the unit tests.
+# An invented person on the reserved example.test domain, never a real one.
+operator:
+  name: Erika Mustermann
+  street: Musterstrasse 12
+  postalCode: "10115"
+  city: Berlin
+  email: operator@example.test

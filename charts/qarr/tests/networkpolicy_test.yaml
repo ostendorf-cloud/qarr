@@ -1,4 +1,6 @@
 suite: NetworkPolicy
+values:
+  - ../ci/values.yaml
 templates:
   - templates/networkpolicy.yaml
   - templates/deployment.yaml

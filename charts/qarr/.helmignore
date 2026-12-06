@@ -1,0 +1,3 @@
+# Patterns to ignore when building packages.
+# The values the checks render with, not part of the chart.
+ci/
