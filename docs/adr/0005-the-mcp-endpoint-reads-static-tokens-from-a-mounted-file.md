@@ -36,8 +36,11 @@ mounts, implementing `mcpauth.Store` read only over that file.
   middleware of the SDK writes it, so a call the SDK refuses before a tool runs is recorded too.
 - A token the guard looked up and refused leaves one more line, through `mcpauth.Config.OnRefusal`.
   It has the action `token` and the outcome `refused:revoked` or `refused:expired`, and it names the
-  token. The hook does the same work for every reason: it hands the refusal to a bounded queue
-  without waiting, so its run time never tells a client which reason applied. A worker writes the
+  token. The hook does the same work for every reason except `blocked`: it hands the refusal to a
+  bounded queue without waiting, so its run time never tells a client which reason applied. A
+  refusal with the reason `blocked` is not queued, only counted, and the worker reports the count
+  in one warning line. The guard decides `blocked` before any lookup, so the check leaks nothing
+  about a token. The owner decided this on 2026-12-06. A worker writes the
   line from the queue. It drops a refusal with an empty token id there, not in the hook. That
   covers an unknown secret, because there is no token to name, and any later refusal that skips
   the lookup. Without that filter a client with no token could fill the log, one line per request.
@@ -72,8 +75,9 @@ mounts, implementing `mcpauth.Store` read only over that file.
   from govue v0.15.0, and v0.16.0 keeps it. An address with an empty budget is answered `429`
   before the token is read, a correct token included, so the endpoint now behaves like the API
   gate. `TestEndpoint_emptyFailureBudget` pins it. A request refused that way reaches the
-  refusal hook with the reason `blocked` and no token id, and the worker drops it like an
-  unknown secret.
+  refusal hook with the reason `blocked` and no token id. The hook does not queue it, so a run
+  of blocked requests cannot push out a revoked or expired line. It only counts it and the worker
+  reports the count in one warning line. The owner decided this on 2026-12-06.
 - Negative: a bulk call costs one call of the 60 a minute budget of its token, so a token can make
   1200 codes a minute. The cap of 20 per call is what bounds the work.
 - Negative: the create tools carry the MCP read only hint, because they change nothing on a server,
@@ -82,7 +86,8 @@ mounts, implementing `mcpauth.Store` read only over that file.
 - Negative: the audit is a log line, so a log level above info drops it. The server refuses to
   start with tokens configured at such a level. A closed endpoint starts at any level.
 - Negative: the audit of a refused token is best effort. The queue holds 64 refusals. A full queue
-  drops the refusal and counts it, and the worker then logs one warning with the count. A slow
+  drops the refusal and counts it, and the worker then logs one warning with the count. A
+  `blocked` refusal is never queued, so it takes no slot. It has its own count and warning. A slow
   audit must not slow a request down. A call is refused when its line cannot be written, and a
   refused token is not held to that. A static file cannot mark a token revoked, so `revoked`
   only appears with a store that can. Today an expired token is the refusal that names a token.

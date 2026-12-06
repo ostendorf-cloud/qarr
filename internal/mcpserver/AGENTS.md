@@ -21,16 +21,20 @@ README section "MCP" for the contract. The guard is govue's `mcpauth`, the proto
 - `audit.go` is the `LogRecorder`: token name, tool and outcome (`ok`, `ok:<n>`, `denied`,
   `refused:<code>`). It never holds a token, a text or a client address. `New` refuses a logger
   that drops info while tokens exist. A closed endpoint starts at any level.
-- `refusal.go` audits a refused token. `onRefusal` is `mcpauth.Config.OnRefusal`. It queues every
-  refusal without waiting and does the same work for every reason, so it never gets faster or
-  slower for `unknown`. `drain` writes the line, and it drops a refusal with an empty `TokenID`
-  there. That covers `unknown` and any later reason that skips the lookup. Never filter by reason
-  or in the hook. The line has the action `token` and the outcome `refused:<reason>`, with the
-  message "mcp token refused". The queue holds 64, a full queue drops and counts. `Close` drains
-  the queue and `cmd/qarr` calls it at shutdown. A test calls it before it reads the recorder.
+- `refusal.go` audits a refused token. `onRefusal` is `mcpauth.Config.OnRefusal`. It skips the
+  reason `blocked` and only counts it (`Server.blocked`, one warning line from the worker, owner
+  decision of 2026-12-06). It queues every other refusal without waiting and does the same work for
+  them, so it never gets faster or slower for `unknown`. `drain` writes the line, and it drops a
+  refusal with an empty `TokenID` there. That covers `unknown` and any later reason that skips the
+  lookup. Never filter another reason or an empty `TokenID` in the hook. The line has the action
+  `token` and the outcome `refused:<reason>`, with the message "mcp token refused". The queue
+  holds 64, a full queue drops and counts. `Close` drains the queue and `cmd/qarr` calls it at
+  shutdown. A test calls it before it reads the recorder.
   The file store has no revoked state, so a test marks a token revoked in `newFixture`.
   `TestAudit_refusedToken` fails when the line of `revoked` or `expired` is removed.
-  `TestRefusalHook_sameWorkForEveryReason` fails when the hook filters in the request.
+  `TestRefusalHook_sameWorkForEveryReason` fails when the hook filters unknown, revoked or expired.
+  `TestRefusalHook_blockedIsCountedNotQueued` and `TestRefusalHook_blockedRunKeepsTheRevokedLine`
+  fail when the hook queues `blocked`.
   The ADR owns the exception of static tokens against the anonymous mode of govue.
 - An empty set refuses every call. The call limiter is `ratelimit.New(60, time.Minute, ...)`. A
   bulk call costs one call. `MaxCodes` (20) bounds the work. The budget counts requests, so a
@@ -48,9 +52,10 @@ README section "MCP" for the contract. The guard is govue's `mcpauth`, the proto
   address with an empty budget gets `429` whatever it sends, a correct token included, and costs
   no lookup. A failed token spends one unit after the lookup. The MCP budget is its own
   instance, the same size as the API's. A blocked request reaches `onRefusal` with the reason
-  `blocked` and no token id, and `drain` drops it. `TestEndpoint_emptyFailureBudget` fails when
-  a correct token passes from a blocked address. A test that needs many refusals sends each from
-  its own address, see `sendRefused`, or the first ten block the rest. See the ADR.
+  `blocked` and no token id, and the hook counts it without queueing it.
+  `TestEndpoint_emptyFailureBudget` fails when a correct token passes from a blocked address. A
+  test that needs many refusals sends each from its own address, see `sendRefused`, or the first
+  ten block the rest. See the ADR.
 - A test makes its token with `crypto/rand` and hashes it. A token literal in a test is wrong.
   Tests use a fake `mcpauth.Recorder`.
   `TestScopes`, `TestEndpoint_origin` and `TestAudit_everyCall` fail when the scope check, the

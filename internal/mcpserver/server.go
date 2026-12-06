@@ -86,6 +86,7 @@ type Server struct {
 	// The audit of refused tokens: the hook queues, drain writes.
 	refusals  chan mcpauth.Refusal
 	dropped   atomic.Uint64
+	blocked   atomic.Uint64
 	stop      chan struct{}
 	drained   chan struct{}
 	closeOnce sync.Once
