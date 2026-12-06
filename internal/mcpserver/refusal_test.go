@@ -212,6 +212,49 @@ func TestRefusalHook_blockedRunKeepsTheRevokedLine(t *testing.T) {
 	}
 }
 
+// TestRefusalHook_blockedCountIsReportedAtClose: blocked refusals with no
+// later refusal still leave their warning, with the count, when the worker
+// stops.
+// It fails when drain does not report the counts before it returns.
+func TestRefusalHook_blockedCountIsReportedAtClose(t *testing.T) {
+	t.Parallel()
+
+	const n = 5
+	var buf bytes.Buffer
+	f := newFixture(t, func(o *Options) {
+		o.Logger = slog.New(slog.NewJSONHandler(&buf, nil))
+	})
+	for range n {
+		if err := f.srv.onRefusal(nil, mcpauth.Refusal{Reason: mcpauth.ReasonBlocked}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Close waits for the worker, so the buffer is safe to read after it.
+	if err := f.srv.Close(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	var warns []map[string]any
+	for _, raw := range strings.Split(strings.TrimSpace(buf.String()), "\n") {
+		var m map[string]any
+		if err := json.Unmarshal([]byte(raw), &m); err != nil {
+			t.Fatalf("log line %q: %v", raw, err)
+		}
+		if m["level"] == "WARN" {
+			warns = append(warns, m)
+		}
+	}
+	if len(warns) != 1 {
+		t.Fatalf("%d warnings in %s, want 1", len(warns), buf.String())
+	}
+	if msg, _ := warns[0]["msg"].(string); !strings.Contains(msg, "blocked") || warns[0]["refusals"] != float64(n) {
+		t.Errorf("warning = %v, want the blocked one with refusals %d", warns[0], n)
+	}
+	if got := f.srv.blocked.Load(); got != 0 {
+		t.Errorf("blocked = %d after the report, want 0", got)
+	}
+}
+
 // TestRefusalHook_sameWorkForEveryReason: the hook queues every refusal that
 // can name a token or must cost the same as one: unknown, revoked and expired.
 // Only the drain filters those, so the hook is no faster or slower for one of

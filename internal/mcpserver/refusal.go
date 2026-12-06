@@ -49,10 +49,24 @@ func (s *Server) drain() {
 				case f := <-s.refusals:
 					s.recordRefusal(f)
 				default:
+					// Counts without a later refusal to carry them
+					// would stay unreported.
+					s.reportCounts()
 					return
 				}
 			}
 		}
+	}
+}
+
+// reportCounts logs one warning for each counter that is not zero and resets it.
+// The worker calls it before each refusal it writes and once more when it stops.
+func (s *Server) reportCounts() {
+	if n := s.dropped.Swap(0); n > 0 {
+		s.logger.Warn("refused MCP tokens were not recorded, the queue was full", "refusals", n)
+	}
+	if n := s.blocked.Swap(0); n > 0 {
+		s.logger.Warn("requests from blocked addresses were refused and not queued for the audit", "refusals", n)
 	}
 }
 
@@ -66,12 +80,7 @@ func (s *Server) drain() {
 // the filter right for a reason govue adds. Only blocked is filtered by reason,
 // in the hook, see onRefusal.
 func (s *Server) recordRefusal(f mcpauth.Refusal) {
-	if n := s.dropped.Swap(0); n > 0 {
-		s.logger.Warn("refused MCP tokens were not recorded, the queue was full", "refusals", n)
-	}
-	if n := s.blocked.Swap(0); n > 0 {
-		s.logger.Warn("requests from blocked addresses were refused and not queued for the audit", "refusals", n)
-	}
+	s.reportCounts()
 	if f.TokenID == "" {
 		return
 	}
