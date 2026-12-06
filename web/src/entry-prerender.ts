@@ -11,6 +11,7 @@ import { createGovueI18n } from '@ostendorf-cloud/govue'
 import { localizedFiles, render, type PrerenderFile } from '@ostendorf-cloud/govue/server'
 
 import { messages } from './i18n/messages'
+import { operatorTokensKey } from './operator'
 import { pageFor, routes } from './site'
 
 /**
@@ -28,6 +29,8 @@ export function files(template: string): Promise<PrerenderFile[]> {
       render(pageFor(variant.path), {
         setup: (app) => {
           app.use(createGovueI18n({ locale: variant.locale, messages }))
+          // The pages write operator.Fill tokens, the server fills them at start.
+          app.provide(operatorTokensKey, true)
         },
       }),
   })

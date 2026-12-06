@@ -19,6 +19,17 @@ import (
 // has it.
 const placeholderTag = `<meta name="qarr-operator" content="__QARR_OPERATOR__">`
 
+// legalTokens is what the prerender writes into the imprint and the privacy
+// page for operator.Fill: text tokens, with the phone as an optional line.
+const legalTokens = `<address>__GOVUE_OPERATOR_NAME__<br>__GOVUE_OPERATOR_STREET__<br>` +
+	`__GOVUE_OPERATOR_POSTAL_CODE__ __GOVUE_OPERATOR_CITY__` +
+	`__GOVUE_OPERATOR_BEGIN_PHONE__<br>__GOVUE_OPERATOR_PHONE____GOVUE_OPERATOR_END_PHONE__` +
+	`<br>__GOVUE_OPERATOR_EMAIL__</address>`
+
+// filledFixtureTokens is legalTokens filled with fixtureOperator.
+const filledFixtureTokens = `<address>Erika Mustermann<br>Musterstrasse 12<br>10115 Berlin` +
+	`<br>+49 30 1234567<br>operator@example.test</address>`
+
 // fixtureOperator is an invented operator on the reserved example.test domain.
 var fixtureOperator = operator.Operator{
 	Name:       "Erika Mustermann",
@@ -145,6 +156,67 @@ func TestHandler_LeavesAssetsAsBuilt(t *testing.T) {
 	rec := get(t, handlerFor(t, siteFS(), fixtureOperator), "/assets/app.js", nil)
 	if rec.Code != http.StatusOK || rec.Body.String() != "console.log(2)" {
 		t.Errorf("GET /assets/app.js = %d %q, want the file as built", rec.Code, rec.Body.String())
+	}
+}
+
+// TestHandler_NamesTheOperatorInTheLegalPagesWithoutScripts reads the served
+// HTML as a client without JavaScript does: the text is all there is, and it
+// holds the name and the address.
+func TestHandler_NamesTheOperatorInTheLegalPagesWithoutScripts(t *testing.T) {
+	t.Parallel()
+
+	h := handlerFor(t, siteFS(), fixtureOperator)
+	for _, path := range []string{"/de/imprint", "/en/imprint", "/de/privacy", "/en/privacy"} {
+		body := get(t, h, path, nil).Body.String()
+		for _, want := range []string{
+			fixtureOperator.Name,
+			fixtureOperator.Street,
+			fixtureOperator.PostalCode + " " + fixtureOperator.City,
+			fixtureOperator.Email,
+		} {
+			if !strings.Contains(body, want) {
+				t.Errorf("GET %s lacks %q in %q", path, want, body)
+			}
+		}
+		if strings.Contains(body, "__GOVUE_OPERATOR_") {
+			t.Errorf("GET %s still carries a token: %q", path, body)
+		}
+	}
+}
+
+func TestHandler_LeavesAnOptionalLineOutWhenItIsEmpty(t *testing.T) {
+	t.Parallel()
+
+	op := withField(fixtureOperator, func(o *operator.Operator) { o.Phone = "" })
+	body := get(t, handlerFor(t, siteFS(), op), "/en/imprint", nil).Body.String()
+	if strings.Contains(body, "__GOVUE_OPERATOR_") || strings.Contains(body, "+49") {
+		t.Errorf("body = %q, want no token and no phone line", body)
+	}
+	if !strings.Contains(body, "10115 Berlin<br>operator@example.test") {
+		t.Errorf("body = %q, want the line removed with its break", body)
+	}
+}
+
+func TestHandler_EscapesTheOperatorForTheText(t *testing.T) {
+	t.Parallel()
+
+	op := withField(fixtureOperator, func(o *operator.Operator) { o.Name = `Erika <b>Mustermann</b> & Sohn` })
+	body := get(t, handlerFor(t, siteFS(), op), "/de/privacy", nil).Body.String()
+	if strings.Contains(body, "<b>Mustermann") || !strings.Contains(body, "Erika &lt;b&gt;Mustermann&lt;/b&gt; &amp; Sohn") {
+		t.Errorf("body = %q, want the name as escaped text", body)
+	}
+}
+
+func TestHandler_RefusesALegalPageWithoutTokens(t *testing.T) {
+	t.Parallel()
+
+	for _, name := range []string{"de/imprint/index.html", "en/imprint/index.html", "de/privacy/index.html", "en/privacy/index.html"} {
+		dist := siteFS()
+		dist[name] = &fstest.MapFile{Data: []byte("a page without tokens" + placeholderTag)}
+		_, err := webapp.Handler(dist, &url.URL{Scheme: "https", Host: "qarr.test"}, fixtureOperator, testLogger(), nil, nil)
+		if err == nil {
+			t.Errorf("%s without tokens: Handler returned no error", name)
+		}
 	}
 }
 

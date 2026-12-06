@@ -85,7 +85,7 @@ Nothing govue provides is built here: `language.HandleLegal`, `GovueLegalPage` a
 - `task web:build` runs the client build, the SSR build, `govue-prerender` and
   `govue-check-legal`. A page without the imprint and privacy links of its language fails it.
 - The operator, who the imprint and the privacy page name, is never in the source. It comes from
-  the `OPERATOR_*` variables and shows once the client mounts, see
+  the `OPERATOR_*` variables. The prerender writes tokens and the server fills them at start, see
   [`docs/legal-operator.md`](docs/legal-operator.md).
 - qarr has no terms. `LegalConfig.Terms` stays off and `terms` stays out of `pages`. Add both
   together if that ever changes.
