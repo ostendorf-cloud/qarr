@@ -55,12 +55,12 @@ func TestHandler_RecoversFromAPanic(t *testing.T) {
 	}
 }
 
-func TestAdminHandler(t *testing.T) {
+func TestMetricsHandler(t *testing.T) {
 	t.Parallel()
 
 	reg := health.New()
 	registry := metrics.NewRegistry()
-	handler := webapp.AdminHandler(reg, registry, testLogger())
+	handler := webapp.MetricsHandler(reg, registry, testLogger())
 
 	cases := []struct {
 		name string
@@ -87,13 +87,13 @@ func TestAdminHandler(t *testing.T) {
 	}
 }
 
-func TestAdminHandler_DrainingFailsReadiness(t *testing.T) {
+func TestMetricsHandler_DrainingFailsReadiness(t *testing.T) {
 	t.Parallel()
 
 	reg := health.New()
 	reg.Drain()
 	registry := metrics.NewRegistry()
-	handler := webapp.AdminHandler(reg, registry, testLogger())
+	handler := webapp.MetricsHandler(reg, registry, testLogger())
 
 	req := httptest.NewRequestWithContext(t.Context(), "GET", "/readyz", nil)
 	rec := httptest.NewRecorder()

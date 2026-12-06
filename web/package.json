@@ -16,7 +16,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@ostendorf-cloud/govue": "ostendorf-cloud/govue#v0.16.0&path:/web",
+    "@ostendorf-cloud/govue": "ostendorf-cloud/govue#v0.17.0&path:/web",
     "jsqr": "1.4.0",
     "qrcode-generator": "2.0.4",
     "tailwindcss": "^4.3.3",

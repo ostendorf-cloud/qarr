@@ -9,8 +9,8 @@ The global baseline already applies here and is not repeated below.
   `internal/` because `go:embed` resolves relative to the file holding the directive.
 - `internal/config` loads and validates the app's own environment once, aggregated into one
   error.
-- `internal/webapp` builds the two `http.Handler`s govue's `httpserver.RunAdmin` serves: the
-  public one, the embedded SPA; the admin one, health, readiness and metrics, reached only from
+- `internal/webapp` builds the two `http.Handler`s govue's `httpserver.RunMetrics` serves: the
+  public one, the embedded SPA; the metrics one, health, readiness and metrics, reached only from
   inside the cluster.
 - `internal/api` (with `internal/qr`) is the key checked HTTP API, see `internal/api/AGENTS.md`.
 - `internal/mcpserver` is the MCP endpoint with static tokens, see `internal/mcpserver/AGENTS.md`.
@@ -110,7 +110,7 @@ Nothing govue provides is built here: `language.HandleLegal`, `GovueLegalPage` a
 
 ## Scope of this milestone
 
-Implemented: the entry point and its two listeners, the health/readiness/metrics admin surface,
+Implemented: the entry point and its two listeners, the health/readiness/metrics surface,
 the SPA shell and its theme, the Helm chart, the CI set that checks all of it, encoding, drawing,
 the logo and error correction repair, the decode check, the PNG/SVG download, and the
 configuration living in the page URL fragment, guided input for WiFi, vCard, an appointment, a

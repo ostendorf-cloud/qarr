@@ -65,10 +65,10 @@ FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c
 
 COPY --from=build /out/qarr /usr/local/bin/qarr
 
-# Matches ADDR's and ADMIN_ADDR's defaults, the public listener and
-# govue's own admin listener (health, readiness, metrics).
+# Matches ADDR's and METRICS_ADDR's defaults, the public listener and
+# the metrics listener (health, readiness, metrics).
 EXPOSE 8080
-EXPOSE 8081
+EXPOSE 9090
 
 # Numeric, not "nonroot:nonroot": the same uid/gid the base image's own
 # nonroot user already resolves to, redundant but kept explicit.

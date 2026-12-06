@@ -1,7 +1,7 @@
 {{- /*
 Restricts ingress to the pods: the application port is admitted from the ingress
 controller (or Gateway) only, the peers listed in networkPolicy.ingressController.from,
-and the admin port is admitted from the metrics scraper only, the peers listed in
+and the metrics port is admitted from the metrics scraper only, the peers listed in
 networkPolicy.scraper.from. The scraper rule comes from the scraperRule helper of the
 ostendorf-netpol library chart, which fails the render with an empty scraper list.
 Ingress is the only policy type. This policy does not restrict egress, the pods
@@ -38,5 +38,5 @@ spec:
         - protocol: TCP
           port: {{ $.Values.service.port }}
     {{- end }}
-    {{- list (include "ostendorf-netpol.scraperRule" (dict "from" $scraper.from "port" .Values.service.adminPort) | fromYaml) | toYaml | nindent 4 }}
+    {{- list (include "ostendorf-netpol.scraperRule" (dict "from" $scraper.from "port" .Values.service.metricsPort) | fromYaml) | toYaml | nindent 4 }}
 {{- end -}}

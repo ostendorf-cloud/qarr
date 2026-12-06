@@ -41,7 +41,7 @@ tests:
           count: 1
       - equal:
           path: spec.ingress[0].ports[0].port
-          value: 8081
+          value: 9090
 
   - it: renders nothing once disabled
     template: templates/networkpolicy.yaml
@@ -88,12 +88,12 @@ tests:
       - notExists:
           path: spec.egress
 
-  - it: follows a changed application port and opens the admin port to the scraper only
+  - it: follows a changed application port and opens the metrics port to the scraper only
     template: templates/networkpolicy.yaml
     set:
       service:
         port: 9000
-        adminPort: 9001
+        metricsPort: 9001
       networkPolicy:
         ingressController:
           from:
@@ -114,7 +114,7 @@ tests:
           path: spec.ingress[1].ports[0].port
           value: 9001
 
-  - it: admits the admin port from the monitoring namespace by default
+  - it: admits the metrics port from the monitoring namespace by default and never the main port
     template: templates/networkpolicy.yaml
     asserts:
       - equal:
@@ -126,9 +126,14 @@ tests:
                       kubernetes.io/metadata.name: monitoring
               ports:
                 - protocol: TCP
-                  port: 8081
+                  port: 9090
+      - notContains:
+          path: spec.ingress[0].ports
+          content:
+            protocol: TCP
+            port: 8080
 
-  - it: admits the admin port from the peers of networkPolicy.scraper.from instead of the default
+  - it: admits the metrics port from the peers of networkPolicy.scraper.from instead of the default
     template: templates/networkpolicy.yaml
     set:
       networkPolicy:
@@ -156,7 +161,7 @@ tests:
                     app.kubernetes.io/name: alloy
             ports:
               - protocol: TCP
-                port: 8081
+                port: 9090
 
   - it: puts the scraper rule after the application port rule
     template: templates/networkpolicy.yaml
@@ -176,7 +181,7 @@ tests:
           value: 8080
       - equal:
           path: spec.ingress[1].ports[0].port
-          value: 8081
+          value: 9090
 
   - it: fails the render with an empty scraper peer list
     template: templates/networkpolicy.yaml
@@ -188,7 +193,7 @@ tests:
       - failedTemplate:
           errorMessage: >-
             networkPolicy.scraper.from must name the scraper: a rule with no peer would admit the
-            admin port from every source.
+            metrics port from every source.
 
   - it: refuses an empty scraper peer
     template: templates/networkpolicy.yaml
