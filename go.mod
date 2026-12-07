@@ -5,7 +5,7 @@ go 1.27.4
 require (
 	github.com/makiuchi-d/gozxing v0.1.1
 	github.com/modelcontextprotocol/go-sdk v1.9.0
-	github.com/ostendorf-cloud/govue v0.17.0
+	github.com/ostendorf-cloud/govue v0.18.0
 	github.com/prometheus/client_golang v1.25.0
 )
 
