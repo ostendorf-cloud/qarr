@@ -5,7 +5,7 @@
  *
  * This is the whole reason the page needs no server: the content is
  * encoded, drawn and checked in the tab it was typed into, and nothing here
- * sends a byte of it anywhere. See docs/adr/0001.
+ * sends a byte of it anywhere. See decisions/0001.
  *
  * Everything works on a plain RGBA buffer rather than on a canvas. That is
  * what jsQR takes, so the decode check needs no DOM, and the whole pipeline
@@ -13,7 +13,7 @@
  * decoder this app settled on for exactly that reason: no WebAssembly build
  * to load, no worker to set up, a module small enough that the budget is the
  * draw-time check alone rather than a whole scanning UI. The measured cost
- * of both libraries together is recorded in AGENTS.md.
+ * of both libraries together is small next to the page: the decoder runs once per draw.
  */
 
 import jsQR from 'jsqr'

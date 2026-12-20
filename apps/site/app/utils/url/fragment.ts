@@ -4,10 +4,9 @@
  * The whole configuration, carried in the fragment of the page URL and
  * nowhere else: a browser never sends a fragment to a server, so a shared
  * link carries a WiFi password or any other payload no further than the
- * recipient's own tab. See docs/adr/0002.
+ * recipient's own tab. See decisions/0002.
  *
- * A logo is left out, the same way the previous attempt at this app left it
- * out: its pixels would make the link too long to paste comfortably, and a
+ * A logo is left out: its pixels would make the link too long to paste comfortably, and a
  * shared style does not have to carry a picture. Only the text and the
  * colors and shape of the code travel in the link; a restored style always
  * has no logo.
@@ -29,7 +28,7 @@ export const CURRENT_VERSION = 1
 
 /**
  * The length past which a link stops being comfortable to paste into a chat
- * message or a ticket. Recorded with its reasoning in AGENTS.md; a page
+ * message or a ticket. Recorded in decisions/0002; a page
  * warns once the encoded fragment grows past this, before anyone copies it
  * anywhere.
  */
@@ -101,7 +100,7 @@ export function encodeFragment(text: string, style: Style, guided: Guided | null
  * Dispatches on the fragment's own `v` field instead of comparing it against
  * CURRENT_VERSION: version one's branch below is what a second version's
  * branch sits beside once it exists, so the one-branch-per-version
- * discipline AGENTS.md describes is this function's shape today, not a
+ * discipline decisions/0002 describes is this function's shape today, not a
  * restructuring owed to it later.
  */
 export function decodeFragment(fragment: string): RestoredConfiguration | null {

@@ -4,7 +4,7 @@
  * Encoding a string into the module matrix of a QR code, entirely in the
  * browser. Nothing here calls out: the string arrives as an argument and the
  * matrix comes back as a value, which is what keeps the payload inside the
- * tab. See docs/adr/0001.
+ * tab. See decisions/0001.
  *
  * qrcode-generator implements the standard's own mask selection rather than
  * picking a mask of its own, which is why its output matches a conforming

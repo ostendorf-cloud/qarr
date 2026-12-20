@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // The root address has no content. This script sends the visitor to a language: the choice stored by
-// the language switch first, then the language of the browser, then English. Without a script the
+// the language switch first, then the language of the browser, then German, the default language. Without a script the
 // page shows a link for each language. Keep the codes in step with shared/settings.ts.
 ;(function () {
   try {

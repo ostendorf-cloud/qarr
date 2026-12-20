@@ -2,7 +2,7 @@
 
 /**
  * The browser's half of the agreement between the two guided encoders, see
- * docs/adr/0001. internal/qr/guided builds the same text from the same fields
+ * decisions/0001. internal/qr/guided builds the same text from the same fields
  * and reads the same file. Each case holds its input and what this module
  * answers: the text, or the error of each field. A payload from the API and
  * from the page for equal input must be equal to the byte, so Go checks its
