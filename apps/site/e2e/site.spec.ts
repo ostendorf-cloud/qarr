@@ -98,7 +98,7 @@ for (const { locale, lang, text, png, copy } of pages) {
       const styled = await drawnCode(page)
       expect(styled).not.toBe(plain)
 
-      await page.locator('input[type="file"]').setInputFiles(logo)
+      await page.getByLabel(/Logo picture|Logo-Bild/).setInputFiles(logo)
       await expect(page.getByRole('button', { name: /Remove logo|Logo entfernen/ })).toBeVisible()
       const withLogo = await drawnCode(page)
       expect(withLogo).not.toBe(styled)
@@ -132,7 +132,7 @@ for (const { locale, lang, text, png, copy } of pages) {
       await page.getByRole('textbox', { name: text }).fill('hello')
       await page.getByLabel(/Foreground|Vordergrund/).fill('#dddddd')
       await expect(page.getByRole('alert').first()).toContainText(/3 to 1|3 zu 1/)
-      await page.locator('input[type="file"]').setInputFiles({
+      await page.getByLabel(/Logo picture|Logo-Bild/).setInputFiles({
         name: 'note.txt',
         mimeType: 'text/plain',
         buffer: Buffer.from('not a picture'),

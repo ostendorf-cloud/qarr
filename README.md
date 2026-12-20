@@ -21,13 +21,13 @@
 
 ## ✨ What it is
 
-qarr is the site behind qarr.de. You type a text or a link and get a QR code. You pick the shape of the dots and the colors, add a logo and download the code as PNG or SVG. Besides free text, the page has forms for WiFi, a contact (vCard), an appointment, a telephone number and a SEPA transfer, and builds the text in the format scanners expect. The site is in German and English.
+qarr is the site behind qarr.de. You type a text or a link and get a QR code. You pick the shape of the dots and the colors, add a logo and download the code as PNG or SVG. Besides free text, the page has forms for WiFi, a contact (vCard), an appointment, a telephone number and a SEPA transfer, and builds the text in the format scanners expect. You can save a style as a template in the browser and apply it again later. The site is in German and English.
 
 ## 💡 Why use it
 
 - **The content stays in your browser.** The code is drawn on your device. The site has no server that receives your text.
 - **A link carries the whole setup.** The settings and the text are in the part of the address after the `#`. A browser never sends that part to a server. Open the link and you get the same code. The logo is not part of the link.
-- **No cookies and no tracking.** The site stores two values in the browser: the color mode and the language you chose.
+- **No cookies and no tracking.** The site stores the color mode, the language you chose and the templates you save in the browser. Nothing leaves it.
 - **It checks the result.** The page reads the drawn code back and tells you when the colors or the logo make it unreadable.
 
 ## 🚀 Quick start

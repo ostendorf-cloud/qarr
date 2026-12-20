@@ -44,6 +44,11 @@ function toText(): void {
   code.notice.value = null
 }
 
+// A logo is raw pixels that no watcher sees change, so a template with one needs a redraw.
+function onTemplateApplied({ hasLogo }: { hasLogo: boolean }): void {
+  if (hasLogo) code.redraw()
+}
+
 onMounted(() => code.redraw())
 </script>
 
@@ -63,24 +68,39 @@ onMounted(() => code.redraw())
         </div>
       </template>
       <div class="grid gap-6 lg:grid-cols-2">
-        <UiCard as="section" :aria-labelledby="'form-title'">
-          <UiCardHeader>
-            <UiCardTitle id="form-title" as="h2">{{ t('form.title') }}</UiCardTitle>
-          </UiCardHeader>
-          <UiCardContent>
-            <QrForm
-              v-model:text="code.text.value"
-              v-model:qr-style="code.style.value"
-              v-model:kind="code.kind.value"
-              v-model:fields="code.fields.value"
-              :errors="code.errors.value"
-              :notice="code.notice.value"
-              :logo-blocked="code.kind.value === 'sepa'"
-              @switch-kind="code.switchKind"
-              @to-text="toText"
-            />
-          </UiCardContent>
-        </UiCard>
+        <div class="flex flex-col gap-6">
+          <UiCard as="section" :aria-labelledby="'form-title'">
+            <UiCardHeader>
+              <UiCardTitle id="form-title" as="h2">{{ t('form.title') }}</UiCardTitle>
+            </UiCardHeader>
+            <UiCardContent>
+              <QrForm
+                v-model:text="code.text.value"
+                v-model:qr-style="code.style.value"
+                v-model:kind="code.kind.value"
+                v-model:fields="code.fields.value"
+                :errors="code.errors.value"
+                :notice="code.notice.value"
+                :logo-blocked="code.kind.value === 'sepa'"
+                @switch-kind="code.switchKind"
+                @to-text="toText"
+              />
+            </UiCardContent>
+          </UiCard>
+
+          <UiCard as="section" :aria-labelledby="'templates-title'">
+            <UiCardHeader>
+              <UiCardTitle id="templates-title" as="h2">{{ t('templates.title') }}</UiCardTitle>
+            </UiCardHeader>
+            <UiCardContent>
+              <TemplatePanel
+                v-model:qr-style="code.style.value"
+                :logo-blocked="code.kind.value === 'sepa'"
+                @applied="onTemplateApplied"
+              />
+            </UiCardContent>
+          </UiCard>
+        </div>
 
         <UiCard as="section" :aria-labelledby="'preview-title'">
           <UiCardHeader>
