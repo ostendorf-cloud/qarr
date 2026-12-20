@@ -13,9 +13,9 @@ minimumReleaseAgeExclude:
 # dependency chain ships the fixed version.
 # tar comes from nitropack through @vercel/nft and @mapbox/node-pre-gyp (fixed in 8.0.2).
 # minimatch comes from archiver through readdir-glob (fixed in 11.0.8).
-# glob comes from js-beautify through @vue/test-utils, in the tests only (GHSA-c6wh-w8c3-cv3g, fixed in 13.0.7).
+# glob comes from js-beautify through @vue/test-utils, in the tests only (GHSA-c6wh-w8c3-cv3g and GHSA-qxr8-q827-836c, fixed in 14.0.6).
 overrides:
-  glob@<13.0.7: ^13.0.7
+  glob@<14.0.6: ^14.0.9
   tar@<8: ^8.0.2
   minimatch@>=10 <11: ^11.0.8
 allowBuilds:
