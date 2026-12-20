@@ -106,6 +106,9 @@ func (s *Server) Serve(ctx context.Context) error {
 			failed <- fmt.Errorf("%s listener: %w", name, err)
 		}
 	}
+	sweepCtx, stopSweep := context.WithCancel(ctx)
+	defer stopSweep()
+	go s.api.Run(sweepCtx)
 	go serve("api", s.apiServer, s.apiListener)
 	go serve("metrics", s.metrics, s.metricsLn)
 	s.logger.Info("listening", "api", s.apiListener.Addr().String(), "metrics", s.metricsLn.Addr().String())

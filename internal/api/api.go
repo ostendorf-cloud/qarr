@@ -3,6 +3,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -107,6 +108,26 @@ func New(opts Options) *API {
 
 // Handler serves the API on its listener.
 func (a *API) Handler() http.Handler { return a.handler }
+
+// Run sweeps the table of failed addresses every few seconds until ctx is done, so an address
+// leaves memory on time when no call comes. The server runs it next to its listeners.
+func (a *API) Run(ctx context.Context) {
+	ticker := time.NewTicker(sweepEvery)
+	defer ticker.Stop()
+	a.sweepOn(ctx, ticker.C)
+}
+
+// sweepOn sweeps on every tick until ctx is done.
+func (a *API) sweepOn(ctx context.Context, ticks <-chan time.Time) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticks:
+			a.failures.expire(a.now())
+		}
+	}
+}
 
 // SetReady sets what /readyz answers. A process that is shutting down sets it to false, so a
 // load balancer stops sending calls before the listener closes.

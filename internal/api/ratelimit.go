@@ -23,7 +23,7 @@ const (
 
 	// sweepEvery is how often the table is swept for entries that have refilled. An entry is full
 	// again at most a minute after its last failed call, so an address leaves memory within a
-	// minute plus this interval. A sweep at most this often keeps a flood of calls from walking
+	// minute plus this interval, also when no call comes, because a ticker sweeps too. A sweep at most this often keeps a flood of calls from walking
 	// the whole table on each one.
 	sweepEvery = 5 * time.Second
 )
@@ -126,6 +126,14 @@ func (b *failureBudget) sweep(now time.Time) {
 			delete(b.entries, addr)
 		}
 	}
+}
+
+// expire sweeps the table under its lock. A ticker calls it, so an idle process forgets its
+// addresses too.
+func (b *failureBudget) expire(now time.Time) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.sweep(now)
 }
 
 // makeRoom runs at the cap. Entries that refilled are gone already or go now, and when none has,
