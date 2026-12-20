@@ -52,6 +52,8 @@ const (
 var (
 	// ErrInvalid wraps every problem with the shape of a configuration.
 	ErrInvalid = errors.New("invalid configuration")
+	// ErrNotJSON is a body that is not a JSON object.
+	ErrNotJSON = fmt.Errorf("%w: not a JSON object", ErrInvalid)
 	// ErrVersion is a configuration whose version this package does not read.
 	ErrVersion = fmt.Errorf("%w: unknown version", ErrInvalid)
 	// ErrFields is a guided kind whose fields the page would refuse. The
@@ -102,7 +104,7 @@ func Parse(data []byte) (Config, error) {
 func ParseAt(data []byte, now time.Time) (Config, error) {
 	var raw map[string]json.RawMessage
 	if err := json.Unmarshal(data, &raw); err != nil || raw == nil {
-		return Config{}, fmt.Errorf("%w: not a JSON object", ErrInvalid)
+		return Config{}, ErrNotJSON
 	}
 	var version float64
 	if err := json.Unmarshal(raw["v"], &version); err != nil || version != Version {
