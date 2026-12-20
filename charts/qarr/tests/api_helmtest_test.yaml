@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: the helm test of the API
+templates:
+  - tests/test-api.yaml
+tests:
+  - it: expects the 401 of a call without a key from the Service of the API
+    asserts:
+      - isKind:
+          of: Pod
+      - equal:
+          path: metadata.annotations["helm.sh/hook"]
+          value: test
+      - matchRegex:
+          path: spec.containers[0].args[0]
+          pattern: 'http://RELEASE-NAME-qarr-api:8080'
+      - matchRegex:
+          path: spec.containers[0].args[0]
+          pattern: '\*" 401"\*\) ;;'
+      - equal:
+          path: spec.securityContext.runAsNonRoot
+          value: true
+      - equal:
+          path: spec.containers[0].securityContext.readOnlyRootFilesystem
+          value: true
+
+  - it: is not created when the API is off
+    set:
+      api.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0

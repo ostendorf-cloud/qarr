@@ -1,0 +1,21 @@
+{{- /* SPDX-License-Identifier: Apache-2.0 */ -}}
+{{- /* The metrics port has its own Service, so an operator who publishes the HTTP Service never publishes it. */ -}}
+{{- if .Values.api.enabled }}
+{{- $ctx := dict "root" . "component" "api" }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "qarr.resourceName" (dict "root" . "suffix" "api-metrics") }}
+  labels:
+    {{- include "qarr.labels" $ctx | nindent 4 }}
+    qarr.ostendorf.cloud/role: metrics
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "qarr.selectorLabels" $ctx | nindent 4 }}
+  ports:
+    - name: metrics
+      port: 9090
+      targetPort: metrics
+      protocol: TCP
+{{- end }}

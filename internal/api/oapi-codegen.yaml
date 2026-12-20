@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+package: api
+output: openapi.gen.go
+generate:
+  models: true
+  std-http-server: true
+output-options:
+  skip-prune: true

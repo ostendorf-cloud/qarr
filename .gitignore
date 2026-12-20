@@ -1,5 +1,5 @@
 # region gitignore-sync
-# stacks: core, agents, git, node, python, helm, playwright, nuxt, dotenv, vscode, intellij, macos, vim, linux, mise
+# stacks: core, agents, git, node, go, python, helm, playwright, nuxt, dotenv, vscode, intellij, macos, vim, linux, mise
 # ─────────────────────────────────────────
 
 # region core@v1
@@ -35,6 +35,13 @@ coverage
 .eslintcache
 .npm
 *.tgz
+# endregion
+
+# region go@v1
+*.exe
+*.test
+*.out
+*.prof
 # endregion
 
 # region python@v1
@@ -141,3 +148,5 @@ mise.*.local.lock
 # Build output and work area of the tasks.
 /bin/
 .task/
+# The keys of the local API. Never committed.
+.dev/

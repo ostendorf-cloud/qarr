@@ -1,6 +1,6 @@
 # qarr chart
 
-The qarr site, a QR code maker that draws in the browser, served by static-server.
+The qarr site, a QR code maker that draws in the browser, served by static-server, and its key-protected API.
 
 The chart deploys the image of the site. The image starts from the static-server base image, so it runs read-only as user 65532 and needs no volume. The code is drawn in the browser, so the site needs no database and no secret.
 
@@ -11,11 +11,40 @@ helm install qarr oci://ghcr.io/ostendorf-cloud/charts/qarr \
   --version <version> --values values.yaml
 ```
 
+## API
+
+The chart also deploys `qarr-api` as a Deployment of its own, with a Service for HTTP and a Service for the metrics. The page never calls it. It draws a code from the JSON of a share link behind a key, at `POST /api/v1/codes`.
+
+- **Keys.** Make a Secret with the entry `api-keys`, one key per line, and name it in `api.keysSecret`. The chart mounts the entry as a file and never holds a key. Make a key with `openssl rand -base64 32`. Without `api.keysSecret` the API is closed and answers every call with 401.
+- **Path.** The API serves `/v1/codes` and does not know where it is mounted. The chart routes `/api` below the path of the site, on the host of the site, to the API Service. The HTTPRoute rule has a `URLRewrite` filter that replaces the prefix with `/`. A second Ingress does the same only when your controller removes the prefix: the controller must strip `/api`, and `api.ingressAnnotations` carry its setting. Without that the API answers 404.
+- **Proxies.** Set `api.trustedProxies` to the proxies in front of the API, or every caller counts as the address of the proxy and one caller can use up the budget of failed calls for all of them.
+- **Limits.** A key may call 60 times a minute. An address may fail 10 times a minute. Each pod keeps these counts in its memory, so N pods allow N times the limit and a restart empties it.
+- **Metrics.** They are on port 9090 behind a Service of their own, open to the sources of `networkPolicyMetricsFrom`.
+- **Test.** `helm test` calls the route without a key from inside the cluster and expects 401.
+
+```sh
+kubectl create secret generic qarr-api-keys --from-literal=api-keys="$(openssl rand -base64 32)"
+helm upgrade --install qarr oci://ghcr.io/ostendorf-cloud/charts/qarr \
+  --version <version> --set api.keysSecret=qarr-api-keys
+```
+
 ## Values
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | affinity | object | `{}` | Affinity of the pod. |
+| api.enabled | bool | `true` | Deploys the API of qarr, a second Deployment that draws codes from the JSON of a share link behind a key. The page never calls it. Without `keysSecret` it is closed and answers every call with 401. |
+| api.extraEnv | list | `[]` | Extra environment variables of the container. The settings the chart owns are refused. |
+| api.image.digest | string | `""` | Digest of the image. When set, it wins over the tag. |
+| api.image.pullPolicy | string | `"IfNotPresent"` | Pull policy of the image. |
+| api.image.repository | string | `"ghcr.io/ostendorf-cloud/qarr-api"` | Repository of the image of the API. |
+| api.image.tag | string | `""` | Tag of the image. Empty means the version of the chart (`appVersion`). |
+| api.ingressAnnotations | object | `{}` | Annotations of the Ingress of the API. The Ingress routes the path `/api` below the path of the site. The controller must remove that prefix before the call reaches the Service, so set the annotations that do it for your controller. |
+| api.keysSecret | string | `""` | Name of an existing Secret with the keys in its entry `api-keys`, one per line. The chart mounts it as a file and never holds a key. Empty means the API is closed. Make a key with `openssl rand -base64 32`. |
+| api.logLevel | string | `"info"` | Log level of the API: debug, info, warn or error. |
+| api.replicaCount | int | `1` | Number of pods of the API. Each pod keeps its own limits in memory, so N pods allow N times the limit of a key and of an address. |
+| api.resources | object | `{}` | Resources of the container. |
+| api.trustedProxies | list | `[]` | Proxies in front of the API, as CIDRs or addresses. Only a call from one of them may name the client address in `X-Forwarded-For` and set `X-Request-ID`. Without it every caller counts as the address of the proxy. |
 | behindTlsProxy | bool | `true` | Tells static-server that a proxy ends TLS in front of it, so it sends the header for strict transport security. |
 | extraEnv | list | `[]` | Extra environment variables of the container. Use them for settings of static-server. |
 | fullnameOverride | string | `""` | Overrides the full name of the resources. |

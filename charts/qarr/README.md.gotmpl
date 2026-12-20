@@ -11,4 +11,22 @@ helm install qarr oci://ghcr.io/ostendorf-cloud/charts/qarr \
   --version <version> --values values.yaml
 ```
 
+## API
+
+The chart also deploys `qarr-api` as a Deployment of its own, with a Service for HTTP and a Service for the metrics. The page never calls it. It draws a code from the JSON of a share link behind a key, at `POST /api/v1/codes`.
+
+- **Keys.** Make a Secret with the entry `api-keys`, one key per line, and name it in `api.keysSecret`. The chart mounts the entry as a file and never holds a key. Make a key with `openssl rand -base64 32`. Without `api.keysSecret` the API is closed and answers every call with 401.
+- **Path.** The API serves `/v1/codes` and does not know where it is mounted. The chart routes `/api` below the path of the site, on the host of the site, to the API Service. The HTTPRoute rule has a `URLRewrite` filter that replaces the prefix with `/`. A second Ingress does the same only when your controller removes the prefix: the controller must strip `/api`, and `api.ingressAnnotations` carry its setting. Without that the API answers 404.
+- **Proxies.** Set `api.trustedProxies` to the proxies in front of the API, or every caller counts as the address of the proxy and one caller can use up the budget of failed calls for all of them.
+- **Limits.** A key may call 60 times a minute. An address may fail 10 times a minute. Each pod keeps these counts in its memory, so N pods allow N times the limit and a restart empties it.
+- **Metrics.** They are on port 9090 behind a Service of their own, open to the sources of `networkPolicyMetricsFrom`.
+- **Test.** `helm test` calls the route without a key from inside the cluster and expects 401.
+
+```sh
+kubectl create secret generic qarr-api-keys --from-literal=api-keys="$(openssl rand -base64 32)"
+helm upgrade --install qarr oci://ghcr.io/ostendorf-cloud/charts/qarr \
+  --version <version> --set api.keysSecret=qarr-api-keys
+```
+
+
 {{ template "chart.valuesSection" . }}

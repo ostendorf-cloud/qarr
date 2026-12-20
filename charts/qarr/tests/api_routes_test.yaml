@@ -1,0 +1,122 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: the routes of the API
+templates:
+  - api-ingress.yaml
+  - httproute.yaml
+tests:
+  - it: creates no Ingress of the API by default
+    template: api-ingress.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: creates a second Ingress for /api with the annotations of the controller
+    template: api-ingress.yaml
+    set:
+      ingressEnabled: true
+      ingressHost: qarr.example.test
+      ingressTlsSecret: qarr-tls
+      ingressClassName: nginx
+      api.ingressAnnotations:
+        example.test/strip-prefix: "/api"
+    asserts:
+      - equal:
+          path: spec.rules[0].host
+          value: qarr.example.test
+      - equal:
+          path: spec.rules[0].http.paths[0].path
+          value: /api
+      - equal:
+          path: spec.rules[0].http.paths[0].pathType
+          value: Prefix
+      - equal:
+          path: spec.rules[0].http.paths[0].backend.service.name
+          value: RELEASE-NAME-qarr-api
+      - equal:
+          path: spec.rules[0].http.paths[0].backend.service.port.name
+          value: http
+      - equal:
+          path: metadata.annotations["example.test/strip-prefix"]
+          value: /api
+      - equal:
+          path: spec.tls[0].secretName
+          value: qarr-tls
+      - equal:
+          path: spec.ingressClassName
+          value: nginx
+
+  - it: puts /api below the path of the site
+    template: api-ingress.yaml
+    set:
+      ingressEnabled: true
+      ingressHost: example.test
+      ingressPath: /qarr/
+    asserts:
+      - equal:
+          path: spec.rules[0].http.paths[0].path
+          value: /qarr/api
+
+  - it: creates no Ingress of the API when the API is off
+    template: api-ingress.yaml
+    set:
+      ingressEnabled: true
+      ingressHost: qarr.example.test
+      api.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: routes /api to the API Service and removes the prefix
+    template: httproute.yaml
+    set:
+      httpRouteEnabled: true
+      ingressHost: example.test
+      httpRouteParentRefs:
+        - name: gateway
+    asserts:
+      - lengthEqual:
+          path: spec.rules
+          count: 2
+      - equal:
+          path: spec.rules[1].matches[0].path
+          value:
+            type: PathPrefix
+            value: /api
+      - equal:
+          path: spec.rules[1].filters[0]
+          value:
+            type: URLRewrite
+            urlRewrite:
+              path:
+                type: ReplacePrefixMatch
+                replacePrefixMatch: /
+      - equal:
+          path: spec.rules[1].backendRefs[0]
+          value:
+            name: RELEASE-NAME-qarr-api
+            port: 8080
+      - equal:
+          path: spec.rules[0].backendRefs[0].port
+          value: 3000
+
+  - it: puts the rule of the API below the path of the site
+    template: httproute.yaml
+    set:
+      httpRouteEnabled: true
+      ingressHost: example.test
+      ingressPath: /qarr
+    asserts:
+      - equal:
+          path: spec.rules[1].matches[0].path.value
+          value: /qarr/api
+
+  - it: has no rule of the API when the API is off
+    template: httproute.yaml
+    set:
+      httpRouteEnabled: true
+      ingressHost: example.test
+      api.enabled: false
+    asserts:
+      - lengthEqual:
+          path: spec.rules
+          count: 1

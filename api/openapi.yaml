@@ -1,0 +1,456 @@
+# SPDX-License-Identifier: Apache-2.0
+openapi: 3.1.0
+info:
+  title: qarr API
+  version: 1.0.0
+  summary: Draws a QR code from the JSON of a qarr share link.
+  description: |
+    The API of qarr.de for scripts. The page itself calls no API: it draws every code in the
+    browser. A call needs a key.
+
+    The request body is the JSON that the page keeps in the fragment of its address. A field
+    that is left out takes the default of the page.
+  license:
+    name: Apache-2.0
+    identifier: Apache-2.0
+servers:
+  - url: /api
+    description: The path on the host of the site. The service itself serves /v1/codes.
+security:
+  - bearer: []
+tags:
+  - name: codes
+    description: Drawing codes.
+paths:
+  /v1/codes:
+    post:
+      operationId: createCode
+      tags: [codes]
+      summary: Draw a QR code
+      description: |
+        Draws the code of a configuration and answers it as a PNG or an SVG. The configuration is
+        free text or one of the five guided kinds with its fields. The code is read back before it
+        is answered, and a code that does not read back at any error correction level is refused.
+
+        The format follows the header `Accept`: `image/svg+xml` gives the SVG, and `image/png`,
+        `*/*` or no header give the PNG. Any other value is refused with 406.
+      requestBody:
+        required: true
+        description: The configuration of the code, at most 64 KiB.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CodeRequest"
+            examples:
+              text:
+                summary: Free text with a style
+                value:
+                  v: 1
+                  text: https://example.com
+                  style:
+                    shape: round
+                    foreground: "#0f766e"
+              wifi:
+                summary: A guided kind
+                value:
+                  v: 1
+                  kind: wifi
+                  fields:
+                    ssid: Home
+                    security: WPA
+                    password: correct horse
+      responses:
+        "200":
+          description: The drawn code.
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+              example: The bytes of a PNG file
+            image/svg+xml:
+              schema:
+                type: string
+                format: binary
+              example: The text of an SVG file
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+        "406":
+          $ref: "#/components/responses/NotAcceptable"
+        "413":
+          $ref: "#/components/responses/RequestTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/Unreadable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      description: |
+        A key in the header `Authorization: Bearer <key>`. A key in the query is never read.
+        Make one with `openssl rand -base64 32`.
+  headers:
+    RequestId:
+      description: The ID of the request. It is in every log line of the request.
+      schema:
+        type: string
+        examples: ["0c0f3a7e5b7a4f6a"]
+    RetryAfter:
+      description: The seconds until the next call can succeed.
+      schema:
+        type: integer
+        minimum: 1
+        examples: [30]
+  schemas:
+    CodeRequest:
+      type: object
+      description: |
+        The JSON of a share link, version 1. A guided `kind` builds the text from its `fields`,
+        and a `text` beside it is ignored. Without a guided kind the `text` is encoded as it is.
+      required: [v]
+      properties:
+        v:
+          type: integer
+          description: The version of the configuration. Only 1 is read.
+          const: 1
+          examples: [1]
+        text:
+          type: string
+          description: Free text. It is ignored when `kind` names a guided kind.
+          examples: ["https://example.com"]
+        kind:
+          $ref: "#/components/schemas/Kind"
+        fields:
+          type: object
+          description: The fields of the form of a guided kind, all strings, with the keys of the form on the page.
+          additionalProperties:
+            type: string
+          examples:
+            - ssid: Home
+              security: WPA
+              password: correct horse
+        style:
+          $ref: "#/components/schemas/Style"
+    Kind:
+      type: string
+      description: A guided kind. Any other value reads as free text.
+      enum: [wifi, vcard, event, tel, sepa]
+      examples: [wifi]
+    Style:
+      type: object
+      description: What the code looks like. A field that is left out takes the default of the page.
+      properties:
+        shape:
+          type: string
+          description: How a dark module is drawn. The three finder squares stay square.
+          enum: [square, round]
+          default: square
+        foreground:
+          type: string
+          description: The color of a dark module, as #rrggbb or #rgb.
+          default: "#000000"
+          examples: ["#0f766e"]
+        background:
+          type: string
+          description: The color behind the code. An empty string is transparent.
+          default: "#ffffff"
+          examples: ["#f0fdfa"]
+    ErrorCode:
+      type: string
+      description: The stable code of an error. A caller branches on it, never on the title.
+      enum:
+        - unauthenticated
+        - too_many_requests
+        - not_found
+        - method_not_allowed
+        - not_acceptable
+        - unsupported_media_type
+        - request_too_large
+        - invalid_argument
+        - invalid_fields
+        - unsupported_version
+        - text_required
+        - invalid_configuration
+        - unreadable
+        - internal
+      examples: [unauthenticated]
+    FieldErrorCode:
+      type: string
+      description: Why a field of a guided kind is refused. The codes are the ones of the page.
+      enum:
+        - required
+        - nameRequired
+        - control
+        - tooLong
+        - tooLongBytes
+        - tooShort
+        - format
+        - ibanChecksum
+        - amountRange
+        - endBeforeStart
+        - payloadTooBig
+      examples: [ibanChecksum]
+    FieldError:
+      type: object
+      description: One refused field. It never holds the value that was sent.
+      required: [code]
+      properties:
+        code:
+          $ref: "#/components/schemas/FieldErrorCode"
+        min:
+          type: integer
+          description: The lower bound that the code names, for example the shortest length.
+          examples: [8]
+        max:
+          type: integer
+          description: The upper bound that the code names, for example the longest length.
+          examples: [70]
+    Problem:
+      type: object
+      description: An error as `application/problem+json`. It never repeats the request or a key.
+      required: [type, title, status, code, request_id]
+      properties:
+        type:
+          type: string
+          description: Always `about:blank`. The `code` says what went wrong.
+          const: "about:blank"
+          examples: ["about:blank"]
+        title:
+          type: string
+          description: A short text for a person.
+          examples: ["A valid API key is required"]
+        status:
+          type: integer
+          description: The HTTP status.
+          examples: [401]
+        code:
+          $ref: "#/components/schemas/ErrorCode"
+        request_id:
+          type: string
+          description: The ID of the request, the same as in the header `X-Request-ID`.
+          examples: ["0c0f3a7e5b7a4f6a"]
+        fields:
+          type: object
+          description: With `invalid_fields`, one entry for each refused field, keyed by the key of the field.
+          additionalProperties:
+            $ref: "#/components/schemas/FieldError"
+          examples:
+            - iban:
+                code: ibanChecksum
+  responses:
+    BadRequest:
+      description: |
+        The body cannot be read (`invalid_argument`), the version is not 1 (`unsupported_version`),
+        there is no text (`text_required`), the style is not valid or its modules do not stand out
+        from the ground by 3:1 (`invalid_configuration`), or the fields of a guided kind are
+        refused (`invalid_fields`).
+      headers:
+        X-Request-ID:
+          $ref: "#/components/headers/RequestId"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            fields:
+              summary: A refused field
+              value:
+                type: about:blank
+                title: The fields of the guided kind are not valid
+                status: 400
+                code: invalid_fields
+                request_id: 0c0f3a7e5b7a4f6a
+                fields:
+                  iban:
+                    code: ibanChecksum
+    Unauthenticated:
+      description: The key is missing or wrong. Both get the same answer.
+      headers:
+        X-Request-ID:
+          $ref: "#/components/headers/RequestId"
+        WWW-Authenticate:
+          description: Always `Bearer`.
+          schema:
+            type: string
+            examples: ["Bearer"]
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            unauthenticated:
+              summary: No valid key
+              value:
+                type: about:blank
+                title: A valid API key is required
+                status: 401
+                code: unauthenticated
+                request_id: 0c0f3a7e5b7a4f6a
+    NotFound:
+      description: There is no such route.
+      headers:
+        X-Request-ID:
+          $ref: "#/components/headers/RequestId"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            notFound:
+              summary: An unknown route
+              value:
+                type: about:blank
+                title: Unknown endpoint
+                status: 404
+                code: not_found
+                request_id: 0c0f3a7e5b7a4f6a
+    MethodNotAllowed:
+      description: The route takes POST only.
+      headers:
+        X-Request-ID:
+          $ref: "#/components/headers/RequestId"
+        Allow:
+          description: Always `POST`.
+          schema:
+            type: string
+            examples: ["POST"]
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            methodNotAllowed:
+              summary: A GET call
+              value:
+                type: about:blank
+                title: Use POST
+                status: 405
+                code: method_not_allowed
+                request_id: 0c0f3a7e5b7a4f6a
+    NotAcceptable:
+      description: The header `Accept` allows neither `image/png` nor `image/svg+xml`.
+      headers:
+        X-Request-ID:
+          $ref: "#/components/headers/RequestId"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            notAcceptable:
+              summary: A format that is not offered
+              value:
+                type: about:blank
+                title: Accept must allow image/png or image/svg+xml
+                status: 406
+                code: not_acceptable
+                request_id: 0c0f3a7e5b7a4f6a
+    RequestTooLarge:
+      description: The body is larger than 64 KiB.
+      headers:
+        X-Request-ID:
+          $ref: "#/components/headers/RequestId"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            requestTooLarge:
+              summary: A body over the limit
+              value:
+                type: about:blank
+                title: The body must be at most 65536 bytes
+                status: 413
+                code: request_too_large
+                request_id: 0c0f3a7e5b7a4f6a
+    UnsupportedMediaType:
+      description: The content type is not `application/json`.
+      headers:
+        X-Request-ID:
+          $ref: "#/components/headers/RequestId"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            unsupportedMediaType:
+              summary: A body of another type
+              value:
+                type: about:blank
+                title: The content type must be application/json
+                status: 415
+                code: unsupported_media_type
+                request_id: 0c0f3a7e5b7a4f6a
+    Unreadable:
+      description: The code does not read back at any error correction level.
+      headers:
+        X-Request-ID:
+          $ref: "#/components/headers/RequestId"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            unreadable:
+              summary: A code that no level repairs
+              value:
+                type: about:blank
+                title: No error correction level gives a code that reads back
+                status: 422
+                code: unreadable
+                request_id: 0c0f3a7e5b7a4f6a
+    TooManyRequests:
+      description: |
+        The key is over its limit of 60 calls a minute, or the address has used up its budget of
+        10 failed calls a minute. Wait for `Retry-After` seconds.
+      headers:
+        X-Request-ID:
+          $ref: "#/components/headers/RequestId"
+        Retry-After:
+          $ref: "#/components/headers/RetryAfter"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            tooManyRequests:
+              summary: Over the limit
+              value:
+                type: about:blank
+                title: Too many requests
+                status: 429
+                code: too_many_requests
+                request_id: 0c0f3a7e5b7a4f6a
+    Internal:
+      description: The server could not answer. The cause is in its log, never in the answer.
+      headers:
+        X-Request-ID:
+          $ref: "#/components/headers/RequestId"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            internal:
+              summary: A failure of the server
+              value:
+                type: about:blank
+                title: Internal error
+                status: 500
+                code: internal
+                request_id: 0c0f3a7e5b7a4f6a

@@ -19,6 +19,7 @@ tasks:
   check:
     desc: Every check, in parallel
     deps:
+      - check:api-run
       - check:chart-docs
       - check:chart-kubeconform
       - check:chart-lint
@@ -27,6 +28,10 @@ tasks:
       - check:commit-signoff
       - check:commit-subjects
       - check:gitignore
+      - check:go-format
+      - check:go-generate
+      - check:go-lint
+      - check:go-test
       - check:image-build
       - check:image-run
       - check:license-headers
@@ -41,6 +46,12 @@ tasks:
       - check:site-typecheck
       - check:spelling
       - check:wording
+
+  check:api-run:
+    desc: Starts the built image of the API read-only as user 65532, first without keys and then with one. Calls both health endpoints, draws a PNG and an SVG, checks the refusals and the metrics, then sends SIGTERM and expects exit 0. Uses free ports
+    deps: [image:api]
+    cmds:
+      - python scripts/api_run.py --engine {{.ENGINE}}
 
   check:chart-docs:
     desc: Fails when the README of the chart is not the one helm-docs writes
@@ -99,8 +110,37 @@ tasks:
     cmds:
       - gitignore-sync check
 
+  check:go-format:
+    desc: Fails when gofumpt or goimports would change a Go file. Prints the diff
+    cmds:
+      - golangci-lint fmt --diff
+
+  check:go-generate:
+    desc: Fails when generating the code again changes a generated Go file
+    vars:
+      BEFORE:
+        sh: git ls-files --cached --others --exclude-standard -- '*.gen.go' | xargs --no-run-if-empty sha256sum
+    cmds:
+      - task: generate
+      - cmd: |
+          after="$(git ls-files --cached --others --exclude-standard -- '*.gen.go' | xargs --no-run-if-empty sha256sum)"
+          test "$after" = "{{.BEFORE}}" || { echo "generated Go code is out of date: run task generate" >&2; exit 1; }
+
+  check:go-lint:
+    desc: golangci-lint over the Go code
+    cmds:
+      - golangci-lint run ./...
+
+  check:go-test:
+    desc: Go tests with the race detector
+    env:
+      # The race detector needs cgo. The release image is built without it.
+      CGO_ENABLED: "1"
+    cmds:
+      - go test -race ./...
+
   check:image-build:
-    desc: Builds the container image of the site
+    desc: Builds the container images of the site and of the API
     cmds:
       - task: image
 
@@ -180,8 +220,15 @@ tasks:
       - python scripts/check_wording.py
 
   build:
-    desc: Build the site as static files in apps/site/.output/public
-    deps: [build:site]
+    desc: Build the site as static files in apps/site/.output/public and the API into bin/qarr-api
+    deps: [build:api, build:site]
+
+  build:api:
+    desc: Build the API into bin/qarr-api
+    vars:
+      MODULE: github.com/ostendorf-cloud/qarr/internal/version
+    cmds:
+      - go build -trimpath -ldflags "-X {{.MODULE}}.Version={{.VERSION}} -X {{.MODULE}}.Revision={{.REVISION}}" -o bin/qarr-api ./cmd/qarr-api
 
   build:site:
     desc: Build the site as static files in apps/site/.output/public, with the placeholders of its image
@@ -212,6 +259,23 @@ tasks:
       - rm -rf .task apps/site/.output apps/site/.nuxt apps/site/test-results apps/site/playwright-report
 
   dev:
+    desc: The site with reload on 127.0.0.1:3300 and the API on 127.0.0.1:3301
+    deps: [dev:api, dev:site]
+
+  dev:api:
+    desc: The API on 127.0.0.1:3301 and its metrics on 127.0.0.1:9090. Keys come from .dev/api-keys, one per line. Without a key every call gets 401
+    deps: [prepare:api-keys]
+    vars:
+      API_PORT: '{{.API_PORT | default "3301"}}'
+      API_METRICS_PORT: '{{.API_METRICS_PORT | default "9090"}}'
+    env:
+      QARR_LISTEN_ADDR: "127.0.0.1:{{.API_PORT}}"
+      QARR_METRICS_ADDR: "127.0.0.1:{{.API_METRICS_PORT}}"
+      QARR_API_KEYS_FILE: "{{.ROOT_DIR}}/.dev/api-keys"
+    cmds:
+      - go run ./cmd/qarr-api
+
+  dev:site:
     desc: The site with reload on 127.0.0.1
     deps: [install:web]
     vars:
@@ -225,11 +289,12 @@ tasks:
       - "{{.COMPOSE}} --profile app down"
 
   fmt:
-    desc: Format the site and the Python scripts
+    desc: Format the site, the Python scripts and the Go code
     deps: [install:web]
     cmds:
       - pnpm --filter @qarr/site exec prettier --write . --ignore-path ../../.prettierignore
       - ruff format scripts tests
+      - golangci-lint fmt
 
   fix:license-headers:
     desc: Add the missing SPDX line to every source file, in the comment style of its type
@@ -237,8 +302,9 @@ tasks:
       - python scripts/check_license_headers.py --fix
 
   generate:
-    desc: Render the README of the chart with helm-docs
+    desc: Generate the Go code from the OpenAPI file and render the README of the chart with helm-docs
     cmds:
+      - go generate ./...
       - helm-docs --chart-search-root charts --log-level error
 
   gitignore:sync:
@@ -248,7 +314,13 @@ tasks:
 
   image:
     desc: Build every container image through Compose
-    deps: [image:site]
+    deps: [image:api, image:site]
+
+  image:api:
+    desc: Build the image of the API
+    deps: [prepare:api-keys]
+    cmds:
+      - "{{.COMPOSE}} --profile app build api"
 
   image:site:
     desc: Build the image of the site on static-server
@@ -276,6 +348,14 @@ tasks:
     cmds:
       - pnpm --filter @qarr/site exec playwright install {{if .CI}}--with-deps {{end}}chromium
 
+  prepare:api-keys:
+    desc: Make the empty file of the local keys, .dev/api-keys, when it is missing. An empty file leaves the API closed
+    status:
+      - test -f .dev/api-keys
+    cmds:
+      - mkdir -p .dev
+      - touch .dev/api-keys
+
   prepare:site:
     desc: Generate the types and the ESLint config of the site
     run: once
@@ -291,11 +371,13 @@ tasks:
       - python scripts/release.py {{if eq .PUBLISH "true"}}--publish {{end}}chart
 
   release:image:
-    desc: Build the release image of the site for amd64 and arm64. With PUBLISH=true push it with SBOM and provenance and sign it. Needs RELEASE_TAG and REPO_OWNER
+    desc: Build a release image, IMAGE=site or IMAGE=api, for amd64 and arm64. With PUBLISH=true push it with SBOM and provenance and sign it. Needs RELEASE_TAG and REPO_OWNER
+    requires:
+      vars: [IMAGE]
     vars:
       PUBLISH: '{{.PUBLISH | default "false"}}'
     cmds:
-      - python scripts/release.py {{if eq .PUBLISH "true"}}--publish {{end}}image site
+      - python scripts/release.py {{if eq .PUBLISH "true"}}--publish {{end}}image {{.IMAGE}}
 
   release:next:
     desc: Show the next version and the changelog that the commits since the last tag demand. Writes nothing
@@ -319,6 +401,7 @@ tasks:
       - "{{.COMPOSE}} --profile app down --volumes"
 
   up:
-    desc: Build the image and run the whole application through Compose, then open http://localhost:3300/de/
+    desc: Build the images and run the whole application through Compose, then open http://localhost:3300/de/. The API answers on http://localhost:3301/v1/codes
+    deps: [prepare:api-keys]
     cmds:
       - "{{.COMPOSE}} --profile app up --build --detach"

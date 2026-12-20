@@ -1,0 +1,48 @@
+{{- /* SPDX-License-Identifier: Apache-2.0 */ -}}
+{{- /*
+The test pod calls the route of the API without a key. Whether the API is closed or open to its keys, the
+answer is 401 as application/problem+json, so the test needs no key and writes none into a pod.
+It also checks that the health path answers 200.
+*/ -}}
+{{- if .Values.api.enabled }}
+{{- $ctx := dict "root" . "component" "test" }}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "qarr.resourceName" (dict "root" . "suffix" "test-api") }}
+  labels:
+    {{- include "qarr.labels" $ctx | nindent 4 }}
+  annotations:
+    "helm.sh/hook": test
+    "helm.sh/hook-delete-policy": before-hook-creation
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  {{- with .Values.imagePullSecrets }}
+  imagePullSecrets:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  securityContext:
+    {{- include "qarr.podSecurityContext" . | nindent 4 }}
+  containers:
+    - name: check
+      image: {{ include "qarr.testImage" .Values.testImage | quote }}
+      imagePullPolicy: IfNotPresent
+      securityContext:
+        {{- include "qarr.securityContext" . | nindent 8 }}
+      command: ["/bin/sh", "-ec"]
+      args:
+        - |
+          base={{ printf "http://%s:8080" (include "qarr.resourceName" (dict "root" . "suffix" "api")) | quote }}
+          # The Service takes a moment to route to the pod.
+          curl --silent --show-error --max-time 10 --output /dev/null --retry 30 --retry-delay 2 --retry-connrefused --retry-all-errors "$base/healthz"
+          headers=$(curl --silent --show-error --max-time 10 --output /dev/null --dump-header - \
+            --request POST --header "Content-Type: application/json" --data '{"v":1,"text":"helm test"}' "$base/v1/codes")
+          status=$(echo "$headers" | head -n 1)
+          case "$status" in
+            *" 401"*) ;;
+            *) echo "POST /v1/codes without a key: $status"; exit 1 ;;
+          esac
+          echo "$headers" | grep -qi "^content-type: application/problem+json" || { echo "the 401 is no problem+json"; exit 1; }
+          echo "POST /v1/codes without a key: $status"
+{{- end }}

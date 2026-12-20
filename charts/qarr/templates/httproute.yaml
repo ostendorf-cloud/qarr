@@ -22,4 +22,21 @@ spec:
       backendRefs:
         - name: {{ include "qarr.resourceName" (dict "root" . "suffix" "") }}
           port: 3000
+    {{- if .Values.api.enabled }}
+    # The API below /api. The service serves /v1/codes and does not know its mount point, so the
+    # rule replaces the prefix with the root before the call reaches it.
+    - matches:
+        - path:
+            type: PathPrefix
+            value: {{ include "qarr.apiPath" . }}
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /
+      backendRefs:
+        - name: {{ include "qarr.resourceName" (dict "root" . "suffix" "api") }}
+          port: 8080
+    {{- end }}
 {{- end }}

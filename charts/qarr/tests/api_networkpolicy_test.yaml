@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: the network policy of the API
+templates:
+  - api-networkpolicy.yaml
+tests:
+  - it: selects the pods of the API and lets the test pod reach the HTTP port
+    asserts:
+      - equal:
+          path: spec.podSelector.matchLabels["app.kubernetes.io/component"]
+          value: api
+      - equal:
+          path: spec.ingress[0].from[0].podSelector.matchLabels["app.kubernetes.io/component"]
+          value: test
+      - lengthEqual:
+          path: spec.ingress
+          count: 2
+
+  - it: opens the HTTP port to the sources that are named
+    set:
+      networkPolicyIngressFrom:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress
+    asserts:
+      - equal:
+          path: spec.ingress[1].from[0].namespaceSelector.matchLabels["kubernetes.io/metadata.name"]
+          value: ingress
+      - equal:
+          path: spec.ingress[1].ports[0].port
+          value: http
+
+  - it: opens the metrics port to the sources that are named and to no one else
+    set:
+      networkPolicyMetricsFrom:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+    asserts:
+      - lengthEqual:
+          path: spec.ingress
+          count: 3
+      - equal:
+          path: spec.ingress[2].ports[0].port
+          value: metrics
+
+  - it: is not created when the policy is off
+    set:
+      networkPolicyEnabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: is not created when the API is off
+    set:
+      api.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
