@@ -50,16 +50,86 @@
       "placeholder": "https://example.org"
     },
     "guided": {
-      "note": "Dieser Link enthält einen Code der Art {kind}. Er wird aus den Feldern im Link gezeichnet. Das Formular für diese Art gehört noch nicht zu dieser Seite.",
-      "content": "Was der Code sagt",
       "toText": "Als freien Text bearbeiten"
     },
     "kind": {
+      "label": "Was der Code enthält",
+      "hint": "Ein geführtes Formular baut den Text im Format, das Scanner erwarten.",
+      "text": "Freier Text",
       "wifi": "WLAN",
       "vcard": "Kontakt (vCard)",
       "event": "Termin",
       "tel": "Telefonnummer",
       "sepa": "SEPA-Überweisung"
+    },
+    "field": {
+      "wifi": {
+        "ssid": "Netzwerkname (SSID)",
+        "security": "Verschlüsselung",
+        "password": "Passwort",
+        "hidden": "Verstecktes Netzwerk"
+      },
+      "vcard": {
+        "given": "Vorname",
+        "family": "Nachname",
+        "org": "Unternehmen",
+        "title": "Position",
+        "phone": "Telefon",
+        "email": "E-Mail-Adresse",
+        "url": "Website",
+        "street": "Straße und Hausnummer",
+        "postal": "Postleitzahl",
+        "city": "Ort",
+        "country": "Land",
+        "note": "Notiz"
+      },
+      "event": {
+        "title": "Titel",
+        "allDay": "Ganztägig",
+        "start": "Beginn",
+        "end": "Ende",
+        "location": "Ort",
+        "description": "Beschreibung"
+      },
+      "tel": {
+        "number": "Telefonnummer"
+      },
+      "sepa": {
+        "name": "Name des Empfängers",
+        "iban": "IBAN",
+        "bic": "BIC",
+        "amount": "Betrag in Euro",
+        "remittance": "Verwendungszweck"
+      }
+    },
+    "hint": {
+      "wifiPassword": "Bei einem offenen Netzwerk nicht nötig. Bleibt im Link im Klartext. Jeder mit dem Link kann es lesen.",
+      "sepaIban": "Bleibt im Link im Klartext. Jeder mit dem Link kann es lesen.",
+      "sepaBic": "Im EWR optional, dort genügt die IBAN. Für andere Länder erforderlich.",
+      "sepaAmount": "Optional. Komma oder Punkt, höchstens zwei Nachkommastellen.",
+      "telNumber": "Mit Ländervorwahl, zum Beispiel +49 151 1234567.",
+      "eventEnd": "Optional."
+    },
+    "option": {
+      "WPA": "WPA, WPA2 oder WPA3",
+      "WEP": "WEP",
+      "nopass": "Keine (offenes Netzwerk)"
+    },
+    "error": {
+      "required": "Dieses Feld ist erforderlich.",
+      "nameRequired": "Gib einen Vor- oder Nachnamen ein.",
+      "control": "Entferne den Zeilenumbruch oder das Steuerzeichen.",
+      "tooLong": "Höchstens {max} Zeichen.",
+      "tooLongBytes": "Höchstens {max} Byte. Buchstaben wie ü belegen zwei oder mehr Byte.",
+      "tooShort": "Mindestens {min} Zeichen.",
+      "format": "Das ist kein gültiger Wert für dieses Feld.",
+      "ibanChecksum": "Die Prüfziffern dieser IBAN stimmen nicht. Prüfe sie auf Tippfehler.",
+      "amountRange": "Der Betrag muss mindestens 0,01 betragen.",
+      "endBeforeStart": "Das Ende liegt vor dem Beginn.",
+      "payloadTooBig": "Der gesamte Zahlungstext darf höchstens {max} Byte lang sein. Kürze den Text."
+    },
+    "switched": {
+      "dropped": "Nicht übernommen aus {from}: {fields}. Es kehrt zurück, wenn du zurückwechselst."
     },
     "shape": {
       "label": "Form der Module",
@@ -84,7 +154,7 @@
       "size": "Größe des Logos",
       "sizeValue": "{percent} % des Codes",
       "plate": "Unterlage hinter dem Logo",
-      "sepaBlocked": "Ein SEPA-Code nimmt kein Logo auf.",
+      "sepaBlocked": "Ein SEPA-Code nimmt kein Logo auf. Das EPC-Format legt die Fehlerkorrektur auf Stufe M fest, die ein Logo anheben würde. Ein Logo, das du hinzugefügt hast, bleibt erhalten und wird bei anderen Arten wieder gezeichnet.",
       "errorType": "Das Bild muss eine PNG-, JPEG- oder SVG-Datei sein.",
       "errorSize": "Das Bild ist größer als {size} MiB.",
       "errorOther": "Dieses Bild lässt sich nicht verwenden."
@@ -92,7 +162,7 @@
   },
   "preview": {
     "title": "Vorschau",
-    "empty": "Gib einen Text ein, um einen Code zu zeichnen.",
+    "empty": "Gib einen Text ein oder fülle das Formular aus, um einen Code zu zeichnen.",
     "failed": "Mit diesen Einstellungen lässt sich der Code nicht zeichnen oder er lässt sich nicht zurücklesen. Ändere den Text, die Farben oder das Logo.",
     "canvas": "Der gezeichnete Code",
     "summary": "Fehlerkorrektur Stufe {level}, {modules} Module",
