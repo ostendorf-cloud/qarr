@@ -15,7 +15,9 @@ import { computed, markRaw, ref, shallowRef, watch, type ComputedRef, type Ref }
 
 import {
   carry,
+  drawStyleFor,
   emptyFields,
+  maxLevelFor,
   serialize,
   SPECS,
   type AllFields,
@@ -90,14 +92,10 @@ export function useQrCode(): QrCodeState {
     kind.value = next
   }
   const style = ref<Style>(defaultStyle())
-  // The style that is drawn and exported. An EPC code (EPC069-12) stays at
-  // error correction level M, which a logo's repair would raise, so a SEPA
-  // code drops the logo and fixes level M. The stored style keeps the logo,
-  // so it is drawn again when the kind changes back. This is the one place
-  // the rule lives.
-  const drawStyle = computed<Style>(() =>
-    kind.value === 'sepa' ? { ...style.value, logo: null, level: 'M' } : style.value,
-  )
+  // The style that is drawn and exported: drawStyleFor holds the rule of
+  // each kind (a SEPA code has no logo and stays at level M). The stored style
+  // keeps the logo, so it is drawn again when the kind changes back.
+  const drawStyle = computed<Style>(() => drawStyleFor(kind.value, style.value))
   const status = ref<Status>('empty')
   // Shallow on purpose, twice over: the result is replaced whole and never
   // edited, and making it deeply reactive would both strip the Matrix of
@@ -119,7 +117,7 @@ export function useQrCode(): QrCodeState {
 
     status.value = 'working'
     try {
-      const drawn = render(content.value, drawStyle.value, kind.value === 'sepa' ? 'M' : 'H')
+      const drawn = render(content.value, drawStyle.value, maxLevelFor(kind.value))
       result.value = markRaw(drawn)
       adjusted.value = drawn.adjusted
       status.value = 'ready'
