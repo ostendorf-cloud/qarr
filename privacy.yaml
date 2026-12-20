@@ -7,11 +7,19 @@ hosting:
   provider: Hetzner
   country: DE
 logs:
-  # The access log of static-server. It holds no content of a code: the share link lives in the
-  # fragment of the address, which a browser never sends.
-  fields: [time, method, path, status, request_id]
+  # The access log of static-server holds time, method, path, status and request_id. It holds no
+  # content of a code: the share link lives in the fragment of the address, which a browser never
+  # sends. The request log of the API, for those who run it, holds time, method, route (the
+  # template, never the path), status, request_id and duration. It holds no body, no key and no
+  # address. The page itself calls no API.
+  fields: [time, method, path, route, status, request_id, duration]
   retention_days: 7
-forms: []
+forms:
+  # Only for those who run the API. The page sends nothing.
+  - fields: [client_address]
+    purpose: Limit the calls with a missing or a wrong key of one address, 10 a minute
+    recipient: None. The address stays in the memory of the API process and is never written or logged
+    retention: At most one minute, and until the process stops
 # The page loads nothing from another origin. The content security policy names only the site
 # itself. A proxy in front of the cluster is part of the infrastructure, not of this site.
 third_parties: []
