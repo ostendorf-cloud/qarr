@@ -148,3 +148,5 @@ mise.*.local.lock
 # Build output and work area of the tasks.
 /bin/
 .task/
+# The keys of the local API. Never committed.
+.dev/

@@ -175,8 +175,8 @@ func hasControl(s string, multiline bool) bool {
 
 var newlines = strings.NewReplacer("\r\n", "\n", "\r", "\n")
 
-// normaliseNewlines makes every line break one LF.
-func normaliseNewlines(s string) string { return newlines.Replace(s) }
+// normalizeNewlines makes every line break one LF.
+func normalizeNewlines(s string) string { return newlines.Replace(s) }
 
 // fold folds a content line at 75 octets, a break being CRLF and one space,
 // never inside a UTF-8 sequence (RFC 5545 section 3.1, RFC 2425 section

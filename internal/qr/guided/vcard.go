@@ -27,7 +27,7 @@ var (
 var vcardEscaper = strings.NewReplacer(`\`, `\\`, `;`, `\;`, `,`, `\,`, "\n", `\n`)
 
 func escapeVCard(value string) string {
-	return vcardEscaper.Replace(normaliseNewlines(value))
+	return vcardEscaper.Replace(normalizeNewlines(value))
 }
 
 func encodeVCard(fields map[string]string) (string, Errors) {
@@ -51,7 +51,7 @@ func encodeVCard(fields map[string]string) (string, Errors) {
 		errs["given"] = FieldError{Code: CodeNameRequired}
 		errs["family"] = FieldError{Code: CodeNameRequired}
 	}
-	phone, phoneOK := normalisePhone(v("phone"))
+	phone, phoneOK := normalizePhone(v("phone"))
 	if _, bad := errs["phone"]; v("phone") != "" && !bad && (!vcardPhone.MatchString(v("phone")) || !phoneOK) {
 		errs["phone"] = FieldError{Code: CodeFormat}
 	}

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-# qarr has no backing service: the code is drawn in the browser. `task up` builds the image of the
-# site and runs it. The Go API of a later task adds its services here.
+# qarr has no backing service: the code is drawn in the browser. `task up` builds the images of the
+# site and of the API and runs both. The page never calls the API.
 services:
   site:
     profiles: [app]
@@ -26,3 +26,37 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+
+  api:
+    profiles: [app]
+    image: qarr-api:local
+    build:
+      context: .
+      dockerfile: build/api/Containerfile
+      args:
+        VERSION: ${VERSION:-dev}
+        REVISION: ${REVISION:-unknown}
+    environment:
+      QARR_LISTEN_ADDR: ":8080"
+      QARR_METRICS_ADDR: ":9090"
+      QARR_LOG_LEVEL: info
+      # The keys are one per line in the file of the secret below. A file without a key leaves the
+      # API closed: every call gets 401.
+      QARR_API_KEYS_FILE: /run/secrets/api-keys
+    secrets:
+      - api-keys
+    read_only: true
+    ports:
+      - "127.0.0.1:${API_PORT:-3301}:8080"
+      - "127.0.0.1:${API_METRICS_PORT:-9090}:9090"
+    healthcheck:
+      test: ["CMD", "/qarr-api", "healthcheck"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+secrets:
+  # `task up` makes the file when it is missing. Put keys into it, one per line, and run
+  # `task up` again. `openssl rand -base64 32` makes a key.
+  api-keys:
+    file: ${API_KEYS_FILE:-./.dev/api-keys}

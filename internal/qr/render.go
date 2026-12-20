@@ -61,11 +61,11 @@ type Result struct {
 
 type rgb struct{ r, g, b uint8 }
 
-var hexColour = regexp.MustCompile(`^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$`)
+var hexColor = regexp.MustCompile(`^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$`)
 
 // parseHex reads #rgb or #rrggbb.
 func parseHex(value string) (rgb, bool) {
-	if !hexColour.MatchString(value) {
+	if !hexColor.MatchString(value) {
 		return rgb{}, false
 	}
 	text := value[1:]
@@ -102,7 +102,7 @@ func contrast(a, b rgb) float64 {
 // Render draws the code of a configuration and checks that it reads back as
 // its text. A code that does not is repaired the way the page does it, by
 // raising the error correction level, and refused when nothing is left to
-// raise. A style the page refuses is refused here: a colour that does not
+// raise. A style the page refuses is refused here: a color that does not
 // parse, or modules that do not stand out from the ground.
 func Render(cfg Config) (*Result, error) {
 	if cfg.Text == "" {
@@ -114,12 +114,12 @@ func Render(cfg Config) (*Result, error) {
 	}
 	fg, ok := parseHex(style.Foreground)
 	if !ok {
-		return nil, fmt.Errorf("%w: foreground is not a colour", ErrInvalid)
+		return nil, fmt.Errorf("%w: foreground is not a color", ErrInvalid)
 	}
 	bg := rgb{0xff, 0xff, 0xff} // what a transparent code is printed on
 	if style.Background != "" {
 		if bg, ok = parseHex(style.Background); !ok {
-			return nil, fmt.Errorf("%w: background is not a colour", ErrInvalid)
+			return nil, fmt.Errorf("%w: background is not a color", ErrInvalid)
 		}
 	}
 	if found := contrast(fg, bg); found < MinContrast {
@@ -243,10 +243,10 @@ func square(img *image.NRGBA, x0, y0, size int, c color.NRGBA) {
 // disc draws a circle inscribed in one module's square.
 func disc(img *image.NRGBA, x0, y0, size int, c color.NRGBA) {
 	radius := float64(size) / 2
-	centre := radius - 0.5
+	center := radius - 0.5
 	for dy := range size {
 		for dx := range size {
-			x, y := float64(dx)-centre, float64(dy)-centre
+			x, y := float64(dx)-center, float64(dy)-center
 			if x*x+y*y <= radius*radius {
 				img.SetNRGBA(x0+dx, y0+dy, c)
 			}

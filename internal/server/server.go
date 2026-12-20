@@ -52,6 +52,9 @@ func New(cfg config.Config, logger *slog.Logger) (*Server, error) {
 	registry.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
 
 	s := &Server{logger: logger, drain: DrainTimeout}
+	if cfg.KeysFileEmpty {
+		logger.Warn("the keys file holds no key", "setting", config.EnvAPIKeysFile)
+	}
 	s.api = api.New(api.Options{
 		Keys:           cfg.Keys,
 		TrustedProxies: cfg.TrustedProxies,

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The publish steps of a release: the image of the site and the chart.
+"""The publish steps of a release: the images of the site and of the API, and the chart.
 
 The release workflow calls these steps through the tasks `release:verify`,
 `release:image`, `release:chart` and `release:publish`. Without `--publish` a step builds what it
@@ -16,7 +16,7 @@ creates its package, is tried three times.
 
 Usage:
     python scripts/release.py verify
-    python scripts/release.py [--publish] image site
+    python scripts/release.py [--publish] image site|api
     python scripts/release.py [--publish] chart
     python scripts/release.py publish
 """
@@ -39,9 +39,11 @@ from urllib.parse import quote
 REGISTRY = "ghcr.io"
 CHART_FILE = Path(__file__).resolve().parent.parent / "charts" / "qarr" / "Chart.yaml"
 # The images: the Containerfile and the name in the registry. The site image starts from the
-# static-server base image that its Containerfile names by digest.
+# static-server base image that its Containerfile names by digest. The API image is built from
+# scratch around one static binary.
 IMAGES = {
     "site": ("build/site/Containerfile", "qarr-site"),
+    "api": ("build/api/Containerfile", "qarr-api"),
 }
 IMAGE_PLATFORMS = ("linux/amd64", "linux/arm64")
 WORKFLOW = "release"

@@ -68,9 +68,9 @@ var (
 // carries no logo in its link, so there is none here.
 type Style struct {
 	Shape Shape `json:"shape"`
-	// Foreground is the colour of a dark module, as #rrggbb or #rgb.
+	// Foreground is the color of a dark module, as #rrggbb or #rgb.
 	Foreground string `json:"foreground"`
-	// Background is the colour behind the code. Empty means transparent.
+	// Background is the color behind the code. Empty means transparent.
 	Background string `json:"background"`
 }
 

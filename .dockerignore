@@ -5,6 +5,10 @@
 !.npmrc
 !apps
 !build/site/static-server.yaml
+!go.mod
+!go.sum
+!cmd
+!internal
 **/node_modules
 **/.nuxt
 **/.output
@@ -12,3 +16,5 @@
 **/.nitro
 **/test-results
 **/playwright-report
+**/*_test.go
+internal/**/testdata

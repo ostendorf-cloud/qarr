@@ -190,6 +190,40 @@ class SiteImage(unittest.TestCase):
         self.assertFalse(any(part.startswith("BASE=") for part in command))
 
 
+class ApiImage(unittest.TestCase):
+    def test_the_api_image_is_built_from_its_containerfile_under_its_own_name(self) -> None:
+        command = release.build_command("api", "1.2.3", REVISION, "Owner", "now", "m", True)
+        self.assertIn("build/api/Containerfile", command)
+        self.assertIn("ghcr.io/owner/qarr-api:1.2.3", command)
+        self.assertNotIn("ghcr.io/owner/qarr-site:1.2.3", command)
+
+    def test_a_new_api_version_is_built_pushed_and_signed_under_its_own_name(self) -> None:
+        metadata = json.dumps({"containerimage.digest": DIGEST})
+        recorder = Recorder()
+
+        def run(command: Sequence[str], env: Mapping[str, str] | None, stdin: str | None) -> str:
+            recorder.commands.append(list(command))
+            text = " ".join(command)
+            if text.startswith("docker buildx imagetools inspect"):
+                raise subprocess.CalledProcessError(1, list(command), output="manifest unknown")
+            if text.startswith("cosign verify"):
+                raise subprocess.CalledProcessError(1, list(command), output="no signatures found")
+            if text.startswith("docker buildx build"):
+                Path(command[command.index("--metadata-file") + 1]).write_text(metadata)
+            return ""
+
+        release.release_image(run, "api", "v1.2.3", "Owner", REPO, REVISION, True, NOW)
+        build = recorder.started("docker buildx build")[0]
+        self.assertIn("build/api/Containerfile", build)
+        self.assertEqual(
+            recorder.started("cosign sign")[0],
+            ["cosign", "sign", "--yes", f"ghcr.io/owner/qarr-api@{DIGEST}"],
+        )
+
+    def test_every_image_has_a_task_name_the_release_script_knows(self) -> None:
+        self.assertEqual(sorted(release.IMAGES), ["api", "site"])
+
+
 class Chart(unittest.TestCase):
     def chart_file(self, text: str) -> Path:
         directory = Path(tempfile.mkdtemp())

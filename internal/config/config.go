@@ -36,6 +36,9 @@ type Config struct {
 	LogLevel slog.Level
 	// Keys are the keys that may call. No key closes the API.
 	Keys Keys
+	// KeysFileEmpty is set when QARR_API_KEYS_FILE names a file that holds no key. The API is then
+	// closed, as it is without the setting, and the process says so.
+	KeysFileEmpty bool
 	// TrustedProxies are the peers whose X-Forwarded-For and X-Request-ID are believed.
 	TrustedProxies []netip.Prefix
 }
@@ -57,7 +60,10 @@ func Load(getenv func(string) string, readFile func(string) ([]byte, error)) (Co
 	}
 
 	keys, err := loadKeys(getenv, readFile)
-	if err != nil {
+	switch {
+	case errors.Is(err, errEmptyFile):
+		cfg.KeysFileEmpty = true
+	case err != nil:
 		return Config{}, err
 	}
 	cfg.Keys = keys
@@ -77,6 +83,10 @@ func valueOr(value, fallback string) string {
 	return fallback
 }
 
+// errEmptyFile is the answer for a keys file that holds no key. An empty file is what Compose
+// mounts when no file was made, and it closes the API like a missing setting does.
+var errEmptyFile = errors.New("the keys file holds no key")
+
 // loadKeys reads the keys from the one setting that is set. With neither set the list is empty.
 func loadKeys(getenv func(string) string, readFile func(string) ([]byte, error)) (Keys, error) {
 	list, path := getenv(EnvAPIKeys), strings.TrimSpace(getenv(EnvAPIKeysFile))
@@ -94,6 +104,9 @@ func loadKeys(getenv func(string) string, readFile func(string) ([]byte, error))
 		return Keys{}, nil
 	}
 	keys, err := ParseKeys(list)
+	if errors.Is(err, ErrNoKeys) && name == EnvAPIKeysFile {
+		return Keys{}, errEmptyFile
+	}
 	if err != nil {
 		return Keys{}, fmt.Errorf("%s: %w", name, err)
 	}

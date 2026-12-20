@@ -91,10 +91,15 @@ func TestLoad(t *testing.T) {
 			wantErr: "QARR_API_KEYS_FILE: cannot read the file",
 		},
 		{
-			name:    "a file without a key",
-			env:     map[string]string{"QARR_API_KEYS_FILE": "/keys"},
-			files:   map[string]string{"/keys": "\n \n"},
-			wantErr: "QARR_API_KEYS_FILE: the list of keys is empty",
+			name:  "a file without a key closes the API",
+			env:   map[string]string{"QARR_API_KEYS_FILE": "/keys"},
+			files: map[string]string{"/keys": "\n \n"},
+			want:  config.Config{ListenAddr: ":8080", MetricsAddr: ":9090", LogLevel: slog.LevelInfo, KeysFileEmpty: true},
+		},
+		{
+			name:    "an environment list without a key is not a list",
+			env:     map[string]string{"QARR_API_KEYS": " , ,\n"},
+			wantErr: "QARR_API_KEYS: the list of keys is empty",
 		},
 		{
 			name:    "a short key names its position",

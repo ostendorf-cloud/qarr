@@ -21,11 +21,11 @@ var (
 	phoneDigits     = regexp.MustCompile(`^\+?\d+$`)
 )
 
-// normalisePhone is the number as the digits a dialler takes: no separators,
+// normalizePhone is the number as the digits a dialler takes: no separators,
 // no zero in parentheses that follows a country code, and a leading plus kept.
 // It is false for a zero in parentheses it cannot place and for anything
 // else than digits.
-func normalisePhone(value string) (string, bool) {
+func normalizePhone(value string) (string, bool) {
 	compact := phoneSeparators.ReplaceAllString(value, "")
 	global := phoneGlobal.MatchString(compact)
 	if phoneCountry.MatchString(compact) {
@@ -44,7 +44,7 @@ func normalisePhone(value string) (string, bool) {
 
 func encodeTel(fields map[string]string) (string, Errors) {
 	raw := trim(fields["number"])
-	compact, ok := normalisePhone(raw)
+	compact, ok := normalizePhone(raw)
 	errs := Errors{}
 
 	switch {

@@ -24,7 +24,7 @@ var (
 var eventEscaper = strings.NewReplacer(`\`, `\\`, `;`, `\;`, `,`, `\,`, "\n", `\n`)
 
 func escapeText(value string) string {
-	return eventEscaper.Replace(normaliseNewlines(value))
+	return eventEscaper.Replace(normalizeNewlines(value))
 }
 
 // realDay reports whether the date exists. The page asks Date.UTC, which reads
