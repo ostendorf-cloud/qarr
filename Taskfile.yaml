@@ -27,6 +27,10 @@ tasks:
       - check:commit-signoff
       - check:commit-subjects
       - check:gitignore
+      - check:go-format
+      - check:go-generate
+      - check:go-lint
+      - check:go-test
       - check:image-build
       - check:image-run
       - check:license-headers
@@ -98,6 +102,35 @@ tasks:
     desc: The .gitignore matches the stacks of its managed region
     cmds:
       - gitignore-sync check
+
+  check:go-format:
+    desc: Fails when gofumpt or goimports would change a Go file. Prints the diff
+    cmds:
+      - golangci-lint fmt --diff
+
+  check:go-generate:
+    desc: Fails when generating the code again changes a generated Go file
+    vars:
+      BEFORE:
+        sh: git ls-files --cached --others --exclude-standard -- '*.gen.go' | xargs --no-run-if-empty sha256sum
+    cmds:
+      - task: generate
+      - cmd: |
+          after="$(git ls-files --cached --others --exclude-standard -- '*.gen.go' | xargs --no-run-if-empty sha256sum)"
+          test "$after" = "{{.BEFORE}}" || { echo "generated Go code is out of date: run task generate" >&2; exit 1; }
+
+  check:go-lint:
+    desc: golangci-lint over the Go code
+    cmds:
+      - golangci-lint run ./...
+
+  check:go-test:
+    desc: Go tests with the race detector
+    env:
+      # The race detector needs cgo. The release image is built without it.
+      CGO_ENABLED: "1"
+    cmds:
+      - go test -race ./...
 
   check:image-build:
     desc: Builds the container image of the site
@@ -225,11 +258,12 @@ tasks:
       - "{{.COMPOSE}} --profile app down"
 
   fmt:
-    desc: Format the site and the Python scripts
+    desc: Format the site, the Python scripts and the Go code
     deps: [install:web]
     cmds:
       - pnpm --filter @qarr/site exec prettier --write . --ignore-path ../../.prettierignore
       - ruff format scripts tests
+      - golangci-lint fmt
 
   fix:license-headers:
     desc: Add the missing SPDX line to every source file, in the comment style of its type
@@ -237,8 +271,9 @@ tasks:
       - python scripts/check_license_headers.py --fix
 
   generate:
-    desc: Render the README of the chart with helm-docs
+    desc: Generate the Go code from the OpenAPI file and render the README of the chart with helm-docs
     cmds:
+      - go generate ./...
       - helm-docs --chart-search-root charts --log-level error
 
   gitignore:sync:
