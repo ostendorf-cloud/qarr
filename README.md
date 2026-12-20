@@ -52,7 +52,7 @@ The image reads these values when it starts. The same image runs on every host.
 | `STATIC_SERVER_VAR_IMPRINT_URL` | The address of the imprint. The footer shows the link when it is set |
 | `STATIC_SERVER_VAR_PRIVACY_URL` | The address of the privacy policy, shown the same way                |
 
-The site has no imprint or privacy page of its own. Both links point to the central pages of the operator.
+The site has no imprint or privacy page of its own. Both links point to the central pages of the operator. `task up` uses `https://simon-ostendorf.de/imprint` and `https://simon-ostendorf.de/privacy`. The chart leaves both empty until you set `imprintUrl` and `privacyUrl`.
 
 ## 📦 Install
 
