@@ -1,0 +1,18 @@
+{
+  "extends": "./.nuxt/tsconfig.json",
+  "include": [
+    "./.nuxt/nuxt.d.ts",
+    "./.nuxt/nuxt.node.d.ts",
+    "app/**/*",
+    "server/**/*",
+    "shared/**/*",
+    "i18n/**/*",
+    "tests/**/*",
+    "scripts/**/*",
+    "e2e/**/*",
+    "*.config.ts"
+  ],
+  "compilerOptions": {
+    "noUncheckedIndexedAccess": false
+  }
+}

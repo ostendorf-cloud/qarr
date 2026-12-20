@@ -1,0 +1,14 @@
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!.npmrc
+!apps
+!build/site/static-server.yaml
+**/node_modules
+**/.nuxt
+**/.output
+**/.data
+**/.nitro
+**/test-results
+**/playwright-report

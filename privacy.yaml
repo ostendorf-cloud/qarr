@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: Apache-2.0
+# The privacy report of qarr.de. The central privacy page reads it. It changes in the same pull
+# request as the processing it describes.
+hosting:
+  # The cluster of the operator, on a rented server. Confirm provider and country against the
+  # infrastructure repository when the site is deployed.
+  provider: Hetzner
+  country: DE
+logs:
+  # The access log of static-server. It holds no content of a code: the share link lives in the
+  # fragment of the address, which a browser never sends.
+  fields: [time, method, path, status, request_id]
+  retention_days: 7
+forms: []
+# The page loads nothing from another origin. The content security policy names only the site
+# itself. A proxy in front of the cluster is part of the infrastructure, not of this site.
+third_parties: []
+storage:
+  - key: ui-color-mode
+    purpose: Remember the color mode (light, dark or system)
+    duration: Until the visitor clears the site data
+    necessary: true
+  - key: qarr-locale
+    purpose: Remember the language that was chosen last, to open the site in it
+    duration: Until the visitor clears the site data
+    necessary: true

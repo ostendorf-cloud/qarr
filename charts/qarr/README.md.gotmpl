@@ -1,0 +1,14 @@
+# qarr chart
+
+{{ template "chart.description" . }}
+
+The chart deploys the image of the site. The image starts from the static-server base image, so it runs read-only as user 65532 and needs no volume. The code is drawn in the browser, so the site needs no database and no secret.
+
+Neither routing resource is created by default. Turn on `ingressEnabled` or `httpRouteEnabled` and set `ingressHost`. The public address of the site is a setting of the running image, so one image runs in every layout.
+
+```sh
+helm install qarr oci://ghcr.io/ostendorf-cloud/charts/qarr \
+  --version <version> --values values.yaml
+```
+
+{{ template "chart.valuesSection" . }}

@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: the services
+templates:
+  - service.yaml
+  - service-metrics.yaml
+tests:
+  - it: keeps the metrics port off the HTTP service
+    template: service.yaml
+    asserts:
+      - lengthEqual:
+          path: spec.ports
+          count: 1
+      - equal:
+          path: spec.ports[0].name
+          value: http
+
+  - it: gives the metrics port its own cluster-internal service
+    template: service-metrics.yaml
+    set:
+      serviceType: LoadBalancer
+    asserts:
+      - equal:
+          path: spec.type
+          value: ClusterIP
+      - equal:
+          path: spec.ports[0].port
+          value: 9091

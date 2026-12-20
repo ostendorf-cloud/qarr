@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# An HTTPRoute below a path of a shared host.
+ingressHost: example.test
+ingressPath: /qarr
+httpRouteEnabled: true
+httpRouteParentRefs:
+  - name: gateway
+    namespace: gateway-system
