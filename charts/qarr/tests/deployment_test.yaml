@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: the deployment of the site
+templates:
+  - deployment.yaml
+tests:
+  - it: runs the image of the version of the chart with no public address and no links by default
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/ostendorf-cloud/qarr-site:0.1.0
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: STATIC_SERVER_PUBLIC_URL
+            value: ""
+          any: true
+      - isNull:
+          path: spec.template.spec.containers[0].env[?(@.name == "STATIC_SERVER_VAR_IMPRINT_URL")]
+
+  - it: pins the image by digest when one is set
+    set:
+      image.digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/ostendorf-cloud/qarr-site@sha256:0000000000000000000000000000000000000000000000000000000000000000
+
+  - it: passes the imprint, the privacy address and the public address as settings of the image
+    set:
+      imprintUrl: https://legal.example.test/imprint
+      privacyUrl: https://legal.example.test/privacy
+      ingressHost: qarr.example.test
+      ingressPath: /tool/
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: STATIC_SERVER_VAR_IMPRINT_URL
+            value: https://legal.example.test/imprint
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: STATIC_SERVER_VAR_PRIVACY_URL
+            value: https://legal.example.test/privacy
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: STATIC_SERVER_PUBLIC_URL
+            value: https://qarr.example.test/tool
+
+  - it: refuses an extra variable that the chart owns
+    set:
+      extraEnv:
+        - name: STATIC_SERVER_VAR_IMPRINT_URL
+          value: https://x.example.test
+    asserts:
+      - failedTemplate: {}
+
+  - it: keeps a variable of the operator
+    set:
+      extraEnv:
+        - name: STATIC_SERVER_LOG_FORMAT
+          value: json
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: STATIC_SERVER_LOG_FORMAT
+            value: json
+
+  - it: mounts no service account token
+    asserts:
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false

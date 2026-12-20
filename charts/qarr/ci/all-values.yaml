@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0
+# Every switch on: an Ingress with TLS, the legal links and the metrics policy.
+imprintUrl: https://legal.example.test/imprint
+privacyUrl: https://legal.example.test/privacy
+ingressHost: qarr.example.test
+ingressEnabled: true
+ingressClassName: nginx
+ingressTlsSecret: qarr-tls
+networkPolicyIngressFrom:
+  - namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: ingress
+networkPolicyMetricsFrom:
+  - namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: monitoring
+replicaCount: 2
+serviceAccount:
+  create: true
+resources:
+  requests:
+    cpu: 10m
+    memory: 32Mi

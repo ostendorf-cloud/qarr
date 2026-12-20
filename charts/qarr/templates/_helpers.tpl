@@ -1,0 +1,120 @@
+{{/* SPDX-License-Identifier: Apache-2.0 */}}
+
+{{- define "qarr.name" -}}
+{{- default .Chart.Name .Values.nameOverride | trunc 63 | trimSuffix "-" }}
+{{- end }}
+
+{{- define "qarr.fullname" -}}
+{{- if .Values.fullnameOverride }}
+{{- .Values.fullnameOverride | trunc 63 | trimSuffix "-" }}
+{{- else }}
+{{- $name := default .Chart.Name .Values.nameOverride }}
+{{- if contains $name .Release.Name }}
+{{- .Release.Name | trunc 63 | trimSuffix "-" }}
+{{- else }}
+{{- printf "%s-%s" .Release.Name $name | trunc 63 | trimSuffix "-" }}
+{{- end }}
+{{- end }}
+{{- end }}
+
+{{- define "qarr.chart" -}}
+{{- printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | trunc 63 | trimSuffix "-" }}
+{{- end }}
+
+{{/* The name of a resource of the site, at most 63 characters. Argument: dict "root" . "suffix" "metrics" (the suffix may be empty) */}}
+{{- define "qarr.resourceName" -}}
+{{- if .suffix -}}
+{{- $room := sub 62 (len .suffix) | int }}
+{{- printf "%s-%s" (include "qarr.fullname" .root | trunc $room | trimSuffix "-") .suffix }}
+{{- else -}}
+{{- include "qarr.fullname" .root }}
+{{- end -}}
+{{- end }}
+
+{{/* Selector labels. Argument: dict "root" . "component" "site" */}}
+{{- define "qarr.selectorLabels" -}}
+app.kubernetes.io/name: {{ include "qarr.name" .root }}
+app.kubernetes.io/instance: {{ .root.Release.Name }}
+app.kubernetes.io/component: {{ .component }}
+{{- end }}
+
+{{/* All labels. Argument: dict "root" . "component" "site" */}}
+{{- define "qarr.labels" -}}
+helm.sh/chart: {{ include "qarr.chart" .root }}
+{{ include "qarr.selectorLabels" . }}
+app.kubernetes.io/version: {{ .root.Chart.AppVersion | quote }}
+app.kubernetes.io/managed-by: {{ .root.Release.Service }}
+{{- end }}
+
+{{/* The image reference of the site. */}}
+{{- define "qarr.image" -}}
+{{- if .Values.image.digest -}}
+{{ .Values.image.repository }}@{{ .Values.image.digest }}
+{{- else -}}
+{{ .Values.image.repository }}:{{ default .Chart.AppVersion .Values.image.tag }}
+{{- end -}}
+{{- end }}
+
+{{/* The image of the test pod. Argument: the value testImage. */}}
+{{- define "qarr.testImage" -}}
+{{- if .digest -}}
+{{- printf "%s:%s@%s" .repository .tag .digest -}}
+{{- else -}}
+{{- printf "%s:%s" .repository .tag -}}
+{{- end -}}
+{{- end }}
+
+{{/* The name of the ServiceAccount. */}}
+{{- define "qarr.serviceAccountName" -}}
+{{- if .Values.serviceAccount.create -}}
+{{- default (include "qarr.resourceName" (dict "root" . "suffix" "")) .Values.serviceAccount.name }}
+{{- else -}}
+{{- default "default" .Values.serviceAccount.name }}
+{{- end -}}
+{{- end }}
+
+{{/* The path prefix without a trailing slash: empty for the root. */}}
+{{- define "qarr.path" -}}
+{{- trimSuffix "/" (default "" .Values.ingressPath) -}}
+{{- end }}
+
+{{/* The path of an Ingress or HTTPRoute rule: `/` for the root. */}}
+{{- define "qarr.rulePath" -}}
+{{- default "/" (include "qarr.path" .) -}}
+{{- end }}
+
+{{/* The public address of the site: https, the host and the path. Empty without a host. */}}
+{{- define "qarr.publicUrl" -}}
+{{- if .Values.ingressHost -}}
+{{- printf "https://%s%s" .Values.ingressHost (include "qarr.path" .) -}}
+{{- end -}}
+{{- end }}
+
+{{/* The security context of the pod. It is fixed: the site runs as a user without rights. */}}
+{{- define "qarr.podSecurityContext" -}}
+fsGroup: 65532
+runAsGroup: 65532
+runAsNonRoot: true
+runAsUser: 65532
+seccompProfile:
+  type: RuntimeDefault
+{{- end }}
+
+{{/* The security context of the container. It is fixed. */}}
+{{- define "qarr.securityContext" -}}
+allowPrivilegeEscalation: false
+capabilities:
+  drop:
+  - ALL
+privileged: false
+readOnlyRootFilesystem: true
+{{- end }}
+
+{{/* Fails when extraEnv sets a setting that the chart owns, so the value would silently lose. Argument: the list. */}}
+{{- define "qarr.checkExtraEnv" -}}
+{{- range . }}
+{{- if has .name (list "STATIC_SERVER_PUBLIC_URL" "STATIC_SERVER_VAR_IMPRINT_URL" "STATIC_SERVER_VAR_PRIVACY_URL" "STATIC_SERVER_LISTEN_ADDR" "STATIC_SERVER_METRICS_LISTEN_ADDR") }}
+{{- fail (printf "extraEnv: %s is set by the chart. Use its value instead (ingressHost, imprintUrl, privacyUrl)" .name) }}
+{{- end }}
+{{- end }}
+{{- end }}

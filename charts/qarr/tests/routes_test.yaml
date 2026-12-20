@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: the routes
+templates:
+  - ingress.yaml
+  - httproute.yaml
+tests:
+  - it: creates no route by default
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: creates an Ingress for the host with TLS
+    template: ingress.yaml
+    set:
+      ingressEnabled: true
+      ingressHost: qarr.example.test
+      ingressTlsSecret: qarr-tls
+      ingressClassName: nginx
+    asserts:
+      - equal:
+          path: spec.rules[0].host
+          value: qarr.example.test
+      - equal:
+          path: spec.rules[0].http.paths[0].path
+          value: /
+      - equal:
+          path: spec.tls[0].secretName
+          value: qarr-tls
+
+  - it: creates no Ingress without a host
+    template: ingress.yaml
+    set:
+      ingressEnabled: true
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: creates an HTTPRoute for a path of a shared host
+    template: httproute.yaml
+    set:
+      httpRouteEnabled: true
+      ingressHost: example.test
+      ingressPath: /qarr/
+      httpRouteParentRefs:
+        - name: gateway
+    asserts:
+      - equal:
+          path: spec.hostnames[0]
+          value: example.test
+      - equal:
+          path: spec.rules[0].matches[0].path.value
+          value: /qarr
+      - equal:
+          path: spec.rules[0].backendRefs[0].port
+          value: 3000

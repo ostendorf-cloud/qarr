@@ -1,0 +1,108 @@
+{{- /* SPDX-License-Identifier: Apache-2.0 */ -}}
+{{- $ctx := dict "root" . "component" "site" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "qarr.resourceName" (dict "root" . "suffix" "") }}
+  labels:
+    {{- include "qarr.labels" $ctx | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "qarr.selectorLabels" $ctx | nindent 6 }}
+  template:
+    metadata:
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "qarr.labels" $ctx | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "qarr.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: {{ add 30 (int .Values.preStopSleepSeconds) }}
+      securityContext:
+        {{- include "qarr.podSecurityContext" . | nindent 8 }}
+      containers:
+        - name: site
+          image: {{ include "qarr.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- include "qarr.securityContext" . | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 3000
+              protocol: TCP
+            - name: metrics
+              containerPort: 9091
+              protocol: TCP
+          env:
+            - name: STATIC_SERVER_LISTEN_ADDR
+              value: ":3000"
+            # The metrics endpoint binds all addresses of the pod, because its Service reaches it through the pod
+            # address. It has its own Service, and the chart never puts it on the HTTP Service.
+            - name: STATIC_SERVER_METRICS_LISTEN_ADDR
+              value: "0.0.0.0:9091"
+            {{- with include "qarr.publicUrl" . }}
+            - name: STATIC_SERVER_PUBLIC_URL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.imprintUrl }}
+            - name: STATIC_SERVER_VAR_IMPRINT_URL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.privacyUrl }}
+            - name: STATIC_SERVER_VAR_PRIVACY_URL
+              value: {{ . | quote }}
+            {{- end }}
+            - name: STATIC_SERVER_BEHIND_TLS_PROXY
+              value: {{ .Values.behindTlsProxy | quote }}
+            - name: STATIC_SERVER_LOG_LEVEL
+              value: {{ .Values.logLevel | quote }}
+            {{- with .Values.extraEnv }}
+            {{- include "qarr.checkExtraEnv" . }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: {{ .Values.preStopSleepSeconds }}
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          {{- with .Values.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

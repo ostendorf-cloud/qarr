@@ -1,0 +1,88 @@
+# SPDX-License-Identifier: Apache-2.0
+# -- Overrides the name of the chart in the names of the resources.
+nameOverride: ""
+# -- Overrides the full name of the resources.
+fullnameOverride: ""
+# -- Number of pods of the site.
+replicaCount: 1
+# -- Secrets that give access to the registry of the images, as a list of `name` entries.
+imagePullSecrets: []
+# -- Type of the Service of the site.
+serviceType: ClusterIP
+
+image:
+  # -- Repository of the image of the site.
+  repository: ghcr.io/ostendorf-cloud/qarr-site
+  # -- Tag of the image. Empty means the version of the chart (`appVersion`).
+  tag: ""
+  # -- Digest of the image. When set, it wins over the tag.
+  digest: ""
+  # -- Pull policy of the image.
+  pullPolicy: IfNotPresent
+
+testImage:
+  # -- Repository of the image of `helm test`, a small image with `curl`. The test pod requests the Service of the site with it.
+  repository: curlimages/curl
+  # -- Tag of the test image.
+  tag: "8.24.0"
+  # -- Digest of the test image. The default pins the tag. Renovate keeps all three values current.
+  digest: "sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c"
+
+# -- Address of the imprint, hosted by you. The footer links it. Empty means no link.
+imprintUrl: ""
+# -- Address of the privacy policy, hosted by you. The footer links it. Empty means no link.
+privacyUrl: ""
+
+# -- Host name of the site. The public address of the site is `https://` and this name, with `ingressPath`. Empty means the chart creates no Ingress and no HTTPRoute, and the image knows no public address.
+ingressHost: ""
+# -- Path of the site below the host. Empty means the root of the host.
+ingressPath: ""
+# -- Creates an Ingress for the host.
+ingressEnabled: false
+# -- Class of the Ingress.
+ingressClassName: ""
+# -- Annotations of the Ingress.
+ingressAnnotations: {}
+# -- Name of the secret with the certificate of the Ingress. Empty means the Ingress has no TLS section.
+ingressTlsSecret: ""
+# -- Creates an HTTPRoute for the host.
+httpRouteEnabled: false
+# -- Gateways the HTTPRoute attaches to, as `parentRefs` entries.
+httpRouteParentRefs: []
+
+# -- Creates a NetworkPolicy that lets only the pod of `helm test` and the sources of `networkPolicyIngressFrom` reach the site.
+networkPolicyEnabled: true
+# -- Sources that may reach the HTTP port, as `from` entries of a NetworkPolicy. Empty means every source.
+networkPolicyIngressFrom: []
+# -- Sources that may reach the metrics port, as `from` entries of a NetworkPolicy. Empty means none.
+networkPolicyMetricsFrom: []
+
+# -- Tells static-server that a proxy ends TLS in front of it, so it sends the header for strict transport security.
+behindTlsProxy: true
+# -- Log level of static-server: debug, info, warn or error.
+logLevel: info
+# -- Seconds the pod waits before it stops, so the Service stops sending requests to it first.
+preStopSleepSeconds: 5
+
+# -- Resources of the container.
+resources: {}
+# -- Extra environment variables of the container. Use them for settings of static-server.
+extraEnv: []
+# -- Annotations of the pod.
+podAnnotations: {}
+# -- Labels of the pod.
+podLabels: {}
+# -- Node selector of the pod.
+nodeSelector: {}
+# -- Affinity of the pod.
+affinity: {}
+# -- Tolerations of the pod.
+tolerations: []
+
+serviceAccount:
+  # -- Creates a ServiceAccount. The pod mounts no token either way.
+  create: false
+  # -- Name of the ServiceAccount. Empty means the name of the release when `create` is on, else `default`.
+  name: ""
+  # -- Annotations of the ServiceAccount.
+  annotations: {}

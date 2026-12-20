@@ -1,0 +1,8 @@
+{{- if include "qarr.publicUrl" . }}
+qarr answers at {{ include "qarr.publicUrl" . }}/ once the route of your cluster points at it.
+{{- else }}
+No host is set, so the chart created no route. Reach the site through the Service:
+  kubectl port-forward service/{{ include "qarr.resourceName" (dict "root" . "suffix" "") }} 3000:3000
+and open http://localhost:3000/. Set ingressHost and turn on ingressEnabled or httpRouteEnabled to publish it.
+{{- end }}
+Check the release with: helm test {{ .Release.Name }}
