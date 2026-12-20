@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: Apache-2.0
+# qarr has no backing service: the code is drawn in the browser. `task up` builds the image of the
+# site and runs it. The Go API of a later task adds its services here.
+services:
+  site:
+    profiles: [app]
+    image: qarr-site:local
+    build:
+      context: .
+      dockerfile: build/site/Containerfile
+      args:
+        VERSION: ${VERSION:-dev}
+        REVISION: ${REVISION:-unknown}
+    environment:
+      STATIC_SERVER_LISTEN_ADDR: ":3000"
+      # The addresses of the page are settings of the running image. Empty means no link.
+      STATIC_SERVER_PUBLIC_URL: http://localhost:${SITE_PORT:-3300}
+      STATIC_SERVER_VAR_IMPRINT_URL: ${IMPRINT_URL:-}
+      STATIC_SERVER_VAR_PRIVACY_URL: ${PRIVACY_URL:-}
+      STATIC_SERVER_LOG_LEVEL: info
+    read_only: true
+    ports:
+      - "127.0.0.1:${SITE_PORT:-3300}:3000"
+    healthcheck:
+      test: ["CMD", "/static-server", "healthcheck"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
