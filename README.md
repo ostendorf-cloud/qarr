@@ -21,7 +21,7 @@
 
 ## ✨ What it is
 
-qarr is the site behind qarr.de. You type a text or a link and get a QR code. You pick the shape of the dots and the colors, add a logo and download the code as PNG or SVG. The site is in German and English.
+qarr is the site behind qarr.de. You type a text or a link and get a QR code. You pick the shape of the dots and the colors, add a logo and download the code as PNG or SVG. Besides free text, the page has forms for WiFi, a contact (vCard), an appointment, a telephone number and a SEPA transfer, and builds the text in the format scanners expect. The site is in German and English.
 
 ## 💡 Why use it
 

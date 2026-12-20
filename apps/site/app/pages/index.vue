@@ -4,8 +4,9 @@ import { buildHead } from '../../shared/seo'
 import { encodeFragment } from '~/utils/url/fragment'
 import { guidedOf } from '~/composables/useUrlFragment'
 
-// The page is thin: the state lives in useQrCode and useUrlFragment. The page is prerendered, the
-// code is drawn after the page is mounted, because the fragment never reaches the server.
+// The page is thin: the state lives in useQrCode and useUrlFragment. The form of every kind, free
+// text or guided, writes into it. The page is prerendered, the code is drawn after the page is
+// mounted, because the fragment never reaches the server.
 const { t, locale } = useI18n()
 const settings = useSiteSettings()
 
@@ -40,6 +41,7 @@ function buildLink(): string {
 function toText(): void {
   code.text.value = code.content.value
   code.kind.value = 'text'
+  code.notice.value = null
 }
 
 onMounted(() => code.redraw())
@@ -69,9 +71,12 @@ onMounted(() => code.redraw())
             <QrForm
               v-model:text="code.text.value"
               v-model:qr-style="code.style.value"
-              :kind="code.kind.value"
-              :content="code.content.value"
+              v-model:kind="code.kind.value"
+              v-model:fields="code.fields.value"
+              :errors="code.errors.value"
+              :notice="code.notice.value"
               :logo-blocked="code.kind.value === 'sepa'"
+              @switch-kind="code.switchKind"
               @to-text="toText"
             />
           </UiCardContent>
