@@ -144,7 +144,7 @@ for (const { locale, lang, text, png, copy, batch } of pages) {
       const styled = await drawnCode(page)
       expect(styled).not.toBe(plain)
 
-      await page.locator('form input[type="file"]').setInputFiles(logo)
+      await page.getByLabel(/Logo picture|Logo-Bild/).setInputFiles(logo)
       await expect(page.getByRole('button', { name: /Remove logo|Logo entfernen/ })).toBeVisible()
       const withLogo = await drawnCode(page)
       expect(withLogo).not.toBe(styled)
@@ -178,7 +178,7 @@ for (const { locale, lang, text, png, copy, batch } of pages) {
       await page.getByRole('textbox', { name: text }).fill('hello')
       await page.getByLabel(/Foreground|Vordergrund/).fill('#dddddd')
       await expect(page.getByRole('alert').first()).toContainText(/3 to 1|3 zu 1/)
-      await page.locator('form input[type="file"]').setInputFiles({
+      await page.getByLabel(/Logo picture|Logo-Bild/).setInputFiles({
         name: 'note.txt',
         mimeType: 'text/plain',
         buffer: Buffer.from('not a picture'),
@@ -264,6 +264,27 @@ test('switches the language and keeps the code in the link', async ({ page }) =>
   await expect(page).toHaveURL(/\/en\/?#/)
   await expect(page.getByRole('textbox', { name: 'Text' })).toHaveValue('https://example.org')
   await expect(page.locator('html')).toHaveAttribute('lang', 'en-US')
+})
+
+test('keeps a SEPA form with its entries when the language changes', async ({ page }) => {
+  await page.goto('/en/')
+  await page.getByLabel('What the code says').selectOption({ label: 'SEPA transfer' })
+  await page.getByLabel('Recipient name').fill('Example Association')
+  await page.getByLabel('IBAN').fill('DE89 3704 0044 0532 0130 00')
+  await expect(page.getByRole('img', { name: 'The drawn code' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Add a logo' })).toBeDisabled()
+  await expect.poll(() => page.evaluate(() => window.location.hash)).toContain('%22sepa%22')
+
+  await page.getByRole('button', { name: /Language/ }).click()
+  await page.getByRole('menuitemradio', { name: 'Deutsch' }).click()
+  await expect(page).toHaveURL(/\/de\/?#/)
+  await expect(page.getByLabel('Was der Code enthält')).toHaveValue('sepa')
+  await expect(page.getByLabel('Name des Empfängers')).toHaveValue('Example Association')
+  await expect(page.getByLabel('IBAN')).toHaveValue('DE89 3704 0044 0532 0130 00')
+  await expect(page.getByRole('img', { name: 'Der gezeichnete Code' })).toBeVisible()
+
+  const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag22aa']).analyze()
+  expect(result.violations).toEqual([])
 })
 
 test('switches the theme and remembers it', async ({ page }) => {

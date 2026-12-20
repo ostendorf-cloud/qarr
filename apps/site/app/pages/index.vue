@@ -4,8 +4,9 @@ import { buildHead } from '../../shared/seo'
 import { encodeFragment } from '~/utils/url/fragment'
 import { guidedOf } from '~/composables/useUrlFragment'
 
-// The page is thin: the state lives in useQrCode and useUrlFragment. The page is prerendered, the
-// code is drawn after the page is mounted, because the fragment never reaches the server.
+// The page is thin: the state lives in useQrCode and useUrlFragment. The form of every kind, free
+// text or guided, writes into it. The page is prerendered, the code is drawn after the page is
+// mounted, because the fragment never reaches the server.
 const { t, locale } = useI18n()
 const settings = useSiteSettings()
 
@@ -40,6 +41,12 @@ function buildLink(): string {
 function toText(): void {
   code.text.value = code.content.value
   code.kind.value = 'text'
+  code.notice.value = null
+}
+
+// A logo is raw pixels that no watcher sees change, so a template with one needs a redraw.
+function onTemplateApplied({ hasLogo }: { hasLogo: boolean }): void {
+  if (hasLogo) code.redraw()
 }
 
 // What a field of a guided kind takes when the file has no column for it.
@@ -65,21 +72,39 @@ onMounted(() => code.redraw())
         <UiSkeleton class="mt-6 h-64 w-full" />
       </template>
       <div class="grid gap-6 lg:grid-cols-2">
-        <UiCard as="section" :aria-labelledby="'form-title'">
-          <UiCardHeader>
-            <UiCardTitle id="form-title" as="h2">{{ t('form.title') }}</UiCardTitle>
-          </UiCardHeader>
-          <UiCardContent>
-            <QrForm
-              v-model:text="code.text.value"
-              v-model:qr-style="code.style.value"
-              :kind="code.kind.value"
-              :content="code.content.value"
-              :logo-blocked="code.kind.value === 'sepa'"
-              @to-text="toText"
-            />
-          </UiCardContent>
-        </UiCard>
+        <div class="flex flex-col gap-6">
+          <UiCard as="section" :aria-labelledby="'form-title'">
+            <UiCardHeader>
+              <UiCardTitle id="form-title" as="h2">{{ t('form.title') }}</UiCardTitle>
+            </UiCardHeader>
+            <UiCardContent>
+              <QrForm
+                v-model:text="code.text.value"
+                v-model:qr-style="code.style.value"
+                v-model:kind="code.kind.value"
+                v-model:fields="code.fields.value"
+                :errors="code.errors.value"
+                :notice="code.notice.value"
+                :logo-blocked="code.kind.value === 'sepa'"
+                @switch-kind="code.switchKind"
+                @to-text="toText"
+              />
+            </UiCardContent>
+          </UiCard>
+
+          <UiCard as="section" :aria-labelledby="'templates-title'">
+            <UiCardHeader>
+              <UiCardTitle id="templates-title" as="h2">{{ t('templates.title') }}</UiCardTitle>
+            </UiCardHeader>
+            <UiCardContent>
+              <TemplatePanel
+                v-model:qr-style="code.style.value"
+                :logo-blocked="code.kind.value === 'sepa'"
+                @applied="onTemplateApplied"
+              />
+            </UiCardContent>
+          </UiCard>
+        </div>
 
         <UiCard as="section" :aria-labelledby="'preview-title'">
           <UiCardHeader>

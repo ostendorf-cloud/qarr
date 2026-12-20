@@ -50,16 +50,86 @@
       "placeholder": "https://example.org"
     },
     "guided": {
-      "note": "This link carries a code of the kind {kind}. It is drawn from the fields stored in the link. The form for this kind is not part of this page yet.",
-      "content": "What the code says",
       "toText": "Edit as free text"
     },
     "kind": {
+      "label": "What the code says",
+      "hint": "A guided form builds the text for you, in the format scanners expect.",
+      "text": "Free text",
       "wifi": "WiFi",
       "vcard": "Contact (vCard)",
       "event": "Appointment",
       "tel": "Telephone number",
       "sepa": "SEPA transfer"
+    },
+    "field": {
+      "wifi": {
+        "ssid": "Network name (SSID)",
+        "security": "Security",
+        "password": "Password",
+        "hidden": "Hidden network"
+      },
+      "vcard": {
+        "given": "First name",
+        "family": "Last name",
+        "org": "Organization",
+        "title": "Job title",
+        "phone": "Telephone",
+        "email": "Email address",
+        "url": "Website",
+        "street": "Street and number",
+        "postal": "Postal code",
+        "city": "City",
+        "country": "Country",
+        "note": "Note"
+      },
+      "event": {
+        "title": "Title",
+        "allDay": "All day",
+        "start": "Start",
+        "end": "End",
+        "location": "Location",
+        "description": "Description"
+      },
+      "tel": {
+        "number": "Telephone number"
+      },
+      "sepa": {
+        "name": "Recipient name",
+        "iban": "IBAN",
+        "bic": "BIC",
+        "amount": "Amount in euro",
+        "remittance": "Reference"
+      }
+    },
+    "hint": {
+      "wifiPassword": "Not needed for an open network. Stays in the link in plain text. Anyone with the link can read it.",
+      "sepaIban": "Stays in the link in plain text. Anyone with the link can read it.",
+      "sepaBic": "Optional within the EEA, where the IBAN is enough. Required for other countries.",
+      "sepaAmount": "Optional. A comma or a dot, at most two decimals.",
+      "telNumber": "With country code, for example +49 151 1234567.",
+      "eventEnd": "Optional."
+    },
+    "option": {
+      "WPA": "WPA or WPA2 or WPA3",
+      "WEP": "WEP",
+      "nopass": "None (open network)"
+    },
+    "error": {
+      "required": "This field is required.",
+      "nameRequired": "Enter a first or a last name.",
+      "control": "Remove the line break or control character.",
+      "tooLong": "At most {max} characters.",
+      "tooLongBytes": "At most {max} bytes. Letters such as ü take two or more bytes.",
+      "tooShort": "At least {min} characters.",
+      "format": "This is not a valid value for this field.",
+      "ibanChecksum": "The check digits of this IBAN are wrong. Check for a typing error.",
+      "amountRange": "The amount must be at least 0.01.",
+      "endBeforeStart": "The end is before the start.",
+      "payloadTooBig": "The whole payment text may be at most {max} bytes. Shorten the text."
+    },
+    "switched": {
+      "dropped": "Not carried over from {from}: {fields}. It returns if you switch back."
     },
     "shape": {
       "label": "Module shape",
@@ -84,7 +154,7 @@
       "size": "Logo size",
       "sizeValue": "{percent}% of the code",
       "plate": "Plate behind the logo",
-      "sepaBlocked": "A SEPA code takes no logo.",
+      "sepaBlocked": "A SEPA code takes no logo. The EPC format fixes error correction level M, which a logo would raise. A logo you added is kept and drawn again for other kinds.",
       "errorType": "The picture must be a PNG, JPEG or SVG file.",
       "errorSize": "The picture is larger than {size} MiB.",
       "errorOther": "That picture could not be used."
@@ -92,7 +162,7 @@
   },
   "preview": {
     "title": "Preview",
-    "empty": "Type a text to draw a code.",
+    "empty": "Type a text or fill in the form to draw a code.",
     "failed": "This code cannot be drawn with these settings, or it does not read back. Change the text, the colors or the logo.",
     "canvas": "The drawn code",
     "summary": "Error correction level {level}, {modules} modules",
@@ -179,59 +249,51 @@
       "outputTooLarge": "The codes need more than {size} MiB. Use fewer rows or a smaller code size.",
       "outputFailed": "The file could not be put together. Nothing was kept. Try again with other rows.",
       "failed": "The run failed. Nothing was kept. Try again."
-    },
-    "field": {
-      "wifi": {
-        "ssid": "Network name (SSID)",
-        "security": "Security",
-        "password": "Password",
-        "hidden": "Hidden network"
-      },
-      "vcard": {
-        "given": "First name",
-        "family": "Last name",
-        "org": "Organization",
-        "title": "Job title",
-        "phone": "Telephone",
-        "email": "Email address",
-        "url": "Website",
-        "street": "Street and number",
-        "postal": "Postal code",
-        "city": "City",
-        "country": "Country",
-        "note": "Note"
-      },
-      "event": {
-        "title": "Title",
-        "allDay": "All day",
-        "start": "Start",
-        "end": "End",
-        "location": "Location",
-        "description": "Description"
-      },
-      "tel": {
-        "number": "Telephone number"
-      },
-      "sepa": {
-        "name": "Recipient name",
-        "iban": "IBAN",
-        "bic": "BIC",
-        "amount": "Amount in euro",
-        "remittance": "Reference"
-      }
-    },
-    "fieldError": {
-      "required": "Required.",
-      "nameRequired": "Enter a first or a last name.",
-      "control": "Remove the line break or control character.",
-      "tooLong": "At most {max} characters.",
-      "tooLongBytes": "At most {max} bytes.",
-      "tooShort": "At least {min} characters.",
-      "format": "Not a valid value.",
-      "ibanChecksum": "The check digits are wrong.",
-      "amountRange": "At least 0.01.",
-      "endBeforeStart": "The end is before the start.",
-      "payloadTooBig": "The whole text may be at most {max} bytes. Shorten it."
     }
+  },
+  "templates": {
+    "title": "Templates",
+    "description": "A template keeps the colors, the shape and the logo of the current code under a name. Templates stay in this browser. They are never sent anywhere and never part of a shared link.",
+    "nameLabel": "Name of the template",
+    "nameHint": "1 to {max} characters.",
+    "save": "Save current style",
+    "list": "Saved templates",
+    "empty": "No templates saved yet.",
+    "hasLogo": "with logo",
+    "apply": "Apply",
+    "rename": "Rename",
+    "remove": "Remove",
+    "cancel": "Cancel",
+    "renameLabel": "New name for {name}",
+    "renameSave": "Save name",
+    "confirm": "Remove {name} for good?",
+    "confirmYes": "Remove",
+    "export": "Export templates",
+    "import": "Import templates",
+    "importLabel": "Template file",
+    "importHint": "A file exported from this page, at most {size} MB.",
+    "stored": "A stored logo is at most {side} by {side} pixels. At most {max} templates are kept.",
+    "unavailable": "This browser does not allow storing data for this site, so templates cannot be saved. The rest of the page works.",
+    "logoSkipped": "A SEPA code takes no logo, so the logo was left out.",
+    "saved": "Saved as {name}.",
+    "applied": "Applied {name}.",
+    "renamed": "Renamed to {name}.",
+    "removed": "Removed {name}.",
+    "exportedOne": "Exported 1 template.",
+    "exported": "Exported {count} templates.",
+    "imported": "Added {added}, skipped {skipped}.",
+    "error": {
+      "unavailable": "This browser does not allow storing data for this site.",
+      "full": "The browser has no room left for this template. Remove a template and try again.",
+      "limit": "At most {max} templates can be kept. Remove one first.",
+      "name": "Enter a name of 1 to {max} characters without line breaks.",
+      "format": "This file is not a template export.",
+      "logo": "The logo is larger than {side} by {side} pixels and cannot be stored.",
+      "missing": "This template no longer exists.",
+      "fileTooLarge": "The file is larger than {size} MB."
+    },
+    "applyLabel": "Apply {name}",
+    "renameLabelButton": "Rename {name}",
+    "removeLabel": "Remove {name}"
   }
 }

@@ -1,32 +1,55 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script setup lang="ts">
 import { ratio } from '~/utils/theme/contrast'
-import type { Kind } from '~/utils/qr/guided'
+import { KINDS, type AllFields, type Errors, type Kind } from '~/utils/qr/guided'
 import { fromFile, LOGO_TYPES, MAX_LOGO_BYTES } from '~/utils/qr/logo'
 import { MIN_CONTRAST, type Style } from '~/utils/qr/style'
 
-// The form of the page: the text, the colors, the shape and the logo. The data goes up through
-// the models. A picture is read in this tab and never sent anywhere.
-withDefaults(
+// The form of the page: the kind of the code, its text or its guided form, the colors, the shape
+// and the logo. The data goes up through the models. A picture is read in this tab and never sent
+// anywhere. A change of kind is not written here but emitted, so the parent can carry the fields
+// over and say what it left behind.
+const props = withDefaults(
   defineProps<{
-    /** The kind of the code. A link from the guided form carries another kind than text. */
-    kind?: Kind
-    /** What a code of a guided kind says, shown read-only. */
-    content?: string
+    /** What a guided form refuses, by field key. */
+    errors?: Errors
+    /** What the last switch of kind left behind, if anything. */
+    notice?: { from: Kind; dropped: string[] } | null
     /** True for a SEPA code, which takes no logo: the standard fixes the error correction level. */
     logoBlocked?: boolean
   }>(),
-  { kind: 'text', content: '', logoBlocked: false },
+  { errors: () => ({}), notice: null, logoBlocked: false },
 )
-const emit = defineEmits<{ toText: [] }>()
+const emit = defineEmits<{ toText: []; switchKind: [Kind] }>()
 
 const { t } = useI18n()
 
+const kind = defineModel<Kind>('kind', { default: 'text' })
+const fields = defineModel<AllFields>('fields', { required: true })
 const text = defineModel<string>('text', { default: '' })
 // Named qrStyle: Vue reserves a prop named style for its own class and style merging.
 const style = defineModel<Style>('qrStyle', { required: true })
 
 const id = useId()
+
+function kindLabel(value: Kind): string {
+  return t(`form.kind.${value}`)
+}
+
+/** The status line after a switch: the kind that was left and the labels of what stayed behind. */
+const droppedText = computed(() => {
+  const notice = props.notice
+  if (!notice) return ''
+  const labels = notice.dropped.map((key) =>
+    notice.from === 'text' ? kindLabel('text') : t(`form.field.${notice.from}.${key}`),
+  )
+  return t('form.switched.dropped', { from: kindLabel(notice.from), fields: labels.join(', ') })
+})
+
+function onKindChosen(value: unknown): void {
+  const next = String(value)
+  if ((KINDS as readonly string[]).includes(next)) emit('switchKind', next as Kind)
+}
 
 /** Every change replaces the whole style: a model tells its parent only when it is reassigned. */
 function patch(fields: Partial<Style>): void {
@@ -109,6 +132,22 @@ function removeLogo(): void {
 
 <template>
   <form class="flex flex-col gap-6" @submit.prevent>
+    <UiField>
+      <UiFieldLabel :for="`${id}-kind`">{{ t('form.kind.label') }}</UiFieldLabel>
+      <UiNativeSelect
+        :id="`${id}-kind`"
+        :model-value="kind"
+        :aria-describedby="`${id}-kind-hint`"
+        @update:model-value="onKindChosen"
+      >
+        <UiNativeSelectOption v-for="option in KINDS" :key="option" :value="option">
+          {{ kindLabel(option) }}
+        </UiNativeSelectOption>
+      </UiNativeSelect>
+      <UiFieldDescription :id="`${id}-kind-hint`">{{ t('form.kind.hint') }}</UiFieldDescription>
+    </UiField>
+    <p v-if="notice" role="status" class="text-sm text-muted-foreground">{{ droppedText }}</p>
+
     <UiField v-if="kind === 'text'">
       <UiFieldLabel :for="`${id}-text`">{{ t('form.text.label') }}</UiFieldLabel>
       <UiTextarea
@@ -122,20 +161,14 @@ function removeLogo(): void {
       />
       <UiFieldDescription :id="`${id}-text-hint`">{{ t('form.text.hint') }}</UiFieldDescription>
     </UiField>
-    <div v-else class="flex flex-col gap-3">
-      <UiAlert role="status">
-        <UiAlertDescription>{{ t('form.guided.note', { kind: t(`form.kind.${kind}`) }) }}</UiAlertDescription>
-      </UiAlert>
-      <UiField>
-        <UiFieldLabel :for="`${id}-content`">{{ t('form.guided.content') }}</UiFieldLabel>
-        <UiTextarea
-          :id="`${id}-content`"
-          :model-value="content"
-          :rows="4"
-          readonly
-          class="font-mono text-sm"
-        />
-      </UiField>
+    <div v-else class="flex flex-col gap-4">
+      <GuidedFields
+        :key="kind"
+        :model-value="fields[kind]"
+        :kind="kind"
+        :errors="errors"
+        @update:model-value="(next) => (fields = { ...fields, [kind]: next })"
+      />
       <UiButton type="button" variant="secondary" class="w-fit" @click="emit('toText')">
         {{ t('form.guided.toText') }}
       </UiButton>

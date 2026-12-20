@@ -188,8 +188,8 @@ function problemText(item: Problem): string {
   if (item.code === 'empty-text') return t('batch.problem.emptyText')
   return Object.entries(item.errors)
     .map(([key, error]) => {
-      const name = props.kind === 'text' ? key : t(`batch.field.${props.kind}.${key}`)
-      return `${name}: ${t(`batch.fieldError.${error.code}`, { min: error.min ?? 0, max: error.max ?? 0 })}`
+      const name = props.kind === 'text' ? key : t(`form.field.${props.kind}.${key}`)
+      return `${name}: ${t(`form.error.${error.code}`, { min: error.min ?? 0, max: error.max ?? 0 })}`
     })
     .join(' ')
 }
@@ -315,7 +315,7 @@ function download(): void {
           </UiNativeSelect>
         </UiField>
         <UiField v-for="spec in specs" :key="spec.key">
-          <UiFieldLabel :for="`${id}-${spec.key}`">{{ t(`batch.field.${kind}.${spec.key}`) }}</UiFieldLabel>
+          <UiFieldLabel :for="`${id}-${spec.key}`">{{ t(`form.field.${kind}.${spec.key}`) }}</UiFieldLabel>
           <UiNativeSelect
             :id="`${id}-${spec.key}`"
             :model-value="column(mapping.fields[spec.key])"

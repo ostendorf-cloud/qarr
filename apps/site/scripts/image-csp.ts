@@ -86,7 +86,7 @@ try {
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin })
   await page.getByRole('textbox', { name: 'Text' }).fill('https://example.org')
   await page.getByRole('img', { name: 'The drawn code' }).waitFor({ timeout: 10_000 })
-  await page.locator('form input[type="file"]').setInputFiles({
+  await page.getByLabel('Logo picture').setInputFiles({
     name: 'logo.svg',
     mimeType: 'image/svg+xml',
     buffer: Buffer.from(

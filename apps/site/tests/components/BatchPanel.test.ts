@@ -54,10 +54,10 @@ describe('BatchPanel', () => {
     const wrapper = await mountSuspended(BatchPanel, {
       props: { ...base, kind: 'wifi' as const, fields: emptyFields().wifi },
     })
-    await choose(wrapper, csvFile('ssid,password\nGuest,secret\n,nothing\n'))
+    await choose(wrapper, csvFile('ssid,password\nGuest,correct horse\n,battery staple\n'))
     expect(wrapper.text()).toContain('Netzwerkname (SSID)')
     expect(wrapper.find('[data-problems]').text()).toContain('Zeile 3')
-    expect(wrapper.find('[data-problems]').text()).toContain('Pflichtfeld')
+    expect(wrapper.find('[data-problems]').text()).toContain('erforderlich')
   })
 
   it('refuses a file over the row bound whole, with its row count', async () => {
