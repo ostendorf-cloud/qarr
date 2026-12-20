@@ -7,7 +7,7 @@
   </picture>
 </h1>
 
-**Make a QR code in your browser, style it, add a logo and download it as PNG or SVG**
+**Make QR codes in your browser, style them, add a logo and download them as PNG, SVG or a PDF sheet**
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-00656e?style=flat-square&labelColor=24292f)](LICENSE)
 [![CI](https://img.shields.io/github/actions/workflow/status/ostendorf-cloud/qarr/check.yaml?label=CI&style=flat-square&labelColor=24292f)](https://github.com/ostendorf-cloud/qarr/actions/workflows/check.yaml)
@@ -21,11 +21,12 @@
 
 ## ✨ What it is
 
-qarr is the site behind qarr.de. You type a text or a link and get a QR code. You pick the shape of the dots and the colors, add a logo and download the code as PNG or SVG. The site is in German and English.
+qarr is the site behind qarr.de. You type a text or a link and get a QR code. You pick the shape of the dots and the colors, add a logo and download the code as PNG or SVG. A CSV file turns into one code per row, as a ZIP of PNG or SVG files or as a PDF sheet with cut marks. The site is in German and English.
 
 ## 💡 Why use it
 
 - **The content stays in your browser.** The code is drawn on your device. The site has no server that receives your text.
+- **A CSV file stays in your browser too.** The file is read and drawn in a tab, at most 100 rows at a time, and never uploaded. Every code is read back before it goes into the ZIP of PNG or SVG files or onto the PDF sheet. A larger file is refused whole.
 - **A link carries the whole setup.** The settings and the text are in the part of the address after the `#`. A browser never sends that part to a server. Open the link and you get the same code. The logo is not part of the link.
 - **No cookies and no tracking.** The site stores two values in the browser: the color mode and the language you chose.
 - **It checks the result.** The page reads the drawn code back and tells you when the colors or the logo make it unreadable.
