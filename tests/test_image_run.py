@@ -32,11 +32,6 @@ class CheckPage(unittest.TestCase):
         problems = image_run.check_page("/de-DE/", 200, HEADERS, page(image_run.IMPRINT), LINKED)
         self.assertEqual(problems, [f"/de-DE/: the footer does not link {image_run.PRIVACY}"])
 
-    def test_the_old_address_needs_no_footer_but_the_headers(self) -> None:
-        self.assertEqual(image_run.check_page("/de/", 200, HEADERS, "<p>x</p>", LINKED), [])
-        problems = image_run.check_page("/de/", 200, {}, "<p>x</p>", LINKED)
-        self.assertIn("/de/: the header referrer-policy is missing", problems)
-
     def test_a_link_in_the_header_is_no_footer_link(self) -> None:
         self.assertEqual(image_run.footer_links(page()), [])
         self.assertEqual(image_run.footer_links("<p>no footer</p>"), [])

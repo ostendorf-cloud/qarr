@@ -29,19 +29,9 @@ export default defineNuxtConfig({
     // static-server compresses nothing when a request arrives, so the build writes .gz and .br files.
     compressPublicAssets: true,
     prerender: {
-      // The root page that leads to a language, the pages of the languages, the two pages of the old
-      // addresses /de/ and /en/ (they forward in the browser), the two files for search engines and
-      // the page for an unknown address.
-      routes: [
-        '/index.html',
-        '/de-DE/',
-        '/en-US/',
-        '/de/index.html',
-        '/en/index.html',
-        '/robots.txt',
-        '/sitemap.xml',
-        '/404.html',
-      ],
+      // The root page that leads to a language, the pages of the languages, the two files for
+      // search engines and the page for an unknown address.
+      routes: ['/index.html', '/de-DE/', '/en-US/', '/robots.txt', '/sitemap.xml', '/404.html'],
       failOnError: true,
     },
   },
@@ -53,7 +43,7 @@ export default defineNuxtConfig({
   },
 
   i18n: {
-    // The locale is in the path: /de-DE/ and /en-US/. The old addresses /de/ and /en/ are files of their own.
+    // The locale is in the path: /de-DE/ and /en-US/.
     strategy: 'prefix',
     defaultLocale,
     baseUrl: settings.siteUrl,

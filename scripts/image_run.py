@@ -2,9 +2,8 @@
 """Starts the built image of the site the way it ships and checks what it serves.
 
 The image runs read-only as user 65532 without capabilities, on a free port. The script starts it
-twice. With the links of the imprint and the privacy policy it fetches `/de-DE/`, `/en-US/` and
-the old `/de/`. It expects the footer of the first two to link both addresses. Without them it
-expects the footer to have no such link.
+twice. With the links of the imprint and the privacy policy it fetches `/de-DE/` and `/en-US/` and
+expects the footer to link both addresses. Without them it expects the footer to have no such link.
 Both times it expects the security headers on the pages and a policy that names no other origin.
 Then it loads the site in Chromium under that policy (apps/site/scripts/image-csp.ts) and stops
 the container.
@@ -32,9 +31,7 @@ ROOT = Path(__file__).resolve().parent.parent
 IMAGE = "qarr-site:local"
 IMPRINT = "https://legal.example.test/imprint"
 PRIVACY = "https://legal.example.test/privacy"
-PAGES = ("/de-DE/", "/en-US/", "/de/")
-# The old address forwards in the browser. It has no footer, but it gets the same headers.
-FORWARDING = ("/de/",)
+PAGES = ("/de-DE/", "/en-US/")
 REQUIRED_HEADERS = (
     "content-security-policy",
     "x-content-type-options",
@@ -122,8 +119,6 @@ def check_page(
         problems.append(f"{path}: the policy allows inline code")
     if "__ss_" in html:
         problems.append(f"{path}: a placeholder of the build is left in the page")
-    if path in FORWARDING:
-        return problems
     links = footer_links(html)
     for address in (case.imprint, case.privacy):
         if address and address not in links:

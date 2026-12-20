@@ -38,12 +38,6 @@ async function find(pathname: string): Promise<string | null> {
 
 createServer(async (request, response) => {
   const url = new URL(request.url ?? '/', `http://127.0.0.1:${port}`)
-  // Like the file server: a directory without the slash goes to the address with it.
-  if (!url.pathname.endsWith('/') && !extname(url.pathname) && (await find(`${url.pathname}/`))) {
-    response.writeHead(308, { Location: `${url.pathname}/${url.search}` })
-    response.end()
-    return
-  }
   const file = await find(url.pathname)
   const status = file ? 200 : 404
   const path = file ?? join(root, '404.html')

@@ -12,12 +12,6 @@
     } catch (error) {
       // Storage can be blocked. The language of the browser decides.
     }
-    // Browsers that chose a language before the codes had a region stored de or en.
-    if (target === 'de' || target === 'en') {
-      target = languages.filter(function (code) {
-        return code.slice(0, 2) === target
-      })[0]
-    }
     if (languages.indexOf(target) === -1) {
       target = languages[0]
       var preferred =

@@ -12,7 +12,7 @@ The commit hook needs `python3` on the path. You need a container engine for `ch
 
 The repository holds the site (`apps/site`, a Nuxt app that is built to static files), the API (`cmd/qarr-api` and `internal`, in Go), its contract (`api/openapi.yaml`), the images (`build/site`, `build/api`), the Helm chart (`charts/qarr`) and the scripts of the checks (`scripts`, `tests`).
 
-`task dev` serves the site with reload on `http://127.0.0.1:3300/de-DE/` and the API on `http://127.0.0.1:3301`. The old addresses `/de/` and `/en/` redirect in the browser. `task up` builds the images and runs them through Compose.
+`task dev` serves the site with reload on `http://127.0.0.1:3300/de-DE/` and the API on `http://127.0.0.1:3301`. `task up` builds the images and runs them through Compose.
 
 ## Checks
 

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { describe, expect, it } from 'vitest'
-import { legacyPage } from '../shared/legacy-page'
 import { rootPage } from '../shared/root-page'
 import { buildHead, robotsTxt, sitemapXml, structuredData } from '../shared/seo'
 import { readSettings } from '../shared/settings'
@@ -123,23 +122,5 @@ describe('rootPage', () => {
     const page = rootPage(readSettings({ QARR_SITE_BASE: '/site' }))
     expect(page).toContain('href="/site/en-US/"')
     expect(page).toContain('src="/site/choose-language.js"')
-  })
-})
-
-describe('legacyPage', () => {
-  it('points to the new address and forwards in the browser', () => {
-    const page = legacyPage(settings, 'de-DE')
-    expect(page).toContain('<link rel="canonical" href="https://qarr.de/de-DE/">')
-    expect(page).toContain('noindex')
-    expect(page).toContain('<script src="/legacy-locale.js" data-target="/de-DE/"></script>')
-    expect(page).toContain('<noscript><meta http-equiv="refresh" content="0; url=/de-DE/"></noscript>')
-    expect(page).toContain('<a href="/de-DE/" lang="de-DE">Deutsch</a>')
-  })
-
-  it('follows the base path of the site', () => {
-    const page = legacyPage(readSettings({ QARR_SITE_BASE: '/site' }), 'en-US')
-    expect(page).toContain('data-target="/site/en-US/"')
-    expect(page).toContain('url=/site/en-US/')
-    expect(page).toContain('src="/site/legacy-locale.js"')
   })
 })

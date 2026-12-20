@@ -301,30 +301,10 @@ test('the root address sends the visitor to a language', async ({ page }) => {
   await expect(page).toHaveURL(/\/(de-DE|en-US)\/$/)
 })
 
-test('the old addresses go to the new ones', async ({ page }) => {
-  await page.goto('/de/')
-  await expect(page).toHaveURL(/\/de-DE\/$/)
-  await page.goto('/en/')
-  await expect(page).toHaveURL(/\/en-US\/$/)
-})
-
-test('the old address without a slash goes to the new one', async ({ page }) => {
-  await page.goto('/de')
-  await expect(page).toHaveURL(/\/de-DE\/$/)
-})
-
-test('an old share link keeps its settings', async ({ page }) => {
-  const fragment = encodeURIComponent(JSON.stringify({ v: 1, text: 'https://example.org/old' }))
-  await page.goto(`/de/#${fragment}`)
-  await expect(page).toHaveURL(/\/de-DE\/#/)
-  expect(await page.evaluate(() => window.location.hash)).toContain('example.org')
-  await expect(page.getByRole('textbox', { name: 'Text' })).toHaveValue('https://example.org/old')
-})
-
-test('a language stored before the change still counts', async ({ page }) => {
-  await page.addInitScript(() => window.localStorage.setItem('qarr-locale', 'en'))
-  await page.goto('/')
-  await expect(page).toHaveURL(/\/en-US\/$/)
+test('the old addresses answer 404', async ({ request }) => {
+  for (const path of ['/de/', '/en/']) {
+    expect((await request.get(path)).status()).toBe(404)
+  }
 })
 
 test.describe('the language of the browser', () => {

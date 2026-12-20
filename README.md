@@ -41,7 +41,7 @@ podman run --rm --read-only -p 127.0.0.1:3000:3000 \
   ghcr.io/ostendorf-cloud/qarr-site:<version>
 ```
 
-Open `http://127.0.0.1:3000/de-DE/` or `/en-US/`. The old addresses `/de/` and `/en/` redirect in the browser and keep the share link.
+Open `http://127.0.0.1:3000/de-DE/` or `/en-US/`.
 
 ## ⚙️ Settings
 
