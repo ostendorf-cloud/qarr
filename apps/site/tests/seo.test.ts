@@ -1,23 +1,24 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { describe, expect, it } from 'vitest'
+import { legacyPage } from '../shared/legacy-page'
 import { rootPage } from '../shared/root-page'
 import { buildHead, robotsTxt, sitemapXml, structuredData } from '../shared/seo'
 import { readSettings } from '../shared/settings'
 
 const settings = readSettings({})
-const input = { settings, locale: 'de', title: 'Titel', description: 'Beschreibung' }
+const input = { settings, locale: 'de-DE', title: 'Titel', description: 'Beschreibung' }
 
 describe('buildHead', () => {
   it('names the canonical address of the locale', () => {
-    expect(buildHead(input).link).toContainEqual({ rel: 'canonical', href: 'https://qarr.de/de/' })
+    expect(buildHead(input).link).toContainEqual({ rel: 'canonical', href: 'https://qarr.de/de-DE/' })
   })
 
   it('lists every language and a default as alternates', () => {
     expect(buildHead(input).link.filter((item) => item.rel === 'alternate')).toEqual([
-      { rel: 'alternate', hreflang: 'de-DE', href: 'https://qarr.de/de/' },
-      { rel: 'alternate', hreflang: 'en-US', href: 'https://qarr.de/en/' },
-      { rel: 'alternate', hreflang: 'x-default', href: 'https://qarr.de/de/' },
+      { rel: 'alternate', hreflang: 'de-DE', href: 'https://qarr.de/de-DE/' },
+      { rel: 'alternate', hreflang: 'en-US', href: 'https://qarr.de/en-US/' },
+      { rel: 'alternate', hreflang: 'x-default', href: 'https://qarr.de/de-DE/' },
     ])
   })
 
@@ -28,7 +29,7 @@ describe('buildHead', () => {
     expect(head.meta).toContainEqual({ name: 'description', content: 'Beschreibung' })
     expect(head.meta).toContainEqual({ property: 'og:locale', content: 'de_DE' })
     expect(head.meta).toContainEqual({ property: 'og:locale:alternate', content: 'en_US' })
-    expect(head.meta).toContainEqual({ property: 'og:url', content: 'https://qarr.de/de/' })
+    expect(head.meta).toContainEqual({ property: 'og:url', content: 'https://qarr.de/de-DE/' })
   })
 
   it('adds the picture of the preview only when there is one', () => {
@@ -52,12 +53,12 @@ describe('structured data', () => {
     const data = JSON.parse(script[0]!.innerHTML)
     expect(data['@context']).toBe('https://schema.org')
     const [site, app] = data['@graph']
-    expect(site).toMatchObject({ '@type': 'WebSite', url: 'https://qarr.de/de/', inLanguage: 'de-DE' })
+    expect(site).toMatchObject({ '@type': 'WebSite', url: 'https://qarr.de/de-DE/', inLanguage: 'de-DE' })
     expect(app).toMatchObject({
       '@type': 'WebApplication',
       name: 'qarr',
       description: 'Beschreibung',
-      url: 'https://qarr.de/de/',
+      url: 'https://qarr.de/de-DE/',
     })
   })
 
@@ -66,7 +67,7 @@ describe('structured data', () => {
       (JSON.parse(structuredData({ ...input, locale }))['@graph'] as { '@id': string }[]).map(
         (item) => item['@id'],
       )
-    const [german, english] = [ids('de'), ids('en')]
+    const [german, english] = [ids('de-DE'), ids('en-US')]
     for (const [index, id] of german.entries()) expect(english[index]).not.toBe(id)
   })
 
@@ -76,7 +77,7 @@ describe('structured data', () => {
 
   it('follows the base path of the site', () => {
     const below = readSettings({ QARR_SITE_URL: 'https://example.com/site' })
-    expect(structuredData({ ...input, settings: below })).toContain('"url":"https://example.com/site/de/"')
+    expect(structuredData({ ...input, settings: below })).toContain('"url":"https://example.com/site/de-DE/"')
   })
 
   it('cannot end the script element', () => {
@@ -95,13 +96,16 @@ describe('robotsTxt and sitemapXml', () => {
   it('lists each page once with the alternates', () => {
     const xml = sitemapXml(settings)
     expect(xml.split('<url>')).toHaveLength(3)
-    expect(xml).toContain('<loc>https://qarr.de/de/</loc>')
-    expect(xml).toContain('hreflang="x-default" href="https://qarr.de/de/"')
+    expect(xml).toContain('<loc>https://qarr.de/de-DE/</loc>')
+    expect(xml).toContain('<loc>https://qarr.de/en-US/</loc>')
+    expect(xml).toContain('hreflang="x-default" href="https://qarr.de/de-DE/"')
+    expect(xml).not.toContain('/de/')
+    expect(xml).not.toContain('/en/')
   })
 
   it('follows another address of the site', () => {
     expect(sitemapXml(readSettings({ QARR_SITE_URL: 'https://example.com' }))).toContain(
-      '<loc>https://example.com/en/</loc>',
+      '<loc>https://example.com/en-US/</loc>',
     )
   })
 })
@@ -109,15 +113,33 @@ describe('robotsTxt and sitemapXml', () => {
 describe('rootPage', () => {
   it('links both languages, loads its script from a file and is not indexed', () => {
     const page = rootPage(settings)
-    expect(page).toContain('href="/de/"')
-    expect(page).toContain('href="/en/"')
+    expect(page).toContain('href="/de-DE/"')
+    expect(page).toContain('href="/en-US/"')
     expect(page).toContain('<script src="/choose-language.js"></script>')
     expect(page).toContain('noindex')
   })
 
   it('writes the base path into the links of the root page', () => {
     const page = rootPage(readSettings({ QARR_SITE_BASE: '/site' }))
-    expect(page).toContain('href="/site/en/"')
+    expect(page).toContain('href="/site/en-US/"')
     expect(page).toContain('src="/site/choose-language.js"')
+  })
+})
+
+describe('legacyPage', () => {
+  it('points to the new address and forwards in the browser', () => {
+    const page = legacyPage(settings, 'de-DE')
+    expect(page).toContain('<link rel="canonical" href="https://qarr.de/de-DE/">')
+    expect(page).toContain('noindex')
+    expect(page).toContain('<script src="/legacy-locale.js" data-target="/de-DE/"></script>')
+    expect(page).toContain('<noscript><meta http-equiv="refresh" content="0; url=/de-DE/"></noscript>')
+    expect(page).toContain('<a href="/de-DE/" lang="de-DE">Deutsch</a>')
+  })
+
+  it('follows the base path of the site', () => {
+    const page = legacyPage(readSettings({ QARR_SITE_BASE: '/site' }), 'en-US')
+    expect(page).toContain('data-target="/site/en-US/"')
+    expect(page).toContain('url=/site/en-US/')
+    expect(page).toContain('src="/site/legacy-locale.js"')
   })
 })

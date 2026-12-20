@@ -41,7 +41,7 @@ podman run --rm --read-only -p 127.0.0.1:3000:3000 \
   ghcr.io/ostendorf-cloud/qarr-site:<version>
 ```
 
-Open `http://127.0.0.1:3000/de/` or `/en/`.
+Open `http://127.0.0.1:3000/de-DE/` or `/en-US/`. The old addresses `/de/` and `/en/` redirect in the browser and keep the share link.
 
 ## ⚙️ Settings
 
@@ -142,7 +142,7 @@ The log is JSON on standard output, one line for each request with the method, t
 
 ## 🛠️ Development
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). `task dev` serves the site with reload on `http://127.0.0.1:3300/de/` and the API on `http://127.0.0.1:3301`. `task up` builds both images and runs them. The API starts closed. Put keys into `.dev/api-keys`, one per line, and run `task up` again.
+See [CONTRIBUTING.md](CONTRIBUTING.md). `task dev` serves the site with reload on `http://127.0.0.1:3300/de-DE/` and the API on `http://127.0.0.1:3301`. `task up` builds both images and runs them. The API starts closed. Put keys into `.dev/api-keys`, one per line, and run `task up` again.
 
 ## 🤝 Contributing
 

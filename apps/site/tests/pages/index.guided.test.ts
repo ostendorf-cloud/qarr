@@ -11,7 +11,7 @@ import { decodeFragment, encodeFragment } from '~/utils/url/fragment'
 const mounted: { unmount: () => void }[] = []
 
 /** The page as a visitor of the English or the German address sees it. */
-async function openPage(locale: 'en' | 'de' = 'en') {
+async function openPage(locale: 'en-US' | 'de-DE' = 'en-US') {
   const wrapper = await mountSuspended(Page, { route: `/${locale}/`, attachTo: document.body })
   mounted.push(wrapper)
   return wrapper
@@ -160,7 +160,7 @@ describe('guided input on the page', () => {
   })
 
   it('shows German labels on the German address', async () => {
-    await openPage('de')
+    await openPage('de-DE')
     await chooseKind('SEPA-Überweisung', 'Was der Code enthält')
 
     expect(screen.getByLabelText(/Name des Empfängers/)).toBeInTheDocument()

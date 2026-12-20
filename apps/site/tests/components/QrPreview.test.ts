@@ -12,7 +12,7 @@ const base = {
   result: null,
   adjusted: [],
   qrStyle: defaultStyle(),
-  buildLink: () => 'https://qarr.example/de/#x',
+  buildLink: () => 'https://qarr.example/de-DE/#x',
   linkLength: 10,
 }
 
@@ -64,7 +64,7 @@ describe('QrPreview', () => {
       .find((b) => b.text() === 'Link kopieren')!
       .trigger('click')
     await vi.waitFor(() => expect(wrapper.text()).toContain('Link kopiert'))
-    expect(writeText).toHaveBeenCalledWith('https://qarr.example/de/#x')
+    expect(writeText).toHaveBeenCalledWith('https://qarr.example/de-DE/#x')
 
     writeText.mockRejectedValue(new Error('denied'))
     await wrapper

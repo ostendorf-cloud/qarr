@@ -5,12 +5,18 @@
 // page shows a link for each language. Keep the codes in step with shared/settings.ts.
 ;(function () {
   try {
-    var languages = ['de', 'en']
+    var languages = ['de-DE', 'en-US']
     var target = ''
     try {
       target = window.localStorage.getItem('qarr-locale') || ''
     } catch (error) {
       // Storage can be blocked. The language of the browser decides.
+    }
+    // Browsers that chose a language before the codes had a region stored de or en.
+    if (target === 'de' || target === 'en') {
+      target = languages.filter(function (code) {
+        return code.slice(0, 2) === target
+      })[0]
     }
     if (languages.indexOf(target) === -1) {
       target = languages[0]
@@ -19,7 +25,7 @@
       for (var i = 0; i < preferred.length; i++) {
         var tag = String(preferred[i]).toLowerCase()
         var match = languages.filter(function (code) {
-          return code === tag.slice(0, 2)
+          return code.slice(0, 2).toLowerCase() === tag.slice(0, 2)
         })[0]
         if (match) {
           target = match

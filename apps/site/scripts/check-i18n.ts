@@ -20,7 +20,7 @@ import {
 } from './i18n-check-lib.ts'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
-const sourceLocale = 'en'
+const sourceLocale = 'en-US'
 const localeDir = join(root, 'i18n', 'locales')
 
 async function walk(dir: string): Promise<string[]> {

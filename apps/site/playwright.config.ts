@@ -20,7 +20,7 @@ export default defineConfig({
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
     command: 'node e2e/static-server.ts',
-    url: `http://127.0.0.1:${port}/de/`,
+    url: `http://127.0.0.1:${port}/de-DE/`,
     reuseExistingServer: false,
     env: { E2E_SITE_PORT: String(port) },
   },

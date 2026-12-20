@@ -8,8 +8,8 @@ import { defaultLocale, languageTags, pageUrl, type Settings } from './settings'
 // The script is a file of its own (public/choose-language.js), so the page has no inline code.
 
 const languages = [
-  { code: 'de', name: 'Deutsch' },
-  { code: 'en', name: 'English' },
+  { code: 'de-DE', name: 'Deutsch' },
+  { code: 'en-US', name: 'English' },
 ] as const
 
 export function rootPage(settings: Settings): string {
