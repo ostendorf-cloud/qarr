@@ -12,11 +12,11 @@ minimumReleaseAgeExclude:
 # No release of the direct dependencies fixes these advisories yet. Remove each entry when the
 # dependency chain ships the fixed version.
 # tar comes from nitropack through @vercel/nft and @mapbox/node-pre-gyp (fixed in 8.0.2).
-# minimatch comes from archiver through readdir-glob (fixed in 11.0.8).
+# minimatch comes from archiver through readdir-glob (fixed in 11.0.8). editorconfig, from js-beautify in the tests, asks for 9.
 # glob comes from js-beautify through @vue/test-utils, in the tests only (GHSA-c6wh-w8c3-cv3g and GHSA-qxr8-q827-836c, fixed in 14.0.6).
 overrides:
   glob@<14.0.6: ^14.0.9
   tar@<8: ^8.0.2
-  minimatch@>=10 <11: ^11.0.8
+  minimatch@<11.0.8: ^11.0.8
 allowBuilds:
   esbuild: true
