@@ -24,3 +24,12 @@ storage:
     purpose: Remember the language that was chosen last, to open the site in it
     duration: Until the visitor clears the site data
     necessary: true
+  - key: qarr.templates
+    purpose: Keep the templates the visitor saved (name, colours, shape, logo size and settings)
+    duration: Until the visitor removes the template or clears the site data
+    necessary: true
+  # <id> stands for the id of one saved template.
+  - key: qarr.template-logo.<id>
+    purpose: Keep the logo of one saved template, as pixels
+    duration: Until the visitor removes the template or clears the site data
+    necessary: true
