@@ -9,7 +9,7 @@ Then it loads the site in Chromium under that policy (apps/site/scripts/image-cs
 the container.
 
 Usage:
-    python scripts/image_run.py --engine podman [--image localhost/qarr-site:local]
+    python scripts/image_run.py --engine podman [--image qarr-site:local]
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-IMAGE = "localhost/qarr-site:local"
+IMAGE = "qarr-site:local"
 IMPRINT = "https://legal.example.test/imprint"
 PRIVACY = "https://legal.example.test/privacy"
 PAGES = ("/de/", "/en/")
@@ -42,6 +42,17 @@ TIMEOUT_SECONDS = 60.0
 INTERVAL_SECONDS = 1.0
 
 Fetch = Callable[[str], tuple[int, Mapping[str, str], str]]
+
+
+def image_reference(engine: str, image: str | None) -> str:
+    """The name of the built image as the engine knows it.
+
+    Compose names the image `qarr-site:local`. Podman stores it below `localhost/`, and Docker
+    stores it without a registry. A name without a registry is not a local image for Podman.
+    """
+    if image:
+        return image
+    return f"localhost/{IMAGE}" if engine == "podman" else IMAGE
 
 
 def free_port() -> int:
@@ -156,7 +167,13 @@ def check_case(engine: str, image: str, case: Case, number: int) -> list[str]:
     port = free_port()
     name = f"qarr-image-run-{number}-{port}"
     url = f"http://127.0.0.1:{port}"
-    subprocess.run(run_command(engine, image, name, port, case), check=True, capture_output=True)
+    started = subprocess.run(
+        run_command(engine, image, name, port, case), capture_output=True, text=True, check=False
+    )
+    if started.returncode != 0:
+        return [
+            f"{case.name}: {engine} run failed with {started.returncode}: {started.stderr.strip()}"
+        ]
     try:
         if not wait_until(lambda: healthy(url)):
             logs = subprocess.run(
@@ -199,11 +216,11 @@ def browser_check(url: str, case: Case) -> list[str]:
 def main(argv: Sequence[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--engine", default="podman")
-    parser.add_argument("--image", default=IMAGE)
+    parser.add_argument("--image", default=None)
     args = parser.parse_args(argv[1:])
     problems: list[str] = []
     for number, case in enumerate(CASES):
-        problems += check_case(args.engine, args.image, case, number)
+        problems += check_case(args.engine, image_reference(args.engine, args.image), case, number)
     for problem in problems:
         print(problem, file=sys.stderr)
     if problems:

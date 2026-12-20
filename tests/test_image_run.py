@@ -79,6 +79,17 @@ class RunCommand(unittest.TestCase):
         self.assertFalse(any("VAR_" in part for part in command))
 
 
+class ImageReference(unittest.TestCase):
+    def test_podman_keeps_a_built_image_below_localhost(self) -> None:
+        self.assertEqual(image_run.image_reference("podman", None), "localhost/qarr-site:local")
+
+    def test_docker_has_no_registry_in_the_name(self) -> None:
+        self.assertEqual(image_run.image_reference("docker", None), "qarr-site:local")
+
+    def test_an_image_from_the_command_line_wins(self) -> None:
+        self.assertEqual(image_run.image_reference("docker", "x/y:1"), "x/y:1")
+
+
 class Waiting(unittest.TestCase):
     def test_waits_until_the_check_passes(self) -> None:
         answers = iter([False, False, True])
