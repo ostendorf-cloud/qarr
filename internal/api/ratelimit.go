@@ -121,6 +121,11 @@ func (b *failureBudget) sweep(now time.Time) {
 		return
 	}
 	b.lastSweep = now
+	b.removeRefilled(now)
+}
+
+// removeRefilled deletes every entry that has refilled.
+func (b *failureBudget) removeRefilled(now time.Time) {
 	for addr, limiter := range b.entries {
 		if limiter.TokensAt(now) >= FailuresPerMinute {
 			delete(b.entries, addr)
@@ -133,7 +138,8 @@ func (b *failureBudget) sweep(now time.Time) {
 func (b *failureBudget) expire(now time.Time) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	b.sweep(now)
+	b.lastSweep = now
+	b.removeRefilled(now)
 }
 
 // makeRoom runs at the cap. Entries that refilled are gone already or go now, and when none has,

@@ -25,11 +25,7 @@ func TestAPI_sweepForgetsAnIdleAddress(t *testing.T) {
 	}
 
 	ticks := make(chan time.Time)
-	done := make(chan struct{})
-	go func() {
-		a.sweepOn(t.Context(), ticks)
-		close(done)
-	}()
+	go a.sweepOn(t.Context(), ticks)
 	mu.Lock()
 	now = epoch.Add(time.Minute + sweepEvery)
 	mu.Unlock()
