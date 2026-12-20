@@ -112,7 +112,7 @@
   },
   "templates": {
     "title": "Vorlagen",
-    "description": "Eine Vorlage speichert die Farben, die Form und das Logo des aktuellen Codes unter einem Namen. Vorlagen bleiben in diesem Browser. Sie werden nirgends hin gesendet und gehören nie zu einem geteilten Link.",
+    "description": "Eine Vorlage speichert die Farben, die Form und das Logo des aktuellen Codes unter einem Namen. Vorlagen bleiben in diesem Browser. Sie werden nirgendwohin gesendet und gehören nie zu einem geteilten Link.",
     "nameLabel": "Name der Vorlage",
     "nameHint": "1 bis {max} Zeichen.",
     "save": "Aktuellen Stil speichern",

@@ -25,7 +25,7 @@ storage:
     duration: Until the visitor clears the site data
     necessary: true
   - key: qarr.templates
-    purpose: Keep the templates the visitor saved (name, colours, shape, logo size and settings)
+    purpose: Keep the templates the visitor saved (name, colors, shape, logo size and settings)
     duration: Until the visitor removes the template or clears the site data
     necessary: true
   # <id> stands for the id of one saved template.

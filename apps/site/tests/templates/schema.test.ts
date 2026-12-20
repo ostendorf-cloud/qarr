@@ -78,7 +78,7 @@ describe('parseTemplate', () => {
     expect(parseTemplate({ ...base, background }, 'abc')).toBeNull()
   })
 
-  it('accepts a transparent and a coloured background', () => {
+  it('accepts a transparent and a colored background', () => {
     expect(parseTemplate({ ...base, background: '' }, 'abc')).not.toBeNull()
     expect(parseTemplate({ ...base, background: '#FFFFFF' }, 'abc')?.background).toBe('#ffffff')
   })

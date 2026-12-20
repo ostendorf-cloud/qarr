@@ -127,7 +127,7 @@ describe('TemplatePanel', () => {
     expect(Object.keys(localStorage).filter((k) => k.startsWith('qarr.template-logo.'))).toEqual([])
   })
 
-  it('keeps the template when the confirmation is cancelled', async () => {
+  it('keeps the template when the confirmation is canceled', async () => {
     const wrapper = await mountPanel()
     await save(wrapper, 'Marke')
 

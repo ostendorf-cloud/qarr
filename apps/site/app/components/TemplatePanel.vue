@@ -134,8 +134,8 @@ function remove(template: Template): void {
   say(t('templates.removed', { name: template.name }))
   // The button that was pressed is gone: land on the next template, the previous one when it was
   // the last, or on the name field when none is left.
-  const neighbour = templates.value[Math.min(at, templates.value.length - 1)]
-  void focus(neighbour ? `[data-template="${neighbour.id}"] [data-action="apply"]` : '[data-name] input')
+  const neighbor = templates.value[Math.min(at, templates.value.length - 1)]
+  void focus(neighbor ? `[data-template="${neighbor.id}"] [data-action="apply"]` : '[data-name] input')
 }
 
 function exportFile(): void {

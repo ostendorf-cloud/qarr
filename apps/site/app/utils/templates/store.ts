@@ -5,7 +5,7 @@
  * import as a file. Nothing here makes a network request.
  *
  * Two kinds of record, so a logo never sits in the small metadata record:
- * `qarr.templates` holds the list (names, colours, shape, and for a logo
+ * `qarr.templates` holds the list (names, colors, shape, and for a logo
  * only its size and settings), `qarr.template-logo.<id>` holds one logo's
  * pixels as base64. Local storage rather than IndexedDB: both are per
  * origin and local, but the access is synchronous, the page needs no

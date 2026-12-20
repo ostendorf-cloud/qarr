@@ -89,8 +89,8 @@ describe('the template store', () => {
 
   it.each([
     ['a script in the name is kept as text only, never executed', { name: '<img src=x onerror=1>' }, true],
-    ['a colour that is not #rrggbb', { foreground: 'red' }, false],
-    ['a CSS injection as colour', { foreground: '#000000; background:url(x)' }, false],
+    ['a color that is not #rrggbb', { foreground: 'red' }, false],
+    ['a CSS injection as color', { foreground: '#000000; background:url(x)' }, false],
     ['a shape that is not known', { shape: 'star' }, false],
     ['an empty name', { name: '' }, false],
     ['a name with a line break', { name: 'a\nb' }, false],
@@ -475,7 +475,7 @@ describe('parseTemplate', () => {
     expect(parsed?.logo?.width).toBe(MAX_LOGO_SIDE)
   })
 
-  it('lower cases colours and builds its own value', () => {
+  it('lower cases colors and builds its own value', () => {
     const parsed = parseTemplate(
       {
         name: ' A  b ',

@@ -62,7 +62,7 @@ export interface TemplateRecord {
   } | null
 }
 
-const COLOUR = /^#[0-9a-fA-F]{6}$/
+const COLOR = /^#[0-9a-fA-F]{6}$/
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/
 const ID = /^[a-z0-9]{1,16}$/
 
@@ -139,8 +139,8 @@ export function parseTemplate(raw: unknown, id: string): Template | null {
   const name = cleanName(raw.name)
   if (name === null) return null
   const { foreground, background, shape } = raw
-  if (typeof foreground !== 'string' || !COLOUR.test(foreground)) return null
-  if (typeof background !== 'string' || (background !== '' && !COLOUR.test(background))) return null
+  if (typeof foreground !== 'string' || !COLOR.test(foreground)) return null
+  if (typeof background !== 'string' || (background !== '' && !COLOR.test(background))) return null
   if (shape !== 'square' && shape !== 'round') return null
 
   let logo: TemplateLogo | null = null
@@ -185,7 +185,7 @@ export function toRecord(template: Template): TemplateRecord {
   }
 }
 
-/** What a template carries out of a style: colours, shape and logo. */
+/** What a template carries out of a style: colors, shape and logo. */
 export function fromStyle(style: Style, id: string, name: string): Template {
   const { logo } = style
   return {
