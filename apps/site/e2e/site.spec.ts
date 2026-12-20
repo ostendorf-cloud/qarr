@@ -1,8 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 
+import { readFileSync } from 'node:fs'
+
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test as base, type Page } from '@playwright/test'
 
+// What the suite checks: the head and the landmarks, an accessibility scan, a code that is made,
+// styled, given a logo, exported and shared as a link, a batch from a CSV file as a ZIP and as a
+// PDF sheet, a file over the row bound that is refused, the footer links, the language, the theme,
+// and that nothing is stored but the preferences.
+//
 // The suite builds the site with these two addresses (task check:site-e2e). The image and the
 // replacement of its placeholders are tested by `task check:image-run`.
 const imprint = 'https://legal.example.test/imprint'
@@ -34,9 +41,48 @@ const test = base.extend({
 })
 
 const pages = [
-  { locale: 'de', lang: 'de-DE', text: 'Text', png: 'PNG herunterladen', copy: 'Link kopieren' },
-  { locale: 'en', lang: 'en-US', text: 'Text', png: 'Download PNG', copy: 'Copy link' },
+  {
+    locale: 'de',
+    lang: 'de-DE',
+    text: 'Text',
+    png: 'PNG herunterladen',
+    copy: 'Link kopieren',
+    batch: { file: 'CSV-Datei', generate: '3 Codes erzeugen', type: 'Dateityp', refused: '101 Zeilen' },
+  },
+  {
+    locale: 'en',
+    lang: 'en-US',
+    text: 'Text',
+    png: 'Download PNG',
+    copy: 'Copy link',
+    batch: { file: 'CSV file', generate: 'Generate 3 codes', type: 'File type', refused: '101 rows' },
+  },
 ]
+
+// A CSV file of three rows, named like the columns the page maps on its own.
+const threeRows = {
+  name: 'codes.csv',
+  mimeType: 'text/csv',
+  buffer: Buffer.from(
+    'label,text\nRegal 7,https://example.org/a\nRegal 8,https://example.org/b\nBüro,https://example.org/c\n',
+  ),
+}
+
+/** The names of the entries of a ZIP, read from its central directory. */
+function zipNames(path: string): string[] {
+  const zip = readFileSync(path)
+  const end = zip.length - 22
+  expect(zip.readUInt32LE(end)).toBe(0x06054b50)
+  const count = zip.readUInt16LE(end + 10)
+  const names: string[] = []
+  let at = zip.readUInt32LE(end + 16)
+  for (let i = 0; i < count; i++) {
+    const length = zip.readUInt16LE(at + 28)
+    names.push(zip.subarray(at + 46, at + 46 + length).toString('utf8'))
+    at += 46 + length
+  }
+  return names
+}
 
 // A logo as a file the visitor could pick: a filled circle, as SVG.
 const logo = {
@@ -53,7 +99,7 @@ async function drawnCode(page: Page): Promise<string> {
   return canvas.evaluate((element) => (element as HTMLCanvasElement).toDataURL())
 }
 
-for (const { locale, lang, text, png, copy } of pages) {
+for (const { locale, lang, text, png, copy, batch } of pages) {
   test.describe(locale, () => {
     test('renders one h1, the landmarks and the head of a page that search engines read', async ({
       page,
@@ -138,6 +184,63 @@ for (const { locale, lang, text, png, copy } of pages) {
         buffer: Buffer.from('not a picture'),
       })
       await expect(page.getByRole('alert').filter({ hasText: /PNG, JPEG|PNG-, JPEG/ })).toBeVisible()
+    })
+
+    test('makes a batch from a CSV file as a ZIP and as a PDF sheet', async ({ page }) => {
+      await page.goto(`/${locale}/`)
+      await page.getByLabel(batch.file, { exact: true }).setInputFiles(threeRows)
+      await expect(page.locator('[data-preview-row]')).toHaveCount(3)
+
+      for (const [type, name, entries] of [
+        ['zip-png', 'qarr-codes.zip', ['0002-regal-7.png', '0003-regal-8.png', '0004-buro.png']],
+        ['zip-svg', 'qarr-codes.zip', ['0002-regal-7.svg', '0003-regal-8.svg', '0004-buro.svg']],
+      ] as const) {
+        await page.getByLabel(batch.type).selectOption(type)
+        await page.getByRole('button', { name: batch.generate }).click()
+        const [download] = await Promise.all([
+          page.waitForEvent('download'),
+          page.locator('[data-action="download"]').click(),
+        ])
+        expect(download.suggestedFilename()).toBe(name)
+        expect(zipNames((await download.path())!)).toEqual(entries)
+      }
+
+      await page.getByLabel(batch.type).selectOption('pdf')
+      await page.getByRole('button', { name: batch.generate }).click()
+      const [sheet] = await Promise.all([
+        page.waitForEvent('download'),
+        page.locator('[data-action="download"]').click(),
+      ])
+      expect(sheet.suggestedFilename()).toBe('qarr-codes.pdf')
+      expect(
+        readFileSync((await sheet.path())!)
+          .subarray(0, 8)
+          .toString('latin1'),
+      ).toBe('%PDF-1.4')
+    })
+
+    test('refuses a file over 100 rows whole, with its row count', async ({ page }) => {
+      await page.goto(`/${locale}/`)
+      const rows = Array.from({ length: 101 }, (_, i) => `https://example.org/${i}`).join('\n')
+      await page.getByLabel(batch.file, { exact: true }).setInputFiles({
+        name: 'big.csv',
+        mimeType: 'text/csv',
+        buffer: Buffer.from(`text\n${rows}\n`),
+      })
+      await expect(page.getByRole('alert').filter({ hasText: batch.refused })).toBeVisible()
+      await expect(page.locator('[data-action="start"]')).toHaveCount(0)
+    })
+
+    test('has no accessibility finding in the batch panel', async ({ page }) => {
+      await page.goto(`/${locale}/`)
+      await page.getByLabel(batch.file, { exact: true }).setInputFiles(threeRows)
+      await page.getByRole('button', { name: batch.generate }).click()
+      await expect(page.locator('[data-result]')).toBeVisible()
+      const result = await new AxeBuilder({ page })
+        .include('[data-batch]')
+        .withTags(['wcag2a', 'wcag2aa', 'wcag22aa'])
+        .analyze()
+      expect(result.violations).toEqual([])
     })
 
     test('links the footer to the configured addresses', async ({ page }) => {

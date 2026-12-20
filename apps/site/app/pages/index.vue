@@ -49,6 +49,9 @@ function onTemplateApplied({ hasLogo }: { hasLogo: boolean }): void {
   if (hasLogo) code.redraw()
 }
 
+// What a field of a guided kind takes when the file has no column for it.
+const batchFields = computed(() => (code.kind.value === 'text' ? {} : code.fields.value[code.kind.value]))
+
 onMounted(() => code.redraw())
 </script>
 
@@ -66,6 +69,7 @@ onMounted(() => code.redraw())
           <UiSkeleton class="h-96 w-full" />
           <UiSkeleton class="h-96 w-full" />
         </div>
+        <UiSkeleton class="mt-6 h-64 w-full" />
       </template>
       <div class="grid gap-6 lg:grid-cols-2">
         <div class="flex flex-col gap-6">
@@ -118,6 +122,15 @@ onMounted(() => code.redraw())
           </UiCardContent>
         </UiCard>
       </div>
+
+      <UiCard as="section" :aria-labelledby="'batch-title'">
+        <UiCardHeader>
+          <UiCardTitle id="batch-title" as="h2">{{ t('batch.title') }}</UiCardTitle>
+        </UiCardHeader>
+        <UiCardContent>
+          <BatchPanel :kind="code.kind.value" :fields="batchFields" :qr-style="code.drawStyle.value" />
+        </UiCardContent>
+      </UiCard>
     </ClientOnly>
   </div>
 </template>

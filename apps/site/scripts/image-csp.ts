@@ -5,7 +5,8 @@
 // to another origin. The page must work with no call outside its own origin.
 //
 // It opens both languages, draws a code, adds a logo, exports PNG and SVG and copies the share link
-// under the policy, switches the language and the theme with the controls of the page, and opens
+// under the policy, makes a batch from a CSV file as a ZIP and as a PDF sheet (the module worker
+// and the download of a blob must pass the policy), switches the language and the theme with the controls of the page, and opens
 // the page of an unknown address.
 //
 // Usage: node scripts/image-csp.ts <site url>
@@ -103,6 +104,29 @@ try {
   }
   await page.getByRole('button', { name: 'Copy link' }).click()
   await page.getByText('Link copied').waitFor({ timeout: 5_000 })
+
+  // A batch under the policy: the module worker loads from the own origin and the file is saved
+  // from a blob. A violation of either is logged as a console error and fails the check.
+  await page.getByLabel('CSV file', { exact: true }).setInputFiles({
+    name: 'codes.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(
+      'label,text\nA,https://example.org/a\nB,https://example.org/b\nC,https://example.org/c\n',
+    ),
+  })
+  for (const [type, filename] of [
+    ['zip-png', 'qarr-codes.zip'],
+    ['pdf', 'qarr-codes.pdf'],
+  ]) {
+    await page.getByLabel('File type').selectOption(type)
+    await page.getByRole('button', { name: 'Generate 3 codes' }).click()
+    const [download] = await Promise.all([
+      page.waitForEvent('download', { timeout: 30_000 }),
+      page.locator('[data-action="download"]').click({ timeout: 30_000 }),
+    ])
+    if (download.suggestedFilename() !== filename)
+      problems.push(`the batch saved ${download.suggestedFilename()}, want ${filename}`)
+  }
 
   // The menus must open without a policy violation: no inline style may be injected.
   await page.getByRole('button', { name: 'Language: English' }).click()

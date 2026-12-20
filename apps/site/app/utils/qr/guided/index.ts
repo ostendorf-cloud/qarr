@@ -6,6 +6,8 @@
  * scanner reads. Everything is pure and runs in the tab.
  */
 
+import type { Level } from '../matrix'
+import type { Style } from '../style'
 import { encodeEvent } from './event'
 import { encodeSepa } from './sepa'
 import type { Fields, Outcome } from './shared'
@@ -96,6 +98,24 @@ export const SPECS: Record<GuidedKind, readonly FieldSpec[]> = {
 /** Whether a field is required given the current entries of its form. */
 export function isRequired(spec: FieldSpec, fields: Fields): boolean {
   return typeof spec.required === 'function' ? spec.required(fields) : (spec.required ?? false)
+}
+
+/**
+ * The error correction level a kind must not go above. An EPC code
+ * (EPC069-12) stays at level M; every other kind may repair up to H.
+ */
+export function maxLevelFor(kind: Kind): Level {
+  return kind === 'sepa' ? 'M' : 'H'
+}
+
+/**
+ * The style that is drawn and exported for a kind: the chosen style, minus
+ * what the kind forbids. A SEPA code drops the logo and fixes level M, which
+ * a logo's repair would raise. The single code and the batch both call this,
+ * so the rule lives in one place.
+ */
+export function drawStyleFor(kind: Kind, style: Style): Style {
+  return kind === 'sepa' ? { ...style, logo: null, level: 'M' } : style
 }
 
 export type AllFields = Record<GuidedKind, Fields>

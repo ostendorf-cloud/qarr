@@ -4,7 +4,15 @@ import { describe, expect, it } from 'vitest'
 
 import { defaultStyle } from '~/utils/qr/style'
 import { render } from '~/utils/qr/render'
-import { carry, emptyFields, serialize, SPECS, type GuidedKind } from '~/utils/qr/guided'
+import {
+  carry,
+  drawStyleFor,
+  emptyFields,
+  maxLevelFor,
+  serialize,
+  SPECS,
+  type GuidedKind,
+} from '~/utils/qr/guided'
 
 describe('carry', () => {
   it('moves a telephone number between a contact and a number', () => {
@@ -61,5 +69,27 @@ describe('what is serialized is what a scanner reads back', () => {
     if (!outcome.ok) throw new Error(JSON.stringify(outcome.errors))
     // render() decodes its own drawing and throws unless the same string comes back.
     expect(() => render(outcome.payload, defaultStyle())).not.toThrow()
+  })
+})
+
+describe('drawStyleFor', () => {
+  const logo = { pixels: new Uint8ClampedArray(4), width: 1, height: 1, fraction: 0.2, plate: false }
+
+  it('leaves the style of every kind but SEPA as it is', () => {
+    const style = { ...defaultStyle(), level: 'Q' as const, logo }
+    for (const kind of ['text', 'wifi', 'vcard', 'event', 'tel'] as const) {
+      expect(drawStyleFor(kind, style)).toBe(style)
+      expect(maxLevelFor(kind)).toBe('H')
+    }
+  })
+
+  it('draws SEPA without a logo at level M, and leaves the chosen style alone', () => {
+    const style = { ...defaultStyle(), level: 'H' as const, logo }
+    const drawn = drawStyleFor('sepa', style)
+    expect(drawn.logo).toBeNull()
+    expect(drawn.level).toBe('M')
+    expect(style.logo).toBe(logo)
+    expect(style.level).toBe('H')
+    expect(maxLevelFor('sepa')).toBe('M')
   })
 })
