@@ -137,3 +137,29 @@ func TestRetryAfter(t *testing.T) {
 		}
 	}
 }
+
+func TestFailureBudget_forgetsAnAddressWithinAMinute(t *testing.T) {
+	t.Parallel()
+
+	b := newFailureBudget(MaxAddresses)
+	addr := netip.MustParseAddr("192.0.2.1")
+	other := netip.MustParseAddr("192.0.2.2")
+	b.spend(addr, epoch)
+	if b.size() != 1 {
+		t.Fatalf("size = %d after one failed call, want 1", b.size())
+	}
+	// Far below the cap, a later call of any address sweeps the table.
+	later := epoch.Add(time.Minute + sweepEvery)
+	b.allowed(other, later)
+	if b.size() != 0 {
+		t.Fatalf("size = %d after a minute and a sweep, want 0", b.size())
+	}
+	b.spend(addr, epoch.Add(24*time.Hour))
+	if b.size() != 1 {
+		t.Fatalf("size = %d, want 1", b.size())
+	}
+	b.spend(other, epoch.Add(48*time.Hour))
+	if b.size() != 1 {
+		t.Fatalf("size = %d a day after the first call, want only the new address", b.size())
+	}
+}

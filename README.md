@@ -66,10 +66,12 @@ The page calls no API. Scripts that need a code call `qarr-api`, a second servic
 | -------------------- | -------------------------------------------------------------------------------- |
 | `POST /api/v1/codes` | Draws a code from the JSON of a share link and answers it as a PNG or an SVG     |
 
-The service itself serves `/v1/codes`. The chart and Compose route `/api` on the host of the site to it. The contract is [api/openapi.yaml](api/openapi.yaml).
+The service itself serves `/v1/codes`. Only the chart routes `/api` on the host of the site to it and strips the prefix. Compose and `task dev` publish the service on its own port, where the path is `/v1/codes`. The contract is [api/openapi.yaml](api/openapi.yaml).
+
+The example calls the local service of `task up`. Behind the chart, the URL is `https://<host>/api/v1/codes`.
 
 ```sh
-curl -sS -X POST http://localhost:3301/api/v1/codes \
+curl -sS -X POST http://localhost:3301/v1/codes \
   -H "Authorization: Bearer $QARR_KEY" -H "Content-Type: application/json" \
   -H "Accept: image/svg+xml" \
   -d '{"v":1,"text":"https://example.com","style":{"shape":"round","foreground":"#0f766e"}}' \
@@ -103,7 +105,7 @@ An invalid setting stops the start with an error that names it. An error about a
 - A key may make 60 calls a minute. The next call gets 429 with `Retry-After`.
 - A call with a missing or a wrong key spends from a budget of 10 a minute for the address of the caller. A call with a valid key spends nothing. When the budget is empty, every call from that address gets 429, a valid key included, until a call is back. An IPv6 address counts as its /64.
 - The address is the peer of the connection. Behind a proxy, set `QARR_TRUSTED_PROXIES` to it. The service then takes the first address in `X-Forwarded-For` from the right that is not a trusted proxy. Without it every caller has the address of the proxy and one bad caller uses up the budget of all.
-- The counts live in the memory of each pod, for at most 10,000 addresses. At the limit the service drops the entries that are full again and, when there are none, an arbitrary one. N pods allow N times the limits and a restart empties them.
+- The counts live in the memory of each pod and are never written. An address leaves the memory a minute after its last failed call, and a sweep every 5 seconds removes it, so it stays at most 65 seconds. The table holds at most 10,000 addresses. At the limit the service drops the entries that are full again and, when there are none, an arbitrary one. N pods allow N times the limits and a restart empties them.
 
 ### Errors
 

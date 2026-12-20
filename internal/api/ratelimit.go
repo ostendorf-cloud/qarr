@@ -21,10 +21,11 @@ const (
 	// MaxAddresses caps how many client addresses the failure budget tracks.
 	MaxAddresses = 10_000
 
-	// sweepEvery is how often a full table is swept for entries that have refilled. Between
-	// sweeps an insert at the cap drops an arbitrary entry, so a flood of new addresses does not
-	// make every call walk the whole table.
-	sweepEvery = time.Second
+	// sweepEvery is how often the table is swept for entries that have refilled. An entry is full
+	// again at most a minute after its last failed call, so an address leaves memory within a
+	// minute plus this interval. A sweep at most this often keeps a flood of calls from walking
+	// the whole table on each one.
+	sweepEvery = 5 * time.Second
 )
 
 // keyLimiter holds a token bucket for each key of the ring. A call spends a token, and a bucket
@@ -85,6 +86,7 @@ func newBucket() *rate.Limiter {
 func (b *failureBudget) allowed(addr netip.Addr, now time.Time) (bool, time.Duration) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	b.sweep(now)
 	limiter, ok := b.entries[addr]
 	if !ok {
 		return true, 0
@@ -100,6 +102,7 @@ func (b *failureBudget) allowed(addr netip.Addr, now time.Time) (bool, time.Dura
 func (b *failureBudget) spend(addr netip.Addr, now time.Time) (bool, time.Duration) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	b.sweep(now)
 	limiter, ok := b.entries[addr]
 	if !ok {
 		if len(b.entries) >= b.capacity {
@@ -111,18 +114,25 @@ func (b *failureBudget) spend(addr netip.Addr, now time.Time) (bool, time.Durati
 	return takeFrom(limiter, now)
 }
 
-// makeRoom drops the entries that have refilled, which have forgotten nothing a new entry does
-// not know, and when none has, one arbitrary entry. That can give an address its budget back
-// early. The table never grows past its cap.
-func (b *failureBudget) makeRoom(now time.Time) {
-	if now.Sub(b.lastSweep) >= sweepEvery || b.lastSweep.After(now) {
-		b.lastSweep = now
-		for addr, limiter := range b.entries {
-			if limiter.TokensAt(now) >= FailuresPerMinute {
-				delete(b.entries, addr)
-			}
+// sweep drops the entries that have refilled, which have forgotten nothing a new entry does not
+// know. It runs at most once every sweepEvery.
+func (b *failureBudget) sweep(now time.Time) {
+	if now.Sub(b.lastSweep) < sweepEvery && !b.lastSweep.After(now) {
+		return
+	}
+	b.lastSweep = now
+	for addr, limiter := range b.entries {
+		if limiter.TokensAt(now) >= FailuresPerMinute {
+			delete(b.entries, addr)
 		}
 	}
+}
+
+// makeRoom runs at the cap. Entries that refilled are gone already or go now, and when none has,
+// one arbitrary entry goes. That can give an address its budget back early. The table never
+// grows past its cap.
+func (b *failureBudget) makeRoom(now time.Time) {
+	b.sweep(now)
 	if len(b.entries) < b.capacity {
 		return
 	}
