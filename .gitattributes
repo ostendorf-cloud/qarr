@@ -1,3 +1,6 @@
 # Every text file is checked out with line feeds on every system. The tests compare the bytes of
 # the example sites, and a carriage return inside an inline script stops the server.
 * text=auto eol=lf
+
+# The agreement pictures are compared pixel by pixel and never merged as text.
+internal/qr/testdata/agreement/*.png binary
