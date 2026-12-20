@@ -2,7 +2,10 @@ module github.com/ostendorf-cloud/qarr
 
 go 1.27.5
 
-require github.com/makiuchi-d/gozxing v0.1.1
+require (
+	github.com/google/go-cmp v0.7.0
+	github.com/makiuchi-d/gozxing v0.1.1
+)
 
 require (
 	github.com/getkin/kin-openapi v0.153.0 // indirect
