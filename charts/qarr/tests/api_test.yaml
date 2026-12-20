@@ -1,0 +1,201 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: the API
+templates:
+  - api-deployment.yaml
+  - api-service.yaml
+  - api-service-metrics.yaml
+tests:
+  - it: runs by default and is closed
+    template: api-deployment.yaml
+    asserts:
+      - isKind:
+          of: Deployment
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/ostendorf-cloud/qarr-api:0.1.0
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: QARR_API_KEYS_FILE
+            value: /run/secrets/qarr/api-keys
+      - notExists:
+          path: spec.template.spec.volumes
+      - notExists:
+          path: spec.template.spec.containers[0].volumeMounts
+
+  - it: creates nothing when it is off
+    set:
+      api.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: mounts the Secret of the keys as a file and names it, and never holds a key
+    template: api-deployment.yaml
+    set:
+      api.keysSecret: qarr-api-keys
+    asserts:
+      - equal:
+          path: spec.template.spec.volumes[0].secret.secretName
+          value: qarr-api-keys
+      - equal:
+          path: spec.template.spec.volumes[0].secret.items[0]
+          value:
+            key: api-keys
+            path: api-keys
+      - equal:
+          path: spec.template.spec.containers[0].volumeMounts[0]
+          value:
+            name: keys
+            mountPath: /run/secrets/qarr
+            readOnly: true
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: QARR_API_KEYS_FILE
+            value: /run/secrets/qarr/api-keys
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: QARR_API_KEYS
+            value: ""
+
+  - it: lets the digest win over the tag
+    template: api-deployment.yaml
+    set:
+      api.image.tag: "1.2.3"
+      api.image.digest: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/ostendorf-cloud/qarr-api@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+  - it: takes the tag when there is no digest
+    template: api-deployment.yaml
+    set:
+      api.image.tag: "1.2.3"
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/ostendorf-cloud/qarr-api:1.2.3
+
+  - it: passes the proxies, the level and the replicas
+    template: api-deployment.yaml
+    set:
+      api.trustedProxies: ["10.0.0.0/8", "fd00::/8"]
+      api.logLevel: debug
+      api.replicaCount: 3
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 3
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: QARR_TRUSTED_PROXIES
+            value: "10.0.0.0/8,fd00::/8"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: QARR_LOG_LEVEL
+            value: debug
+
+  - it: passes no proxies when there are none
+    template: api-deployment.yaml
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: QARR_TRUSTED_PROXIES
+            value: ""
+
+  - it: takes extra environment variables
+    template: api-deployment.yaml
+    set:
+      api.extraEnv:
+        - name: GOMEMLIMIT
+          value: 64MiB
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: GOMEMLIMIT
+            value: 64MiB
+
+  - it: refuses an extra variable that the chart owns
+    template: api-deployment.yaml
+    set:
+      api.extraEnv:
+        - name: QARR_API_KEYS
+          value: a-key
+    asserts:
+      - failedTemplate:
+          errorPattern: "QARR_API_KEYS is set by the chart"
+
+  - it: is as hardened as the site
+    template: api-deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext.runAsUser
+          value: 65532
+      - equal:
+          path: spec.template.spec.securityContext.runAsNonRoot
+          value: true
+      - equal:
+          path: spec.template.spec.securityContext.seccompProfile.type
+          value: RuntimeDefault
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem
+          value: true
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.allowPrivilegeEscalation
+          value: false
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.capabilities.drop
+          value: [ALL]
+
+  - it: has the probes and the pre-stop sleep
+    template: api-deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe.httpGet.path
+          value: /healthz
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet.path
+          value: /readyz
+      - equal:
+          path: spec.template.spec.containers[0].lifecycle.preStop.sleep.seconds
+          value: 5
+
+  - it: selects its own pods by the component api
+    template: api-service.yaml
+    asserts:
+      - equal:
+          path: spec.selector["app.kubernetes.io/component"]
+          value: api
+      - equal:
+          path: spec.ports[0].port
+          value: 8080
+
+  - it: keeps the metrics on a Service of their own
+    template: api-service-metrics.yaml
+    asserts:
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-qarr-api-metrics
+      - equal:
+          path: spec.ports[0].port
+          value: 9090
+      - equal:
+          path: spec.type
+          value: ClusterIP
+
+  - it: puts no metrics port on the HTTP Service
+    template: api-service.yaml
+    asserts:
+      - lengthEqual:
+          path: spec.ports
+          count: 1

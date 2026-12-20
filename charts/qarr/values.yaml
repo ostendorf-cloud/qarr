@@ -86,3 +86,30 @@ serviceAccount:
   name: ""
   # -- Annotations of the ServiceAccount.
   annotations: {}
+
+api:
+  # -- Deploys the API of qarr, a second Deployment that draws codes from the JSON of a share link behind a key. The page never calls it. Without `keysSecret` it is closed and answers every call with 401.
+  enabled: true
+  image:
+    # -- Repository of the image of the API.
+    repository: ghcr.io/ostendorf-cloud/qarr-api
+    # -- Tag of the image. Empty means the version of the chart (`appVersion`).
+    tag: ""
+    # -- Digest of the image. When set, it wins over the tag.
+    digest: ""
+    # -- Pull policy of the image.
+    pullPolicy: IfNotPresent
+  # -- Number of pods of the API. Each pod keeps its own limits in memory, so N pods allow N times the limit of a key and of an address.
+  replicaCount: 1
+  # -- Name of an existing Secret with the keys in its entry `api-keys`, one per line. The chart mounts it as a file and never holds a key. Empty means the API is closed. Make a key with `openssl rand -base64 32`.
+  keysSecret: ""
+  # -- Proxies in front of the API, as CIDRs or addresses. Only a call from one of them may name the client address in `X-Forwarded-For` and set `X-Request-ID`. Without it every caller counts as the address of the proxy.
+  trustedProxies: []
+  # -- Log level of the API: debug, info, warn or error.
+  logLevel: info
+  # -- Resources of the container.
+  resources: {}
+  # -- Annotations of the Ingress of the API. The Ingress routes the path `/api` below the path of the site. The controller must remove that prefix before the call reaches the Service, so set the annotations that do it for your controller.
+  ingressAnnotations: {}
+  # -- Extra environment variables of the container. The settings the chart owns are refused.
+  extraEnv: []

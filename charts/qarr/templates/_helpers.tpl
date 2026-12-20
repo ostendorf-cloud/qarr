@@ -118,3 +118,26 @@ readOnlyRootFilesystem: true
 {{- end }}
 {{- end }}
 {{- end }}
+
+{{/* The image reference of the API. */}}
+{{- define "qarr.apiImage" -}}
+{{- if .Values.api.image.digest -}}
+{{ .Values.api.image.repository }}@{{ .Values.api.image.digest }}
+{{- else -}}
+{{ .Values.api.image.repository }}:{{ default .Chart.AppVersion .Values.api.image.tag }}
+{{- end -}}
+{{- end }}
+
+{{/* The path of the API: `/api` below the path of the site. The service itself serves /v1/codes, the route removes this prefix. */}}
+{{- define "qarr.apiPath" -}}
+{{- printf "%s/api" (include "qarr.path" .) -}}
+{{- end }}
+
+{{/* Fails when api.extraEnv sets a setting that the chart owns, so the value would silently lose. Argument: the list. */}}
+{{- define "qarr.checkApiExtraEnv" -}}
+{{- range . }}
+{{- if has .name (list "QARR_API_KEYS" "QARR_API_KEYS_FILE" "QARR_TRUSTED_PROXIES" "QARR_LISTEN_ADDR" "QARR_METRICS_ADDR" "QARR_LOG_LEVEL") }}
+{{- fail (printf "api.extraEnv: %s is set by the chart. Use its value instead (api.keysSecret, api.trustedProxies, api.logLevel)" .name) }}
+{{- end }}
+{{- end }}
+{{- end }}

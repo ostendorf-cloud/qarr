@@ -1,0 +1,121 @@
+{{- /* SPDX-License-Identifier: Apache-2.0 */ -}}
+{{- if .Values.api.enabled }}
+{{- $ctx := dict "root" . "component" "api" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "qarr.resourceName" (dict "root" . "suffix" "api") }}
+  labels:
+    {{- include "qarr.labels" $ctx | nindent 4 }}
+spec:
+  replicas: {{ .Values.api.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "qarr.selectorLabels" $ctx | nindent 6 }}
+  template:
+    metadata:
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "qarr.labels" $ctx | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "qarr.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: {{ add 30 (int .Values.preStopSleepSeconds) }}
+      securityContext:
+        {{- include "qarr.podSecurityContext" . | nindent 8 }}
+      containers:
+        - name: api
+          image: {{ include "qarr.apiImage" . | quote }}
+          imagePullPolicy: {{ .Values.api.image.pullPolicy }}
+          securityContext:
+            {{- include "qarr.securityContext" . | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+            - name: metrics
+              containerPort: 9090
+              protocol: TCP
+          env:
+            - name: QARR_LISTEN_ADDR
+              value: ":8080"
+            # The metrics bind all addresses of the pod, because their Service reaches them through the pod address.
+            # They have their own Service, and the chart never puts them on the HTTP Service.
+            - name: QARR_METRICS_ADDR
+              value: ":9090"
+            - name: QARR_LOG_LEVEL
+              value: {{ .Values.api.logLevel | quote }}
+            {{- with .Values.api.trustedProxies }}
+            - name: QARR_TRUSTED_PROXIES
+              value: {{ join "," . | quote }}
+            {{- end }}
+            {{- if .Values.api.keysSecret }}
+            - name: QARR_API_KEYS_FILE
+              value: /run/secrets/qarr/api-keys
+            {{- end }}
+            {{- with .Values.api.extraEnv }}
+            {{- include "qarr.checkApiExtraEnv" . }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- if .Values.api.keysSecret }}
+          volumeMounts:
+            - name: keys
+              mountPath: /run/secrets/qarr
+              readOnly: true
+          {{- end }}
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: {{ .Values.preStopSleepSeconds }}
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          {{- with .Values.api.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      {{- if .Values.api.keysSecret }}
+      volumes:
+        - name: keys
+          secret:
+            secretName: {{ .Values.api.keysSecret | quote }}
+            # 0440 in octal: the user and the group of the pod read it, nobody else.
+            defaultMode: 288
+            items:
+              - key: api-keys
+                path: api-keys
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}

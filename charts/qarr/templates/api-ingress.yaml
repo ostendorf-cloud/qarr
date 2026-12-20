@@ -1,0 +1,40 @@
+{{- /* SPDX-License-Identifier: Apache-2.0 */ -}}
+{{- /*
+A second Ingress for the path /api below the path of the site. The service serves /v1/codes and does not
+know where it is mounted, so the controller must remove the prefix: api.ingressAnnotations carry that
+setting of the controller. The chart cannot name it, because every controller has its own.
+*/ -}}
+{{- if and .Values.api.enabled .Values.ingressEnabled .Values.ingressHost }}
+{{- $ctx := dict "root" . "component" "api" }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "qarr.resourceName" (dict "root" . "suffix" "api") }}
+  labels:
+    {{- include "qarr.labels" $ctx | nindent 4 }}
+  {{- with .Values.api.ingressAnnotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with .Values.ingressClassName }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  {{- with .Values.ingressTlsSecret }}
+  tls:
+    - hosts:
+        - {{ $.Values.ingressHost | quote }}
+      secretName: {{ . }}
+  {{- end }}
+  rules:
+    - host: {{ .Values.ingressHost | quote }}
+      http:
+        paths:
+          - path: {{ include "qarr.apiPath" . }}
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "qarr.resourceName" (dict "root" . "suffix" "api") }}
+                port:
+                  name: http
+{{- end }}
