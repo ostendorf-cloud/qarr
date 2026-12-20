@@ -1,0 +1,113 @@
+{
+  "app": {
+    "name": "qarr"
+  },
+  "meta": {
+    "title": "qarr: QR codes with your own content, colors and logo",
+    "description": "Make a QR code from any text, style it, add your logo and export it as PNG or SVG. The code is drawn in your browser, what you type never reaches a server."
+  },
+  "a11y": {
+    "skip": "Skip to the content"
+  },
+  "preferences": {
+    "languageCurrent": "Language: {name}",
+    "theme": "Theme",
+    "themeCurrent": "Theme: {name}"
+  },
+  "theme": {
+    "system": "System",
+    "light": "Light",
+    "dark": "Dark"
+  },
+  "nav": {
+    "label": "Main",
+    "home": "qarr, to the start page"
+  },
+  "footer": {
+    "label": "Project",
+    "legalLabel": "Legal",
+    "imprint": "Imprint",
+    "privacy": "Privacy",
+    "newTab": "(opens in a new tab)",
+    "copyright": "© 2026 Simon Ostendorf. Source available under the Apache License 2.0.",
+    "repository": "Source code"
+  },
+  "error": {
+    "title": "This page does not exist",
+    "text": "The address is wrong or the page has moved.",
+    "home": "To the start page"
+  },
+  "page": {
+    "title": "QR codes with your own content, colors and logo",
+    "lead": "The code is drawn in your browser. What you type never reaches a server.",
+    "address": "The settings of the code are part of the address of this page, after the #. Your browser does not send that part to the server."
+  },
+  "form": {
+    "title": "Your code",
+    "text": {
+      "label": "Text",
+      "hint": "Anything a scanner can read back as plain text.",
+      "placeholder": "https://example.org"
+    },
+    "guided": {
+      "note": "This link carries a code of the kind {kind}. It is drawn from the fields stored in the link. The form for this kind is not part of this page yet.",
+      "content": "What the code says",
+      "toText": "Edit as free text"
+    },
+    "kind": {
+      "wifi": "WiFi",
+      "vcard": "Contact (vCard)",
+      "event": "Appointment",
+      "tel": "Telephone number",
+      "sepa": "SEPA transfer"
+    },
+    "shape": {
+      "label": "Module shape",
+      "square": "Square modules",
+      "round": "Round modules"
+    },
+    "colors": {
+      "foreground": "Foreground",
+      "background": "Background",
+      "transparent": "Transparent background",
+      "low": "The contrast of {ratio} to 1 is below 3 to 1. Many scanners will not read this code."
+    },
+    "logo": {
+      "title": "Logo",
+      "hint": "A logo covers part of the code, so the error correction level is raised to match how much of it the logo covers.",
+      "notShared": "A shared link never carries the logo: reopening it starts without one.",
+      "add": "Add a logo",
+      "replace": "Replace logo",
+      "remove": "Remove logo",
+      "input": "Logo picture",
+      "limit": "PNG, JPEG or SVG, at most {size} MiB.",
+      "size": "Logo size",
+      "sizeValue": "{percent}% of the code",
+      "plate": "Plate behind the logo",
+      "sepaBlocked": "A SEPA code takes no logo.",
+      "errorType": "The picture must be a PNG, JPEG or SVG file.",
+      "errorSize": "The picture is larger than {size} MiB.",
+      "errorOther": "That picture could not be used."
+    }
+  },
+  "preview": {
+    "title": "Preview",
+    "empty": "Type a text to draw a code.",
+    "failed": "This code cannot be drawn with these settings, or it does not read back. Change the text, the colors or the logo.",
+    "canvas": "The drawn code",
+    "summary": "Error correction level {level}, {modules} modules",
+    "verified": "This code was decoded back right after it was drawn.",
+    "adjusted": "The settings were adjusted so that the code still reads back.",
+    "png": "Download PNG",
+    "svg": "Download SVG"
+  },
+  "share": {
+    "title": "Share link",
+    "copy": "Copy link",
+    "copied": "Link copied",
+    "failed": "The link could not be copied. Copy the address from the address bar.",
+    "privacy": "The link holds the whole configuration, including the text. It is as private as the place you paste it.",
+    "long": "This link has {length} characters. Pasting it may look awkward in a chat message or a ticket.",
+    "logo": "The logo is not part of the link."
+  }
+}

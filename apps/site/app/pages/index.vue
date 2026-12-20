@@ -1,0 +1,98 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<script setup lang="ts">
+import { buildHead } from '../../shared/seo'
+import { encodeFragment } from '~/utils/url/fragment'
+import { guidedOf } from '~/composables/useUrlFragment'
+
+// The page is thin: the state lives in useQrCode and useUrlFragment. The page is prerendered, the
+// code is drawn after the page is mounted, because the fragment never reaches the server.
+const { t, locale } = useI18n()
+const settings = useSiteSettings()
+
+useHead(() =>
+  buildHead({
+    settings,
+    locale: locale.value,
+    title: t('meta.title'),
+    description: t('meta.description'),
+  }),
+)
+
+const code = useQrCode()
+// The fragment is read in the browser only: the prerender has no address.
+// The fragment of the first load was read before the router started (plugins/initial-fragment.client.ts).
+// Later visits of the page, such as a language change, read the address.
+const opened = useState<string>('initial-fragment', () => '')
+const fragment = import.meta.client
+  ? useUrlFragment(code.text, code.style, code, opened.value || undefined)
+  : { length: ref(0) }
+opened.value = ''
+// The server renders the page with no code, the browser restores one from the fragment. The
+// controls are rendered in the browser only, so both agree on the HTML they hydrate.
+
+function buildLink(): string {
+  const encoded = encodeFragment(code.text.value, code.style.value, guidedOf(code))
+  const { origin, pathname, search } = window.location
+  return `${origin}${pathname}${search}${encoded ? `#${encoded}` : ''}`
+}
+
+// A code of a guided kind becomes free text: the text it said stays.
+function toText(): void {
+  code.text.value = code.content.value
+  code.kind.value = 'text'
+}
+
+onMounted(() => code.redraw())
+</script>
+
+<template>
+  <div class="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6">
+    <div class="flex flex-col gap-2">
+      <h1 class="text-3xl font-semibold tracking-tight">{{ t('page.title') }}</h1>
+      <p class="text-lg text-muted-foreground">{{ t('page.lead') }}</p>
+      <p class="text-sm text-muted-foreground">{{ t('page.address') }}</p>
+    </div>
+
+    <ClientOnly>
+      <template #fallback>
+        <div class="grid gap-6 lg:grid-cols-2" aria-busy="true">
+          <UiSkeleton class="h-96 w-full" />
+          <UiSkeleton class="h-96 w-full" />
+        </div>
+      </template>
+      <div class="grid gap-6 lg:grid-cols-2">
+        <UiCard as="section" :aria-labelledby="'form-title'">
+          <UiCardHeader>
+            <UiCardTitle id="form-title" as="h2">{{ t('form.title') }}</UiCardTitle>
+          </UiCardHeader>
+          <UiCardContent>
+            <QrForm
+              v-model:text="code.text.value"
+              v-model:qr-style="code.style.value"
+              :kind="code.kind.value"
+              :content="code.content.value"
+              :logo-blocked="code.kind.value === 'sepa'"
+              @to-text="toText"
+            />
+          </UiCardContent>
+        </UiCard>
+
+        <UiCard as="section" :aria-labelledby="'preview-title'">
+          <UiCardHeader>
+            <UiCardTitle id="preview-title" as="h2">{{ t('preview.title') }}</UiCardTitle>
+          </UiCardHeader>
+          <UiCardContent>
+            <QrPreview
+              :status="code.status.value"
+              :result="code.result.value"
+              :adjusted="code.adjusted.value"
+              :qr-style="code.drawStyle.value"
+              :build-link="buildLink"
+              :link-length="fragment.length.value"
+            />
+          </UiCardContent>
+        </UiCard>
+      </div>
+    </ClientOnly>
+  </div>
+</template>

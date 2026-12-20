@@ -1,0 +1,77 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/*
+ * The brand of qarr: calm slate neutrals and one clear blue accent, the two seed colors of the old
+ * site (slate 64748b, blue 2563eb) on the tokens of the UI library. They override the tokens of the
+ * library. This is the only place of the site with color values.
+ */
+:root {
+  --radius: 0.5rem;
+
+  --background: oklch(0.985 0.003 255);
+  --foreground: oklch(0.21 0.015 255);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.21 0.015 255);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.21 0.015 255);
+
+  --primary: oklch(0.52 0.2 262);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.96 0.006 255);
+  --secondary-foreground: oklch(0.27 0.015 255);
+  --muted: oklch(0.96 0.006 255);
+  --muted-foreground: oklch(0.47 0.02 255);
+  --accent: oklch(0.94 0.012 255);
+  --accent-foreground: oklch(0.21 0.015 255);
+  --destructive: oklch(0.5 0.19 27);
+
+  --border: oklch(0.9 0.008 255);
+  --input: oklch(0.6 0.02 255);
+  --ring: oklch(0.52 0.2 262);
+}
+
+.dark {
+  --background: oklch(0.17 0.012 255);
+  --foreground: oklch(0.96 0.005 255);
+  --card: oklch(0.2 0.012 255);
+  --card-foreground: oklch(0.96 0.005 255);
+  --popover: oklch(0.22 0.012 255);
+  --popover-foreground: oklch(0.96 0.005 255);
+
+  --primary: oklch(0.72 0.14 262);
+  --primary-foreground: oklch(0.17 0.02 255);
+  --secondary: oklch(0.26 0.012 255);
+  --secondary-foreground: oklch(0.96 0.005 255);
+  --muted: oklch(0.26 0.012 255);
+  --muted-foreground: oklch(0.72 0.02 255);
+  --accent: oklch(0.3 0.014 255);
+  --accent-foreground: oklch(0.96 0.005 255);
+  --destructive: oklch(0.7 0.16 25);
+
+  --border: oklch(0.3 0.012 255);
+  --input: oklch(0.55 0.02 255);
+  --ring: oklch(0.72 0.14 262);
+}
+
+/* The two icons of the color mode control that do not match the stored choice stay hidden. The
+   attribute is set by public/theme-preference.js before the first paint. */
+.theme-icon {
+  display: none;
+}
+html:not([data-theme-preference]) .theme-icon-system,
+html[data-theme-preference='system'] .theme-icon-system,
+html[data-theme-preference='light'] .theme-icon-light,
+html[data-theme-preference='dark'] .theme-icon-dark {
+  display: block;
+}
+
+/* The preview of the code: a checkerboard shows a transparent background. */
+.qr-checkerboard {
+  background-color: var(--card);
+  background-image:
+    linear-gradient(45deg, var(--muted) 25%, transparent 25%, transparent 75%, var(--muted) 75%),
+    linear-gradient(45deg, var(--muted) 25%, transparent 25%, transparent 75%, var(--muted) 75%);
+  background-position:
+    0 0,
+    8px 8px;
+  background-size: 16px 16px;
+}

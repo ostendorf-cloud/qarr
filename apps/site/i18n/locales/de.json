@@ -1,0 +1,113 @@
+{
+  "app": {
+    "name": "qarr"
+  },
+  "meta": {
+    "title": "qarr: QR-Codes mit eigenem Inhalt, eigenen Farben und Logo",
+    "description": "Erzeuge aus beliebigem Text einen QR-Code, gestalte ihn, füge dein Logo hinzu und exportiere ihn als PNG oder SVG. Der Code entsteht in deinem Browser, was du eingibst, erreicht keinen Server."
+  },
+  "a11y": {
+    "skip": "Zum Inhalt springen"
+  },
+  "preferences": {
+    "languageCurrent": "Sprache: {name}",
+    "theme": "Darstellung",
+    "themeCurrent": "Darstellung: {name}"
+  },
+  "theme": {
+    "system": "System",
+    "light": "Hell",
+    "dark": "Dunkel"
+  },
+  "nav": {
+    "label": "Hauptnavigation",
+    "home": "qarr, zur Startseite"
+  },
+  "footer": {
+    "label": "Projekt",
+    "legalLabel": "Rechtliches",
+    "imprint": "Impressum",
+    "privacy": "Datenschutz",
+    "newTab": "(öffnet in einem neuen Tab)",
+    "copyright": "© 2026 Simon Ostendorf. Quelltext unter der Apache License 2.0.",
+    "repository": "Quelltext"
+  },
+  "error": {
+    "title": "Diese Seite gibt es nicht",
+    "text": "Die Adresse ist falsch oder die Seite ist umgezogen.",
+    "home": "Zur Startseite"
+  },
+  "page": {
+    "title": "QR-Codes mit eigenem Inhalt, eigenen Farben und Logo",
+    "lead": "Der Code entsteht in deinem Browser. Was du eingibst, erreicht keinen Server.",
+    "address": "Die Einstellungen des Codes stehen in der Adresse dieser Seite, hinter dem #. Dein Browser sendet diesen Teil nicht an den Server."
+  },
+  "form": {
+    "title": "Dein Code",
+    "text": {
+      "label": "Text",
+      "hint": "Alles, was ein Scanner als reinen Text zurücklesen kann.",
+      "placeholder": "https://example.org"
+    },
+    "guided": {
+      "note": "Dieser Link enthält einen Code der Art {kind}. Er wird aus den Feldern im Link gezeichnet. Das Formular für diese Art gehört noch nicht zu dieser Seite.",
+      "content": "Was der Code sagt",
+      "toText": "Als freien Text bearbeiten"
+    },
+    "kind": {
+      "wifi": "WLAN",
+      "vcard": "Kontakt (vCard)",
+      "event": "Termin",
+      "tel": "Telefonnummer",
+      "sepa": "SEPA-Überweisung"
+    },
+    "shape": {
+      "label": "Form der Module",
+      "square": "Eckige Module",
+      "round": "Runde Module"
+    },
+    "colors": {
+      "foreground": "Vordergrund",
+      "background": "Hintergrund",
+      "transparent": "Transparenter Hintergrund",
+      "low": "Der Kontrast von {ratio} zu 1 liegt unter 3 zu 1. Viele Scanner lesen diesen Code nicht."
+    },
+    "logo": {
+      "title": "Logo",
+      "hint": "Ein Logo verdeckt einen Teil des Codes. Darum steigt die Fehlerkorrektur mit dem Teil, den das Logo bedeckt.",
+      "notShared": "Ein geteilter Link enthält das Logo nie: Wer ihn öffnet, beginnt ohne Logo.",
+      "add": "Logo hinzufügen",
+      "replace": "Logo ersetzen",
+      "remove": "Logo entfernen",
+      "input": "Logo-Bild",
+      "limit": "PNG, JPEG oder SVG, höchstens {size} MiB.",
+      "size": "Größe des Logos",
+      "sizeValue": "{percent} % des Codes",
+      "plate": "Unterlage hinter dem Logo",
+      "sepaBlocked": "Ein SEPA-Code nimmt kein Logo auf.",
+      "errorType": "Das Bild muss eine PNG-, JPEG- oder SVG-Datei sein.",
+      "errorSize": "Das Bild ist größer als {size} MiB.",
+      "errorOther": "Dieses Bild lässt sich nicht verwenden."
+    }
+  },
+  "preview": {
+    "title": "Vorschau",
+    "empty": "Gib einen Text ein, um einen Code zu zeichnen.",
+    "failed": "Mit diesen Einstellungen lässt sich der Code nicht zeichnen oder er lässt sich nicht zurücklesen. Ändere den Text, die Farben oder das Logo.",
+    "canvas": "Der gezeichnete Code",
+    "summary": "Fehlerkorrektur Stufe {level}, {modules} Module",
+    "verified": "Dieser Code wurde gleich nach dem Zeichnen zurückgelesen.",
+    "adjusted": "Die Einstellungen wurden angepasst, damit sich der Code noch zurücklesen lässt.",
+    "png": "PNG herunterladen",
+    "svg": "SVG herunterladen"
+  },
+  "share": {
+    "title": "Link teilen",
+    "copy": "Link kopieren",
+    "copied": "Link kopiert",
+    "failed": "Der Link ließ sich nicht kopieren. Kopiere die Adresse aus der Adresszeile.",
+    "privacy": "Der Link enthält die ganze Konfiguration, auch den Text. Er ist so privat wie der Ort, an dem du ihn einfügst.",
+    "long": "Dieser Link hat {length} Zeichen. Er kann in einer Chatnachricht oder einem Ticket unhandlich wirken.",
+    "logo": "Das Logo gehört nicht zum Link."
+  }
+}
