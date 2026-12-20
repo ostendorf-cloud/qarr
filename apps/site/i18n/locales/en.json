@@ -109,5 +109,129 @@
     "privacy": "The link holds the whole configuration, including the text. It is as private as the place you paste it.",
     "long": "This link has {length} characters. Pasting it may look awkward in a chat message or a ticket.",
     "logo": "The logo is not part of the link."
+  },
+  "batch": {
+    "title": "Many codes from a CSV file",
+    "intro": "Choose a CSV file with one row per code. The first line names the columns. The codes use the colors, the shape and the logo set above. The file is read in this tab and never leaves it.",
+    "bound": "A file may hold at most {max} rows and {size} KiB. A larger file is refused whole, and nothing is generated.",
+    "choose": "Choose CSV file",
+    "file": "CSV file",
+    "fileHint": "Separated by a comma, a semicolon or a tab, saved as UTF-8 text.",
+    "read": "{name}: {rows} rows, separated by {delimiter}.",
+    "delimiter": {
+      "comma": "a comma",
+      "semicolon": "a semicolon",
+      "tab": "a tab"
+    },
+    "mappingTitle": "Columns",
+    "columnText": "Column with the text",
+    "columnLabel": "Column with the label",
+    "labelHint": "Printed under each code on the sheet, and part of its file name in the ZIP.",
+    "noColumn": "No label",
+    "keep": "Keep the value of the form above",
+    "column": "Column {number}: {name}",
+    "unnamed": "no name",
+    "previewTitle": "Preview",
+    "previewSummary": "{ready} of {rows} rows can be encoded. Nothing is generated yet.",
+    "previewCaption": "The first rows as they will be encoded",
+    "previewLine": "Line",
+    "previewLabel": "Label",
+    "previewContent": "Content",
+    "problemsTitle": "Rows that cannot be encoded",
+    "problemLine": "Line {line}: {problem}",
+    "more": "and {count} more",
+    "outputTitle": "Output",
+    "output": "File type",
+    "zipPng": "ZIP of PNG files",
+    "zipSvg": "ZIP of SVG files",
+    "pdf": "PDF sheet with cut marks",
+    "page": "Page size",
+    "codeSize": "Code size in millimeters",
+    "codeSizeHint": "From {min} to {max}. A label adds a band under the code.",
+    "start": "Generate {count} codes",
+    "cancel": "Cancel",
+    "progress": "Code {done} of {total}",
+    "canceled": "The run was canceled. Nothing was kept.",
+    "resultTitle": "Result",
+    "resultSummary": "{made} codes made, {failed} rows failed.",
+    "resultNone": "No code could be made. Check the rows listed below.",
+    "download": "Download {name}",
+    "failedTitle": "Rows that failed",
+    "adjustedTitle": "Rows whose settings were adjusted so the code still reads back",
+    "adjustedLine": "Line {line}",
+    "problem": {
+      "emptyText": "The text column is empty. Fill it or choose another column."
+    },
+    "failure": {
+      "tooBig": "The text is too long for one code. Shorten it.",
+      "notDrawn": "The code cannot be drawn with these settings, or it does not read back. Change the colors or shorten the text."
+    },
+    "error": {
+      "fileTooLarge": "The file is larger than {size} KiB. Nothing was generated. Split it into smaller files.",
+      "binary": "This file is not a text file. Save it as CSV and choose it again.",
+      "notUtf8": "This file is not UTF-8 text, so umlauts and other special characters would come out wrong. Save it as CSV UTF-8 in your spreadsheet program and choose it again.",
+      "empty": "The file has no rows below its first line. Add one row per code.",
+      "tooManyRows": "The file has {rows} rows, and a run takes at most {max}. Nothing was generated. Split the file into parts.",
+      "rowTooLong": "Line {line} is longer than {max} characters. Shorten it or split it.",
+      "tooManyColumns": "The file has more than {max} columns. Remove the columns you do not need.",
+      "unterminatedQuote": "The quote opened on line {line} is never closed. Close it and choose the file again.",
+      "codeSize": "Enter a whole number from {min} to {max}.",
+      "outputTooLarge": "The codes need more than {size} MiB. Use fewer rows or a smaller code size.",
+      "outputFailed": "The file could not be put together. Nothing was kept. Try again with other rows.",
+      "failed": "The run failed. Nothing was kept. Try again."
+    },
+    "field": {
+      "wifi": {
+        "ssid": "Network name (SSID)",
+        "security": "Security",
+        "password": "Password",
+        "hidden": "Hidden network"
+      },
+      "vcard": {
+        "given": "First name",
+        "family": "Last name",
+        "org": "Organization",
+        "title": "Job title",
+        "phone": "Telephone",
+        "email": "Email address",
+        "url": "Website",
+        "street": "Street and number",
+        "postal": "Postal code",
+        "city": "City",
+        "country": "Country",
+        "note": "Note"
+      },
+      "event": {
+        "title": "Title",
+        "allDay": "All day",
+        "start": "Start",
+        "end": "End",
+        "location": "Location",
+        "description": "Description"
+      },
+      "tel": {
+        "number": "Telephone number"
+      },
+      "sepa": {
+        "name": "Recipient name",
+        "iban": "IBAN",
+        "bic": "BIC",
+        "amount": "Amount in euro",
+        "remittance": "Reference"
+      }
+    },
+    "fieldError": {
+      "required": "Required.",
+      "nameRequired": "Enter a first or a last name.",
+      "control": "Remove the line break or control character.",
+      "tooLong": "At most {max} characters.",
+      "tooLongBytes": "At most {max} bytes.",
+      "tooShort": "At least {min} characters.",
+      "format": "Not a valid value.",
+      "ibanChecksum": "The check digits are wrong.",
+      "amountRange": "At least 0.01.",
+      "endBeforeStart": "The end is before the start.",
+      "payloadTooBig": "The whole text may be at most {max} bytes. Shorten it."
+    }
   }
 }

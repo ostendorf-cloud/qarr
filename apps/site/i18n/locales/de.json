@@ -109,5 +109,129 @@
     "privacy": "Der Link enthält die ganze Konfiguration, auch den Text. Er ist so privat wie der Ort, an dem du ihn einfügst.",
     "long": "Dieser Link hat {length} Zeichen. Er kann in einer Chatnachricht oder einem Ticket unhandlich wirken.",
     "logo": "Das Logo gehört nicht zum Link."
+  },
+  "batch": {
+    "title": "Viele Codes aus einer CSV-Datei",
+    "intro": "Wähle eine CSV-Datei mit einer Zeile je Code. Die erste Zeile benennt die Spalten. Die Codes nutzen die Farben, die Form und das Logo von oben. Die Datei wird in diesem Tab gelesen und verlässt ihn nie.",
+    "bound": "Eine Datei darf höchstens {max} Zeilen und {size} KiB haben. Eine größere Datei wird ganz abgelehnt, und es wird nichts erzeugt.",
+    "choose": "CSV-Datei wählen",
+    "file": "CSV-Datei",
+    "fileHint": "Getrennt durch Komma, Semikolon oder Tabulator, gespeichert als UTF-8-Text.",
+    "read": "{name}: {rows} Zeilen, getrennt durch {delimiter}.",
+    "delimiter": {
+      "comma": "ein Komma",
+      "semicolon": "ein Semikolon",
+      "tab": "einen Tabulator"
+    },
+    "mappingTitle": "Spalten",
+    "columnText": "Spalte mit dem Text",
+    "columnLabel": "Spalte mit der Beschriftung",
+    "labelHint": "Steht auf dem Bogen unter jedem Code und im Dateinamen in der ZIP-Datei.",
+    "noColumn": "Keine Beschriftung",
+    "keep": "Wert aus dem Formular oben behalten",
+    "column": "Spalte {number}: {name}",
+    "unnamed": "ohne Namen",
+    "previewTitle": "Vorschau",
+    "previewSummary": "{ready} von {rows} Zeilen lassen sich kodieren. Noch wird nichts erzeugt.",
+    "previewCaption": "Die ersten Zeilen, wie sie kodiert werden",
+    "previewLine": "Zeile",
+    "previewLabel": "Beschriftung",
+    "previewContent": "Inhalt",
+    "problemsTitle": "Zeilen, die sich nicht kodieren lassen",
+    "problemLine": "Zeile {line}: {problem}",
+    "more": "und {count} weitere",
+    "outputTitle": "Ausgabe",
+    "output": "Dateityp",
+    "zipPng": "ZIP mit PNG-Dateien",
+    "zipSvg": "ZIP mit SVG-Dateien",
+    "pdf": "PDF-Bogen mit Schnittmarken",
+    "page": "Seitengröße",
+    "codeSize": "Codegröße in Millimetern",
+    "codeSizeHint": "Von {min} bis {max}. Eine Beschriftung fügt unter dem Code einen Streifen hinzu.",
+    "start": "{count} Codes erzeugen",
+    "cancel": "Abbrechen",
+    "progress": "Code {done} von {total}",
+    "canceled": "Der Lauf wurde abgebrochen. Nichts wurde behalten.",
+    "resultTitle": "Ergebnis",
+    "resultSummary": "{made} Codes erzeugt, {failed} Zeilen fehlgeschlagen.",
+    "resultNone": "Es konnte kein Code erzeugt werden. Prüfe die unten genannten Zeilen.",
+    "download": "{name} herunterladen",
+    "failedTitle": "Fehlgeschlagene Zeilen",
+    "adjustedTitle": "Zeilen, deren Einstellungen angepasst wurden, damit der Code sich zurücklesen lässt",
+    "adjustedLine": "Zeile {line}",
+    "problem": {
+      "emptyText": "Die Textspalte ist leer. Fülle sie oder wähle eine andere Spalte."
+    },
+    "failure": {
+      "tooBig": "Der Text ist für einen Code zu lang. Kürze ihn.",
+      "notDrawn": "Der Code lässt sich mit diesen Einstellungen nicht zeichnen oder nicht zurücklesen. Ändere die Farben oder kürze den Text."
+    },
+    "error": {
+      "fileTooLarge": "Die Datei ist größer als {size} KiB. Es wurde nichts erzeugt. Teile sie in kleinere Dateien.",
+      "binary": "Diese Datei ist keine Textdatei. Speichere sie als CSV und wähle sie erneut.",
+      "notUtf8": "Diese Datei ist kein UTF-8-Text, Umlaute und andere Sonderzeichen wären falsch. Speichere sie im Tabellenprogramm als „CSV UTF-8“ und wähle sie erneut.",
+      "empty": "Die Datei hat unter der ersten Zeile keine Zeilen. Ergänze eine Zeile je Code.",
+      "tooManyRows": "Die Datei hat {rows} Zeilen, ein Lauf nimmt höchstens {max}. Es wurde nichts erzeugt. Teile die Datei auf.",
+      "rowTooLong": "Zeile {line} ist länger als {max} Zeichen. Kürze oder teile sie.",
+      "tooManyColumns": "Die Datei hat mehr als {max} Spalten. Entferne die Spalten, die du nicht brauchst.",
+      "unterminatedQuote": "Das in Zeile {line} geöffnete Anführungszeichen wird nie geschlossen. Schließe es und wähle die Datei erneut.",
+      "codeSize": "Gib eine ganze Zahl von {min} bis {max} ein.",
+      "outputTooLarge": "Die Codes brauchen mehr als {size} MiB. Nimm weniger Zeilen oder eine kleinere Codegröße.",
+      "outputFailed": "Die Datei konnte nicht zusammengestellt werden. Nichts wurde behalten. Versuche es mit anderen Zeilen erneut.",
+      "failed": "Der Lauf ist fehlgeschlagen. Nichts wurde behalten. Versuche es erneut."
+    },
+    "field": {
+      "wifi": {
+        "ssid": "Netzwerkname (SSID)",
+        "security": "Sicherheit",
+        "password": "Passwort",
+        "hidden": "Verstecktes Netzwerk"
+      },
+      "vcard": {
+        "given": "Vorname",
+        "family": "Nachname",
+        "org": "Firma",
+        "title": "Position",
+        "phone": "Telefon",
+        "email": "E-Mail-Adresse",
+        "url": "Website",
+        "street": "Straße und Hausnummer",
+        "postal": "Postleitzahl",
+        "city": "Ort",
+        "country": "Land",
+        "note": "Notiz"
+      },
+      "event": {
+        "title": "Titel",
+        "allDay": "Ganztägig",
+        "start": "Beginn",
+        "end": "Ende",
+        "location": "Ort",
+        "description": "Beschreibung"
+      },
+      "tel": {
+        "number": "Telefonnummer"
+      },
+      "sepa": {
+        "name": "Name des Empfängers",
+        "iban": "IBAN",
+        "bic": "BIC",
+        "amount": "Betrag in Euro",
+        "remittance": "Verwendungszweck"
+      }
+    },
+    "fieldError": {
+      "required": "Pflichtfeld.",
+      "nameRequired": "Gib einen Vor- oder Nachnamen ein.",
+      "control": "Entferne den Zeilenumbruch oder das Steuerzeichen.",
+      "tooLong": "Höchstens {max} Zeichen.",
+      "tooLongBytes": "Höchstens {max} Bytes.",
+      "tooShort": "Mindestens {min} Zeichen.",
+      "format": "Kein gültiger Wert.",
+      "ibanChecksum": "Die Prüfziffern stimmen nicht.",
+      "amountRange": "Mindestens 0,01.",
+      "endBeforeStart": "Das Ende liegt vor dem Beginn.",
+      "payloadTooBig": "Der ganze Text darf höchstens {max} Bytes haben. Kürze ihn."
+    }
   }
 }
