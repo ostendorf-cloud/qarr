@@ -239,6 +239,7 @@ tasks:
       QARR_SITE_BASE: /__ss_base__
       QARR_IMPRINT_URL: https://__ss_imprint_url__.invalid
       QARR_PRIVACY_URL: https://__ss_privacy_url__.invalid
+      QARR_DOCS_URL: https://__ss_docs_url__.invalid
       NUXT_APP_BASE_URL: /__ss_base__/
     cmds:
       - pnpm --filter @qarr/site exec nuxt generate

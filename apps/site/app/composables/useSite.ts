@@ -18,5 +18,7 @@ export function useSiteLinks() {
     // The legal pages have no default: no address, no link.
     imprint: settings.imprintUrl || null,
     privacy: settings.privacyUrl || null,
+    // The documentation has a public default. An empty address means no link.
+    docs: settings.docsUrl || null,
   }))
 }

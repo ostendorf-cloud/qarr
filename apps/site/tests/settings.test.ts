@@ -10,6 +10,7 @@ describe('readSettings', () => {
       repositoryUrl: 'https://github.com/ostendorf-cloud/qarr',
       imprintUrl: '',
       privacyUrl: '',
+      docsUrl: 'https://docs.qarr.de',
       basePath: '',
     })
   })
@@ -19,11 +20,13 @@ describe('readSettings', () => {
       [variables.siteUrl]: 'https://example.com/',
       [variables.imprintUrl]: 'https://legal.example.com/imprint///',
       [variables.privacyUrl]: 'https://legal.example.com/privacy',
+      [variables.docsUrl]: 'https://docs.example.com/',
     })
     expect(settings).toMatchObject({
       siteUrl: 'https://example.com',
       imprintUrl: 'https://legal.example.com/imprint',
       privacyUrl: 'https://legal.example.com/privacy',
+      docsUrl: 'https://docs.example.com',
     })
   })
 
@@ -32,9 +35,16 @@ describe('readSettings', () => {
     expect(readSettings({ [variables.imprintUrl]: '  ' }).imprintUrl).toBe('')
   })
 
+  it('takes the public documentation when the variable is not set, and no link when it is set and empty', () => {
+    expect(readSettings({}).docsUrl).toBe('https://docs.qarr.de')
+    expect(readSettings({ [variables.docsUrl]: '' }).docsUrl).toBe('')
+    expect(readSettings({ [variables.docsUrl]: '  ' }).docsUrl).toBe('')
+  })
+
   it('refuses a value that is no http address and names the variable', () => {
     expect(() => readSettings({ [variables.siteUrl]: 'qarr.example.com' })).toThrow(/QARR_SITE_URL/)
     expect(() => readSettings({ [variables.imprintUrl]: 'ftp://example.com' })).toThrow(/http/)
+    expect(() => readSettings({ [variables.docsUrl]: 'docs.example.com' })).toThrow(/QARR_DOCS_URL/)
   })
 })
 

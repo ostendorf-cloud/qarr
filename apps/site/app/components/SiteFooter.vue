@@ -30,7 +30,16 @@ const legalSettings = computed(() => legal.value.map((item) => item.href).join('
       </div>
       <div class="flex flex-col gap-3 sm:items-end">
         <nav v-if="links.repository" :data-ss-any="links.repository" :aria-label="t('footer.label')">
-          <a :class="[linkClass, 'text-sm']" :href="links.repository">{{ t('footer.repository') }}</a>
+          <ul class="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+            <li>
+              <a :class="linkClass" :href="links.repository">{{ t('footer.repository') }}</a>
+            </li>
+            <!-- The documentation has an address of its own. The file server removes the item when
+                 the address of the running image is empty. -->
+            <li v-if="links.docs" :data-ss-any="links.docs">
+              <a :class="linkClass" :href="links.docs">{{ t('footer.docs') }}</a>
+            </li>
+          </ul>
         </nav>
         <nav v-if="legal.length > 0" :data-ss-any="legalSettings" :aria-label="t('footer.legalLabel')">
           <ul class="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">
