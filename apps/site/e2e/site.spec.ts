@@ -119,6 +119,26 @@ for (const { locale, lang, text, png, copy, batch } of pages) {
       await expect(page.locator('link[rel="alternate"][hreflang]')).toHaveCount(3)
     })
 
+    test('puts the button of a new template on the line of its name field', async ({ page }) => {
+      await page.goto(`/${locale}/`)
+      const input = page.locator('form[data-name] input')
+      const button = page.locator('form[data-name] button[type=submit]')
+      const hintId = await input.getAttribute('aria-describedby')
+      const hint = page.locator(`[id="${hintId}"]`)
+      for (const [width, height] of [
+        [375, 800],
+        [1280, 800],
+      ]) {
+        await page.setViewportSize({ width, height })
+        const i = (await input.boundingBox())!
+        const b = (await button.boundingBox())!
+        const h = (await hint.boundingBox())!
+        expect(Math.abs(b.y - i.y)).toBeLessThanOrEqual(1)
+        expect(Math.abs(b.y + b.height - (i.y + i.height))).toBeLessThanOrEqual(1)
+        expect(h.y).toBeGreaterThanOrEqual(i.y + i.height)
+      }
+    })
+
     test('has no accessibility finding', async ({ page }) => {
       await page.goto(`/${locale}/`)
       await page.getByRole('textbox', { name: text }).fill('https://example.org')

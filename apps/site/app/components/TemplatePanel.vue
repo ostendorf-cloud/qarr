@@ -175,19 +175,22 @@ async function importFile(event: Event): Promise<void> {
       <UiAlertDescription>{{ t('templates.unavailable') }}</UiAlertDescription>
     </UiAlert>
 
-    <form class="flex flex-wrap items-end gap-3" data-name @submit.prevent="save">
-      <UiField class="w-auto min-w-48 flex-1">
+    <form data-name @submit.prevent="save">
+      <UiField>
         <UiFieldLabel :for="`${id}-name`">{{ t('templates.nameLabel') }}</UiFieldLabel>
-        <UiInput
-          :id="`${id}-name`"
-          v-model="name"
-          :disabled="!available"
-          :aria-describedby="`${id}-name-hint`"
-          autocomplete="off"
-        />
+        <div class="flex items-center gap-3">
+          <UiInput
+            :id="`${id}-name`"
+            v-model="name"
+            class="min-w-0 flex-1"
+            :disabled="!available"
+            :aria-describedby="`${id}-name-hint`"
+            autocomplete="off"
+          />
+          <UiButton type="submit" class="shrink-0" :disabled="!available">{{ t('templates.save') }}</UiButton>
+        </div>
         <UiFieldDescription :id="`${id}-name-hint`">{{ t('templates.nameHint', limits) }}</UiFieldDescription>
       </UiField>
-      <UiButton type="submit" :disabled="!available">{{ t('templates.save') }}</UiButton>
     </form>
 
     <p v-if="templates.length === 0" class="text-sm text-muted-foreground">{{ t('templates.empty') }}</p>
