@@ -4,6 +4,7 @@ package api
 
 import (
 	"strconv"
+	"strings"
 
 	"github.com/prometheus/client_golang/prometheus"
 
@@ -15,6 +16,7 @@ import (
 // many values as the API has routes.
 const (
 	routeCodes   = "/v1/codes"
+	routeMCP     = "/v1/mcp"
 	routeV1      = "/v1/"
 	routeHealthz = "/healthz"
 	routeReadyz  = "/readyz"
@@ -22,9 +24,9 @@ const (
 )
 
 var (
-	routes = []string{routeCodes, routeV1, routeHealthz, routeReadyz, routeOther}
+	routes = []string{routeCodes, routeMCP, routeV1, routeHealthz, routeReadyz, routeOther}
 	// statuses are the statuses the API answers with. Any other is counted as "other".
-	statuses = []int{200, 400, 401, 404, 405, 406, 413, 415, 422, 429, 500, 503}
+	statuses = []int{200, 400, 401, 403, 404, 405, 406, 413, 415, 422, 429, 500, 503}
 	formats  = []string{"png", "svg"}
 )
 
@@ -36,6 +38,7 @@ type Metrics struct {
 	duration *prometheus.HistogramVec
 	codes    *prometheus.CounterVec
 	refused  *prometheus.CounterVec
+	mcpCalls *prometheus.CounterVec
 }
 
 // NewMetrics registers the metrics of the API with registry and starts every series at zero.
@@ -58,14 +61,23 @@ func NewMetrics(registry prometheus.Registerer) *Metrics {
 			Name: "qarr_codes_refused_total",
 			Help: "Requests refused after the key check, by error code.",
 		}, []string{"code"}),
+		mcpCalls: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "qarr_mcp_calls_total",
+			Help: "Tool calls over MCP, by tool and outcome (ok, denied or refused).",
+		}, []string{"tool", "outcome"}),
 	}
-	registry.MustRegister(m.requests, m.duration, m.codes, m.refused)
+	registry.MustRegister(m.requests, m.duration, m.codes, m.refused, m.mcpCalls)
 	for _, route := range routes {
 		m.duration.WithLabelValues(route)
 	}
 	for _, kind := range kinds() {
 		for _, format := range formats {
 			m.codes.WithLabelValues(kind, format)
+		}
+	}
+	for _, tool := range []string{toolListKinds, toolCreateCode, toolCreateCodes, toolUnknown} {
+		for _, outcome := range []string{mcpOK, outcomeDenied, mcpRefused} {
+			m.mcpCalls.WithLabelValues(tool, outcome)
 		}
 	}
 	for code := range problems {
@@ -105,4 +117,26 @@ func (m *Metrics) refusal(code ErrorCode) {
 	if m != nil {
 		m.refused.WithLabelValues(string(code)).Inc()
 	}
+}
+
+// The values of the label outcome of qarr_mcp_calls_total. The full outcome of a call is in its
+// audit line, the label stays bounded.
+const (
+	mcpOK      = "ok"
+	mcpRefused = "refused"
+)
+
+// mcpCall counts one tool call. The outcome of the audit is cut to ok, denied or refused.
+func (m *Metrics) mcpCall(tool, outcome string) {
+	if m == nil {
+		return
+	}
+	label := mcpRefused
+	switch {
+	case outcome == outcomeDenied:
+		label = outcomeDenied
+	case outcome == mcpOK || strings.HasPrefix(outcome, mcpOK+":"):
+		label = mcpOK
+	}
+	m.mcpCalls.WithLabelValues(tool, label).Inc()
 }

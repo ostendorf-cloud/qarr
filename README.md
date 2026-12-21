@@ -97,9 +97,11 @@ The body is the JSON of a share link. It holds `v` (always 1) and either `text` 
 | `QARR_TRUSTED_PROXIES`  |         | CIDRs of the proxies in front of the API. Only they may set `X-Forwarded-For` and `X-Request-ID`               |
 | `QARR_LISTEN_ADDR`      | `:8080` | The address of the API and its health endpoints `/healthz` and `/readyz`                                       |
 | `QARR_METRICS_ADDR`     | `:9090` | The address of `/metrics`                                                                                      |
-| `QARR_LOG_LEVEL`        | `info`  | `debug`, `info`, `warn` or `error`                                                                             |
+| `QARR_LOG_LEVEL`        | `info`  | `debug`, `info`, `warn` or `error`. With MCP tokens it must be `info` or `debug`                               |
+| `QARR_MCP_TOKENS_FILE`  |         | A file with one MCP token per line, see [MCP](#mcp). A file without a token leaves `/v1/mcp` closed            |
+| `QARR_MCP_ORIGINS`      |         | Browser origins that may call `/v1/mcp`, separated by commas, each as `scheme://host[:port]`                   |
 
-An invalid setting stops the start with an error that names it. An error about a key names the position of the entry and never repeats the key.
+An invalid setting stops the start with an error that names it. An error about a key names the position of the entry and an error about a token names the line. Neither repeats the value.
 
 ### Limits
 
@@ -107,6 +109,31 @@ An invalid setting stops the start with an error that names it. An error about a
 - A call with a missing or a wrong key spends from a budget of 10 a minute for the address of the caller. A call with a valid key spends nothing. When the budget is empty, every call from that address gets 429, a valid key included, until a call is back. An IPv6 address counts as its /64.
 - The address is the peer of the connection. Behind a proxy, set `QARR_TRUSTED_PROXIES` to it. The service then takes the first address in `X-Forwarded-For` from the right that is not a trusted proxy. Without it every caller has the address of the proxy and one bad caller uses up the budget of all.
 - The counts live in the memory of each pod and are never written. An address leaves the memory a minute after its last failed call, and a sweep every 5 seconds removes it, so it stays at most 65 seconds. The table holds at most 10,000 addresses. At the limit the service drops the entries that are full again and, when there are none, an arbitrary one. N pods allow N times the limits and a restart empties them.
+
+### MCP
+
+An agent can make codes through the Model Context Protocol at `POST /api/v1/mcp` (`/v1/mcp` in the service). The endpoint is stateless and answers one JSON body per call. qarr stores nothing: no code, no text, no token. An agent skill that explains the tools is [skills/qarr/SKILL.md](skills/qarr/SKILL.md). The record is [decisions/0004](decisions/0004-the-mcp-endpoint-reads-static-tokens-from-a-mounted-file.md).
+
+| Tool                | Scope   | What it does                                                                     |
+| ------------------- | ------- | -------------------------------------------------------------------------------- |
+| `list_guided_kinds` | `read`  | The guided kinds, their fields, the default style and the limits                 |
+| `create_code`       | `write` | One code as a PNG image or an SVG text                                           |
+| `create_codes`      | `write` | Up to 20 codes in one call, in order, all or nothing                             |
+
+- Send the token as `Authorization: Bearer <token>`. `write` covers `read`. A missing, an unknown and an expired token get 401. An API key does not open this endpoint and a token does not open `/v1/codes`.
+- Tokens come from the file named by `QARR_MCP_TOKENS_FILE`. A line is `name scope expires sha256`, for example `agent write 2027-06-30T00:00:00Z <64 hex digits>`. The scope is `read` or `write`, the expiry is RFC 3339 and the hash is the SHA-256 of the whole token, `qarr_` included. The name is 1 to 64 characters of `A-Za-z0-9._-` and unique. Lines that start with `#` are comments. The service holds hashes only. An invalid file stops the start with an error that names the line. Tokens are static: edit the file and restart. With the chart, `api.mcp.tokensSecret` names the Secret with the entry `mcp-tokens`.
+- Mint a token and its line with standard tools. The first line prints the token for the agent, the second the line for the file. The token is kept nowhere else.
+
+  ```sh
+  t="qarr_$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n')"
+  echo "token: $t"; echo "line:  agent write 2027-06-30T00:00:00Z $(printf %s "$t" | openssl dgst -sha256 -r | cut -d' ' -f1)"
+  ```
+
+- A call with an `Origin` header must come from an origin in `QARR_MCP_ORIGINS`, or it gets 403. A call without one is not from a page and goes on to the token check.
+- A failed token spends from a budget of 10 a minute for the address, kept apart from the budget of the API. An address with an empty budget gets 429 before the token is read, a valid token included. A valid token may make 60 calls a minute, and a `create_codes` call costs one. A body holds one JSON-RPC message of at most 128 KiB: an array gets 400, a body over the limit 413 and any method but POST 405.
+- The audit is one log line per tool call: `msg` "mcp tool call", `audit` true, `token` (the name), `tool` and `outcome` (`ok`, `ok:<n>`, `denied` or `refused:<code>`, with `refused:unknown_tool` and `refused:invalid_arguments` for calls the protocol layer refuses). It holds no token, no hash, no argument, no text and no address. A refused token leaves no line of its own.
+- A refused code is a tool error with a JSON text `{code, message, details}`: the codes of the API (`invalid_fields`, `text_required`, `invalid_configuration`, `unsupported_version`, `unreadable`, `invalid_argument`, `internal`) or `unsupported_format`, `no_codes`, `too_many_codes`, `invalid_codes` and `permission_denied`. It never repeats a value of the request.
+- With no token file every call gets 401. `qarr_mcp_calls_total` counts the calls by `tool` and `outcome` (`ok`, `denied` or `refused`), and the codes made over MCP count in `qarr_codes_total`.
 
 ### Errors
 

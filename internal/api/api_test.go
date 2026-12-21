@@ -66,6 +66,9 @@ type setup struct {
 	keys    []string
 	proxies []string
 	render  func(qr.Config) (*qr.Result, error)
+	// tokens is the text of a token file, origins the allowed MCP origins.
+	tokens  string
+	origins []string
 }
 
 func newHarness(t *testing.T, s setup) *harness {
@@ -74,6 +77,13 @@ func newHarness(t *testing.T, s setup) *harness {
 	if len(s.keys) > 0 {
 		var err error
 		if keys, err = config.ParseKeys(strings.Join(s.keys, "\n")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var tokens config.Tokens
+	if s.tokens != "" {
+		var err error
+		if tokens, err = config.ParseTokens(s.tokens); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -93,6 +103,8 @@ func newHarness(t *testing.T, s setup) *harness {
 	)
 	h.api = api.New(api.Options{
 		Keys:           keys,
+		MCPTokens:      tokens,
+		MCPOrigins:     s.origins,
 		TrustedProxies: proxies,
 		Logger:         slog.New(slog.NewJSONHandler(h.logs, &slog.HandlerOptions{Level: slog.LevelDebug})),
 		Metrics:        api.NewMetrics(h.reg),
@@ -649,8 +661,8 @@ func TestLogs(t *testing.T) {
 			startup = append(startup, l)
 		}
 	}
-	if len(startup) != 1 || startup[0].Keys != 2 {
-		t.Fatalf("start-up lines = %+v, want one that counts 2 keys", startup)
+	if len(startup) != 2 || startup[0].Keys != 2 || !strings.Contains(startup[1].Msg, "the MCP endpoint is closed") {
+		t.Fatalf("start-up lines = %+v, want one that counts 2 keys and one that closes the MCP endpoint", startup)
 	}
 	want := []line{
 		{Msg: "request", Method: "POST", Route: "/v1/codes", Status: 200, RequestID: "req-1"},
@@ -670,8 +682,10 @@ func TestLogs_startUp(t *testing.T) {
 	t.Parallel()
 
 	h := newHarness(t, setup{})
-	if !strings.Contains(h.logs.String(), "the API is closed") || strings.Count(h.logs.String(), "\n") != 1 {
-		t.Fatalf("a closed API says so once, got %q", h.logs)
+	logs := h.logs.String()
+	if strings.Count(logs, "the API is closed") != 1 || strings.Count(logs, "the MCP endpoint is closed") != 1 ||
+		strings.Count(logs, "\n") != 2 {
+		t.Fatalf("a closed API and a closed MCP endpoint say so once each, got %q", h.logs)
 	}
 }
 
