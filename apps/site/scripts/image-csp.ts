@@ -84,9 +84,12 @@ try {
 
   // The address of the documentation is a setting too. The link sits next to the one to the source.
   const docs = process.env.DOCS_URL
-  const docsLink = page.getByRole('navigation', { name: 'Project' }).getByRole('link', { name: 'Documentation' })
+  const docsLink = page
+    .getByRole('navigation', { name: 'Project' })
+    .getByRole('link', { name: 'Documentation' })
   if (docs) {
-    if ((await docsLink.getAttribute('href')) !== docs) problems.push(`the Documentation link does not point to ${docs}`)
+    if ((await docsLink.getAttribute('href')) !== docs)
+      problems.push(`the Documentation link does not point to ${docs}`)
   } else if ((await docsLink.count()) !== 0) {
     problems.push('the footer links the documentation, which was not set')
   }
