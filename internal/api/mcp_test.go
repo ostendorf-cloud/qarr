@@ -536,7 +536,7 @@ func TestMCP_createCode(t *testing.T) {
 		{"a bad field", map[string]any{"kind": "tel", "fields": map[string]any{"number": "private-number-0000"}}, "invalid_fields"},
 		{"a missing field", map[string]any{"kind": "tel", "fields": map[string]any{}}, "invalid_fields"},
 		{"no text", map[string]any{}, "text_required"},
-		{"a bad colour", map[string]any{"text": "x", "style": map[string]any{"foreground": "#ffffff"}}, "invalid_configuration"},
+		{"a bad color", map[string]any{"text": "x", "style": map[string]any{"foreground": "#ffffff"}}, "invalid_configuration"},
 		{"a bad format", map[string]any{"text": "x", "format": "gif"}, "unsupported_format"},
 	}
 	for _, tt := range refused {

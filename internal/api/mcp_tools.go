@@ -39,8 +39,8 @@ const (
 // #ffffff.
 type StyleSpec struct {
 	Shape      *string `json:"shape,omitempty" jsonschema:"square or round"`
-	Foreground *string `json:"foreground,omitempty" jsonschema:"colour of the modules, #rrggbb or #rgb"`
-	Background *string `json:"background,omitempty" jsonschema:"colour behind the code, #rrggbb or #rgb, or an empty string for a transparent one"`
+	Foreground *string `json:"foreground,omitempty" jsonschema:"color of the modules, #rrggbb or #rgb"`
+	Background *string `json:"background,omitempty" jsonschema:"color behind the code, #rrggbb or #rgb, or an empty string for a transparent one"`
 }
 
 // CodeSpec is one code: free text, or a guided kind and its fields.
