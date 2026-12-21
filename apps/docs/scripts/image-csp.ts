@@ -44,23 +44,27 @@ try {
     }
   })
 
-  // The root of each language leads to the first page of Getting started.
+  // The root of each language leads to the first page of Getting started. The root address leads
+  // to a language first: Chromium asks for English, so it ends on the English page.
   const roots: Record<string, string> = {
-    '/': '/getting-started/what-is-windkraft',
-    '/de-DE': '/de-DE/getting-started/what-is-windkraft',
+    '/': '/en-US/getting-started/what-is-qarr',
+    '/en-US': '/en-US/getting-started/what-is-qarr',
+    '/de-DE': '/de-DE/getting-started/what-is-qarr',
   }
   for (const path of [
     '/',
+    '/en-US',
     '/de-DE',
-    '/guides/run-a-runner',
-    '/de-DE/reference/errors',
-    '/api/projects/listprojects',
+    '/en-US/guides/guided-kinds',
+    '/de-DE/reference/codes-endpoint',
+    '/en-US/api/codes/createcode',
   ]) {
     const response = await page.goto(at(path), { waitUntil: 'networkidle' })
     if (response?.status() !== 200) problems.push(`${path} answered ${response?.status()}`)
     const header = response?.headers()['content-security-policy'] ?? ''
     const target = roots[path]
-    // A page has hashes for its inline scripts. The redirect page has no script at all.
+    // A page has hashes for its inline scripts. The redirect pages and the root page have no
+    // inline script at all.
     const wanted = target
       ? "script-src 'self' 'wasm-unsafe-eval'"
       : "script-src 'self' 'wasm-unsafe-eval' 'sha256-"
@@ -74,7 +78,7 @@ try {
 
   // The links to the imprint and the privacy policy come from the settings of the running image.
   // The file server writes them into the HTML, and the footer shows them without a script.
-  await page.goto(at('/guides/run-a-runner'), { waitUntil: 'networkidle' })
+  await page.goto(at('/en-US/guides/guided-kinds'), { waitUntil: 'networkidle' })
   for (const href of [process.env.IMPRINT_URL, process.env.PRIVACY_URL]) {
     if (!href) continue
     await page
@@ -107,12 +111,12 @@ try {
   }
 
   // The search runs SQLite as WebAssembly in the page. It has to find a page.
-  await page.goto(at('/guides/run-a-runner'), { waitUntil: 'networkidle' })
+  await page.goto(at('/en-US/guides/guided-kinds'), { waitUntil: 'networkidle' })
   await page.keyboard.press('Control+k')
-  await page.keyboard.type('runner')
+  await page.keyboard.type('SEPA')
   await page
     .getByRole('dialog')
-    .getByText(/runner/i)
+    .getByText(/SEPA/i)
     .first()
     .waitFor({ timeout: 10_000 })
 } catch (error) {
