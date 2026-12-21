@@ -22,6 +22,8 @@ const (
 	EnvListenAddr      = Prefix + "LISTEN_ADDR"
 	EnvMetricsAddr     = Prefix + "METRICS_ADDR"
 	EnvLogLevel        = Prefix + "LOG_LEVEL"
+	EnvMCPTokensFile   = Prefix + "MCP_TOKENS_FILE"
+	EnvMCPOrigins      = Prefix + "MCP_ORIGINS"
 	defaultListenAddr  = ":8080"
 	defaultMetricsAddr = ":9090"
 )
@@ -41,6 +43,14 @@ type Config struct {
 	KeysFileEmpty bool
 	// TrustedProxies are the peers whose X-Forwarded-For and X-Request-ID are believed.
 	TrustedProxies []netip.Prefix
+	// MCPTokens are the tokens that may call /v1/mcp. No token closes the endpoint.
+	MCPTokens Tokens
+	// MCPTokensFileEmpty is set when QARR_MCP_TOKENS_FILE names a file that holds no token. The
+	// endpoint is then closed, as it is without the setting, and the process says so.
+	MCPTokensFileEmpty bool
+	// MCPOrigins are the browser origins that may call /v1/mcp, each as scheme://host[:port]. A
+	// call without an Origin header is not from a page and is not checked against them.
+	MCPOrigins []string
 }
 
 // Load reads the settings through getenv and readFile and validates them. The error names the
@@ -73,6 +83,10 @@ func Load(getenv func(string) string, readFile func(string) ([]byte, error)) (Co
 		return Config{}, fmt.Errorf("%s: %w", EnvTrustedProxies, err)
 	}
 	cfg.TrustedProxies = proxies
+
+	if err := loadMCP(&cfg, getenv, readFile); err != nil {
+		return Config{}, err
+	}
 	return cfg, nil
 }
 
@@ -111,6 +125,35 @@ func loadKeys(getenv func(string) string, readFile func(string) ([]byte, error))
 		return Keys{}, fmt.Errorf("%s: %w", name, err)
 	}
 	return keys, nil
+}
+
+// loadMCP reads the tokens and the origins of the MCP endpoint. With a token, the audit line of a
+// call is a log line at info, so a level above info stops the start instead of dropping the audit.
+func loadMCP(cfg *Config, getenv func(string) string, readFile func(string) ([]byte, error)) error {
+	if path := strings.TrimSpace(getenv(EnvMCPTokensFile)); path != "" {
+		data, err := readFile(path)
+		if err != nil {
+			return fmt.Errorf("%s: cannot read the file: %w", EnvMCPTokensFile, err)
+		}
+		tokens, err := ParseTokens(string(data))
+		switch {
+		case errors.Is(err, ErrNoTokens):
+			cfg.MCPTokensFileEmpty = true
+		case err != nil:
+			return fmt.Errorf("%s: %w", EnvMCPTokensFile, err)
+		}
+		cfg.MCPTokens = tokens
+	}
+	if cfg.MCPTokens.Len() > 0 && cfg.LogLevel > slog.LevelInfo {
+		return fmt.Errorf("%s must be info or lower while %s holds tokens, or the audit line of a call is dropped",
+			EnvLogLevel, EnvMCPTokensFile)
+	}
+	origins, err := ParseOrigins(getenv(EnvMCPOrigins))
+	if err != nil {
+		return fmt.Errorf("%s: %w", EnvMCPOrigins, err)
+	}
+	cfg.MCPOrigins = origins
+	return nil
 }
 
 // parseProxies reads a comma separated list of CIDRs. A bare address counts as a host route.

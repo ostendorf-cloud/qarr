@@ -151,10 +151,11 @@ func TestLoad(t *testing.T) {
 				t.Fatalf("keys = %d, want %d", got.Keys.Len(), tt.wantKeys)
 			}
 			got.Keys = config.Keys{}
+			got.MCPTokens = config.Tokens{}
 			if tt.want.ListenAddr == "" {
 				tt.want = config.Config{ListenAddr: ":8080", MetricsAddr: ":9090", LogLevel: slog.LevelInfo}
 			}
-			if diff := cmp.Diff(tt.want, got, cmp.AllowUnexported(config.Keys{}), cmp.Comparer(func(a, b netip.Prefix) bool { return a == b })); diff != "" {
+			if diff := cmp.Diff(tt.want, got, cmp.AllowUnexported(config.Keys{}, config.Tokens{}), cmp.Comparer(func(a, b netip.Prefix) bool { return a == b })); diff != "" {
 				t.Fatalf("config mismatch (-want +got):\n%s", diff)
 			}
 		})
