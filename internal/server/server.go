@@ -55,8 +55,13 @@ func New(cfg config.Config, logger *slog.Logger) (*Server, error) {
 	if cfg.KeysFileEmpty {
 		logger.Warn("the keys file holds no key", "setting", config.EnvAPIKeysFile)
 	}
+	if cfg.MCPTokensFileEmpty {
+		logger.Warn("the MCP tokens file holds no token", "setting", config.EnvMCPTokensFile)
+	}
 	s.api = api.New(api.Options{
 		Keys:           cfg.Keys,
+		MCPTokens:      cfg.MCPTokens,
+		MCPOrigins:     cfg.MCPOrigins,
 		TrustedProxies: cfg.TrustedProxies,
 		Logger:         logger,
 		Metrics:        api.NewMetrics(registry),

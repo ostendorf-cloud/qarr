@@ -2,11 +2,13 @@
 """Starts the built image of the API the way it ships and checks what it serves.
 
 The image runs read-only as user 65532 without capabilities, on free ports. The script starts it
-twice. Without a key the API is closed: both health endpoints answer 200 and a call to
-`/v1/codes` gets 401. With a key from a mounted file a call draws a PNG and an SVG, a wrong key
-gets 401, a body without text gets 400 as `application/problem+json`, and `/metrics` on the
-metrics port counts the calls and holds no key. Each time the script then sends SIGTERM and
-expects the exit code 0.
+twice. Without a key and without a token the API is closed: both health endpoints answer 200 and
+a call to `/v1/codes` and a call to `/v1/mcp` get 401. With a key and a token from mounted files a
+call draws a PNG and an SVG, a wrong key gets 401, a body without text gets 400 as
+`application/problem+json`, and `/metrics` on the metrics port counts the calls and holds no key
+and no token. On `/v1/mcp` a `write` token initializes, calls `create_code` and gets an image, and
+a wrong token and an API key get 401. Each time the script then sends SIGTERM and expects the exit
+code 0.
 
 Usage:
     python scripts/api_run.py --engine podman [--image qarr-api:local]
@@ -15,6 +17,8 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import base64
+import hashlib
 import json
 import secrets
 import subprocess
@@ -30,6 +34,9 @@ from image_run import TIMEOUT_SECONDS, free_port, wait_until
 
 IMAGE = "qarr-api:local"
 KEYS_PATH = "/run/secrets/api-keys"
+TOKENS_PATH = "/run/secrets/mcp-tokens"
+TOKEN_PREFIX = "qarr_"
+TOKEN_EXPIRY = "2099-12-31T00:00:00Z"
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 CONFIGURATION = b'{"v":1,"text":"https://qarr.example/api","style":{"shape":"round"}}'
 STOP_SECONDS = 20
@@ -60,7 +67,13 @@ def image_reference(engine: str, image: str | None) -> str:
 
 
 def run_command(
-    engine: str, image: str, name: str, api_port: int, metrics_port: int, keys_file: Path | None
+    engine: str,
+    image: str,
+    name: str,
+    api_port: int,
+    metrics_port: int,
+    keys_file: Path | None,
+    tokens_file: Path | None = None,
 ) -> list[str]:
     """The command that starts the image read-only, as user 65532, with no capability.
 
@@ -83,6 +96,13 @@ def run_command(
             f"{keys_file}:{KEYS_PATH}:ro",
             "--env",
             f"QARR_API_KEYS_FILE={KEYS_PATH}",
+        ]
+    if tokens_file is not None:
+        command += [
+            "--volume",
+            f"{tokens_file}:{TOKENS_PATH}:ro",
+            "--env",
+            f"QARR_MCP_TOKENS_FILE={TOKENS_PATH}",
         ]
     return [*command, image]
 
@@ -128,6 +148,96 @@ def draw(
     return requester("POST", f"{url}/v1/codes", headers, body)
 
 
+def token_line(name: str, token: str) -> str:
+    """The line of the token file for a token: name, scope, expiry and the SHA-256 of the token."""
+    return f"{name} write {TOKEN_EXPIRY} {hashlib.sha256(token.encode()).hexdigest()}"
+
+
+def mcp_call(
+    requester: Requester, url: str, token: str | None, message: dict[str, object]
+) -> Response:
+    """Posts one JSON-RPC message to the MCP endpoint, the way a client does."""
+    headers = {
+        "Content-Type": "application/json",
+        "Accept": "application/json, text/event-stream",
+    }
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    body = json.dumps({"jsonrpc": "2.0", "id": 1, **message}).encode()
+    return requester("POST", f"{url}/v1/mcp", headers, body)
+
+
+def mcp_png(response: Response) -> bool:
+    """Whether a tools/call answer holds an image content that is a PNG."""
+    try:
+        contents = json.loads(response.body)["result"]["content"]
+        return any(
+            item.get("type") == "image"
+            and item.get("mimeType") == "image/png"
+            and base64.b64decode(item["data"]).startswith(PNG_MAGIC)
+            for item in contents
+        )
+    except ValueError, KeyError, TypeError, AttributeError:
+        return False
+
+
+def check_mcp_closed(requester: Requester, url: str) -> list[str]:
+    """Without a token file the MCP endpoint is open to nobody."""
+    problems = []
+    for token in (None, TOKEN_PREFIX + "any-token-any-token-any-token-0000"):
+        response = mcp_call(requester, url, token, {"method": "tools/list"})
+        if response.status != 401 or problem_code(response) != "unauthenticated":
+            problems.append(
+                f"a call to /v1/mcp without tokens configured answered {response.status}, "
+                "want 401 unauthenticated"
+            )
+    return problems
+
+
+def check_mcp_open(requester: Requester, url: str, token: str, key: str) -> list[str]:
+    """With a write token the MCP endpoint initializes and makes a code, and refuses the rest."""
+    problems = []
+    init = mcp_call(
+        requester,
+        url,
+        token,
+        {
+            "method": "initialize",
+            "params": {
+                "protocolVersion": "2025-06-18",
+                "capabilities": {},
+                "clientInfo": {"name": "api-run", "version": "1"},
+            },
+        },
+    )
+    if init.status != 200 or b'"qarr"' not in init.body:
+        problems.append(f"MCP initialize answered {init.status}, want 200 from the server qarr")
+    call = mcp_call(
+        requester,
+        url,
+        token,
+        {
+            "method": "tools/call",
+            "params": {"name": "create_code", "arguments": {"text": "https://qarr.example/mcp"}},
+        },
+    )
+    if call.status != 200 or not mcp_png(call):
+        problems.append(f"MCP create_code answered {call.status} without a PNG image")
+    if token.encode() in call.body:
+        problems.append("an MCP answer holds the token")
+    wrong = mcp_call(
+        requester, url, TOKEN_PREFIX + "wrong-token-wrong-token-wrong-00", {"method": "tools/list"}
+    )
+    if wrong.status != 401 or problem_code(wrong) != "unauthenticated":
+        problems.append(f"a wrong MCP token answered {wrong.status}, want 401 unauthenticated")
+    # A key opens the API and a token opens the MCP endpoint, never the other.
+    if mcp_call(requester, url, key, {"method": "tools/list"}).status != 401:
+        problems.append("an API key opened the MCP endpoint, want 401")
+    if draw(requester, url, token, None, CONFIGURATION).status != 401:
+        problems.append("an MCP token opened /v1/codes, want 401")
+    return problems
+
+
 def check_health(requester: Requester, url: str) -> list[str]:
     """Both health endpoints answer 200 without a key."""
     problems = []
@@ -151,12 +261,13 @@ def check_closed(requester: Requester, url: str) -> list[str]:
         problems.append(
             f"a call with a key but none configured answered {response.status}, want 401"
         )
-    return problems
+    return problems + check_mcp_closed(requester, url)
 
 
-def check_open(requester: Requester, url: str, metrics_url: str, key: str) -> list[str]:
-    """With a key the API draws, refuses what it should and counts the calls."""
+def check_open(requester: Requester, url: str, metrics_url: str, key: str, token: str) -> list[str]:
+    """With a key and a token the API draws, refuses what it should and counts the calls."""
     problems = check_health(requester, url)
+    problems += check_mcp_open(requester, url, token, key)
 
     png = draw(requester, url, key, None, CONFIGURATION)
     if png.status != 200 or png.headers.get("content-type") != "image/png":
@@ -185,6 +296,10 @@ def check_open(requester: Requester, url: str, metrics_url: str, key: str) -> li
         problems.append(f"/metrics answered {metrics.status} without qarr_api_requests_total")
     if key.encode() in metrics.body:
         problems.append("/metrics holds the key")
+    if token.encode() in metrics.body:
+        problems.append("/metrics holds the token")
+    if b"qarr_mcp_calls_total" not in metrics.body:
+        problems.append("/metrics has no qarr_mcp_calls_total")
     if requester("GET", f"{url}/metrics", {}, None).status == 200:
         problems.append("/metrics is served on the API port")
     return problems
@@ -222,22 +337,26 @@ def requester_for(url: str) -> Callable[[], bool]:
 
 def check_case(engine: str, image: str, number: int, with_key: bool) -> list[str]:
     """Runs the image once, closed or with a key, and returns what is wrong."""
-    label = "with a key" if with_key else "without keys"
+    label = "with a key and a token" if with_key else "without keys and tokens"
     api_port, metrics_port = free_port(), free_port()
     name = f"qarr-api-run-{number}-{api_port}"
     url = f"http://127.0.0.1:{api_port}"
     metrics_url = f"http://127.0.0.1:{metrics_port}"
     key = secrets.token_urlsafe(32)
+    token = TOKEN_PREFIX + secrets.token_urlsafe(32)
     with tempfile.TemporaryDirectory(prefix="qarr-api-run-") as directory:
-        keys_file = None
+        keys_file = tokens_file = None
         if with_key:
             # The user in the container is not the user on the host, so both can read.
             Path(directory).chmod(0o755)
             keys_file = Path(directory) / "api-keys"
             keys_file.write_text(key + "\n", encoding="utf-8")
             keys_file.chmod(0o644)
+            tokens_file = Path(directory) / "mcp-tokens"
+            tokens_file.write_text(token_line("api-run", token) + "\n", encoding="utf-8")
+            tokens_file.chmod(0o644)
         started = default_runner(
-            run_command(engine, image, name, api_port, metrics_port, keys_file)
+            run_command(engine, image, name, api_port, metrics_port, keys_file, tokens_file)
         )
         if started.returncode != 0:
             return [
@@ -251,7 +370,7 @@ def check_case(engine: str, image: str, number: int, with_key: bool) -> list[str
                     logs.stdout + logs.stderr,
                 ]
             problems = (
-                check_open(request, url, metrics_url, key)
+                check_open(request, url, metrics_url, key, token)
                 if with_key
                 else check_closed(request, url)
             )
@@ -274,7 +393,10 @@ def main(argv: Sequence[str]) -> int:
         print(problem, file=sys.stderr)
     if problems:
         return 1
-    print("api run: closed without keys, draws with a key, counts, and exits 0 on SIGTERM")
+    print(
+        "api run: closed without keys and tokens, draws with a key, "
+        "serves MCP with a token, counts, and exits 0 on SIGTERM"
+    )
     return 0
 
 

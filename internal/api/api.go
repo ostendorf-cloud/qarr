@@ -16,6 +16,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
 	"github.com/ostendorf-cloud/qarr/internal/config"
 	"github.com/ostendorf-cloud/qarr/internal/qr"
 )
@@ -39,9 +41,16 @@ var errPanic = errors.New("a handler panicked")
 type Options struct {
 	// Keys are the keys that may call. An empty list closes the API: every call gets 401.
 	Keys config.Keys
+	// MCPTokens are the tokens that may call /v1/mcp. An empty list closes the endpoint: every call
+	// gets 401.
+	MCPTokens config.Tokens
+	// MCPOrigins are the browser origins that may call /v1/mcp. A call without an Origin header is
+	// not from a page and is not checked against them.
+	MCPOrigins []string
 	// TrustedProxies are the peers whose X-Forwarded-For and X-Request-ID are believed.
 	TrustedProxies []netip.Prefix
-	// Logger receives the log lines. It never receives a key, a digest or the text of a request.
+	// Logger receives the log lines. It never receives a key, a token, a digest or the text of a
+	// request.
 	Logger *slog.Logger
 	// Metrics counts the calls. Nil counts nothing.
 	Metrics *Metrics
@@ -54,20 +63,28 @@ type Options struct {
 	Render func(qr.Config) (*qr.Result, error)
 }
 
-// API is the HTTP side of qarr-api: the route that draws a code, behind a key, and the health
-// endpoints.
+// API is the HTTP side of qarr-api: the route that draws a code, behind a key, the MCP endpoint,
+// behind a token, and the health endpoints.
 type API struct {
 	keyring  *Keyring
 	limiter  *keyLimiter
 	failures *failureBudget
-	trusted  []netip.Prefix
-	logger   *slog.Logger
-	metrics  *Metrics
-	now      func() time.Time
-	newID    func() string
-	render   func(qr.Config) (*qr.Result, error)
-	ready    atomic.Bool
-	handler  http.Handler
+	// The MCP endpoint has tokens, a limit and a failure budget of its own, so a failed key does
+	// not spend from the budget of a token and the reverse.
+	mcpTokens   []config.Token
+	mcpRing     *Keyring
+	mcpLimiter  *keyLimiter
+	mcpFailures *failureBudget
+	mcpOrigins  []string
+	mcpSchemas  *mcp.SchemaCache
+	trusted     []netip.Prefix
+	logger      *slog.Logger
+	metrics     *Metrics
+	now         func() time.Time
+	newID       func() string
+	render      func(qr.Config) (*qr.Result, error)
+	ready       atomic.Bool
+	handler     http.Handler
 }
 
 // New builds the API and says in one log line whether it is open. The line holds the number of
@@ -77,13 +94,21 @@ func New(opts Options) *API {
 		keyring:  NewKeyring(opts.Keys),
 		failures: newFailureBudget(MaxAddresses),
 		trusted:  opts.TrustedProxies,
-		logger:   opts.Logger,
-		metrics:  opts.Metrics,
-		now:      opts.Now,
-		newID:    opts.NewID,
-		render:   opts.Render,
+
+		mcpTokens:   opts.MCPTokens.List(),
+		mcpRing:     newMCPRing(opts.MCPTokens),
+		mcpFailures: newFailureBudget(MaxAddresses),
+		mcpOrigins:  opts.MCPOrigins,
+		mcpSchemas:  mcp.NewSchemaCache(),
+
+		logger:  opts.Logger,
+		metrics: opts.Metrics,
+		now:     opts.Now,
+		newID:   opts.NewID,
+		render:  opts.Render,
 	}
 	a.limiter = newKeyLimiter(a.keyring.Len())
+	a.mcpLimiter = newKeyLimiter(a.mcpRing.Len())
 	if a.logger == nil {
 		a.logger = slog.New(slog.DiscardHandler)
 	}
@@ -101,6 +126,11 @@ func New(opts Options) *API {
 		a.logger.Info("the API is closed: no key is configured, every call is refused")
 	} else {
 		a.logger.Info("the API is open to its keys", "keys", a.keyring.Len())
+	}
+	if a.mcpRing.Len() == 0 {
+		a.logger.Info("the MCP endpoint is closed: no token is configured, every call is refused")
+	} else {
+		a.logger.Info("the MCP endpoint is open to its tokens", "tokens", a.mcpRing.Len())
 	}
 	a.handler = a.routes()
 	return a
@@ -124,7 +154,9 @@ func (a *API) sweepOn(ctx context.Context, ticks <-chan time.Time) {
 		case <-ctx.Done():
 			return
 		case <-ticks:
-			a.failures.expire(a.now())
+			now := a.now()
+			a.failures.expire(now)
+			a.mcpFailures.expire(now)
 		}
 	}
 }
@@ -161,6 +193,9 @@ func (a *API) routes() http.Handler {
 			writeProblem(w, r, refusal{code: ErrorCodeInvalidArgument})
 		},
 	})
+	// The MCP endpoint is outside the key check: a token opens it and an API key does not. The
+	// guard answers a wrong method itself, after the token check.
+	routed.HandleFunc(routeMCP, a.mcpGuard(a.newMCPHandler()).ServeHTTP)
 	// Every other method on the route and every other path below /v1/ meets the key check
 	// first, so an unknown path does not tell a caller without a key what exists.
 	routed.HandleFunc("/v1/codes", a.gate(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
