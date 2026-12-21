@@ -13,7 +13,7 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/ostendorf-cloud/qarr/check.yaml?label=CI&style=flat-square&labelColor=24292f)](https://github.com/ostendorf-cloud/qarr/actions/workflows/check.yaml)
 [![Scorecard](https://img.shields.io/ossf-scorecard/github.com/ostendorf-cloud/qarr?label=scorecard&style=flat-square&labelColor=24292f&color=00656e)](https://scorecard.dev/viewer/?uri=github.com/ostendorf-cloud/qarr)
 
-**[🤝 Contributing](CONTRIBUTING.md)** · **[🔒 Security](SECURITY.md)**
+**[📚 Documentation](https://docs.qarr.de)** · **[🤝 Contributing](CONTRIBUTING.md)** · **[🔒 Security](SECURITY.md)**
 
 </div>
 
@@ -52,12 +52,15 @@ The image reads these values when it starts. The same image runs on every host.
 | `STATIC_SERVER_PUBLIC_URL`      | The address the site is reached at. It becomes the canonical address |
 | `STATIC_SERVER_VAR_IMPRINT_URL` | The address of the imprint. The footer shows the link when it is set |
 | `STATIC_SERVER_VAR_PRIVACY_URL` | The address of the privacy policy, shown the same way                |
+| `STATIC_SERVER_VAR_DOCS_URL`    | The address of the documentation. The footer links it. Empty means no link |
 
-The site has no imprint or privacy page of its own. Both links point to the central pages of the operator. `task up` uses `https://simon-ostendorf.de/imprint` and `https://simon-ostendorf.de/privacy`. The chart leaves both empty until you set `imprintUrl` and `privacyUrl`.
+The site has no imprint or privacy page of its own. Both links point to the central pages of the operator. `task up` uses `https://simon-ostendorf.de/imprint` and `https://simon-ostendorf.de/privacy`. The chart leaves both empty until you set `imprintUrl` and `privacyUrl`. The chart sets the link to the documentation from the host of `docs` or from `docsUrl`. A build without the setting links `https://docs.qarr.de`.
 
 ## 📦 Install
 
 The Helm chart is `oci://ghcr.io/ostendorf-cloud/charts/qarr`. It runs the image as user 65532 with a read-only file system and no capabilities. See [the values](charts/qarr/README.md).
+
+The documentation has its own image, `ghcr.io/ostendorf-cloud/qarr-docs`. It reads the same two legal settings as the site and serves on port 3000. The chart deploys it with `docs.enabled` and a host of its own in `docs.ingressHost`.
 
 ## 🔌 API
 
@@ -169,7 +172,7 @@ The log is JSON on standard output, one line for each request with the method, t
 
 ## 🛠️ Development
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). `task dev` serves the site with reload on `http://127.0.0.1:3300/de-DE/` and the API on `http://127.0.0.1:3301`. `task up` builds both images and runs them. The API starts closed. Put keys into `.dev/api-keys`, one per line, and run `task up` again.
+See [CONTRIBUTING.md](CONTRIBUTING.md). `task dev` serves the site with reload on `http://127.0.0.1:3300/de-DE/`, the API on `http://127.0.0.1:3301` and the documentation on `http://127.0.0.1:3302/de-DE/`. `task dev:docs` serves the documentation alone. `task up` builds the three images and runs them. The API starts closed. Put keys into `.dev/api-keys`, one per line, and run `task up` again.
 
 ## 🤝 Contributing
 

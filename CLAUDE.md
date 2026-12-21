@@ -6,7 +6,8 @@ The site qarr.de: a QR code maker that runs in the browser, built as static file
 - `internal/api/mcp*.go`: the MCP endpoint `POST /v1/mcp` (`/api/v1/mcp` outside), behind static tokens from a mounted file. It is not in the OpenAPI contract. `skills/qarr/SKILL.md` is the agent skill for its tools. Change the tools and the skill together.
 - `api/openapi.yaml`: the contract of the API. `internal/api/openapi.gen.go` is generated from it and never edited.
 - `apps/site`: the Nuxt app (`@ostendorf-cloud/ui` layer, `@nuxtjs/i18n`, prerendered). Routes are `/de-DE/` and `/en-US/`. The QR logic is in `app/utils/qr`, the share link in `app/utils/url/fragment.ts`.
-- `build/site`: the image on static-server. `build/api`: the image of the API, from scratch. `charts/qarr`: the Helm chart with both components.
+- `apps/docs`: the documentation site for docs.qarr.de, a Nuxt app on the `@kirchdev/duxt` layer. Its pages are Markdown in `docs/` (English) and `docs/de/` (German), and its API reference is generated from `api/openapi.yaml`. Routes are `/de-DE/` and `/en-US/`. It has no `@ostendorf-cloud/ui`, because the layer brings its own theme. Skill `duxt` has the rules.
+- `build/site`, `build/docs`: the images on static-server. `build/api`: the image of the API, from scratch. `charts/qarr`: the Helm chart with the three components.
 - `scripts`, `tests`: Python scripts of the checks, with their tests.
 - The share link is the JSON of the settings in the fragment of the address, URI-encoded. Its format is fixed, because old links must open. The logo is never part of it.
 - The site stores only `ui-color-mode`, `qarr-locale` and the saved templates (`qarr.templates`, `qarr.template-logo.<id>`) in the local storage and sets no cookie.
