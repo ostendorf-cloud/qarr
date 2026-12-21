@@ -1,0 +1,19 @@
+{{- /* SPDX-License-Identifier: Apache-2.0 */ -}}
+{{- if .Values.docs.enabled }}
+{{- $ctx := dict "root" . "component" "docs" }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "qarr.resourceName" (dict "root" . "suffix" "docs") }}
+  labels:
+    {{- include "qarr.labels" $ctx | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "qarr.selectorLabels" $ctx | nindent 4 }}
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http
+      protocol: TCP
+{{- end }}

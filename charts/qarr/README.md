@@ -48,6 +48,26 @@ helm upgrade --install qarr oci://ghcr.io/ostendorf-cloud/charts/qarr \
 | api.resources | object | `{}` | Resources of the container. |
 | api.trustedProxies | list | `[]` | Proxies in front of the API, as CIDRs or addresses. Only a call from one of them may name the client address in `X-Forwarded-For` and set `X-Request-ID`. Without it every caller counts as the address of the proxy. |
 | behindTlsProxy | bool | `true` | Tells static-server that a proxy ends TLS in front of it, so it sends the header for strict transport security. |
+| docs.behindTlsProxy | bool | `true` | Tells static-server that a proxy ends TLS in front of it, so it sends the header for strict transport security. |
+| docs.enabled | bool | `false` | Deploys the documentation site, a Deployment of its own on static-server. It needs its own host, so it is off by default. The site links it when `docs.ingressHost` is set. |
+| docs.extraEnv | list | `[]` | Extra environment variables of the container. The settings the chart owns are refused. |
+| docs.httpRouteEnabled | bool | `false` | Creates an HTTPRoute for the host of the documentation. |
+| docs.httpRouteParentRefs | list | `[]` | Gateways the HTTPRoute of the documentation attaches to, as `parentRefs` entries. |
+| docs.image.digest | string | `""` | Digest of the image. When set, it wins over the tag. |
+| docs.image.pullPolicy | string | `"IfNotPresent"` | Pull policy of the image. |
+| docs.image.repository | string | `"ghcr.io/ostendorf-cloud/qarr-docs"` | Repository of the image of the documentation. |
+| docs.image.tag | string | `""` | Tag of the image. Empty means the version of the chart (`appVersion`). |
+| docs.ingressAnnotations | object | `{}` | Annotations of the Ingress of the documentation. |
+| docs.ingressClassName | string | `""` | Class of the Ingress of the documentation. |
+| docs.ingressEnabled | bool | `false` | Creates an Ingress for the host of the documentation. |
+| docs.ingressHost | string | `""` | Host name of the documentation. Its public address is `https://` and this name. Empty means the chart creates no Ingress and no HTTPRoute for it, and the image knows no public address. |
+| docs.ingressTlsSecret | string | `""` | Name of the secret with the certificate of the Ingress of the documentation. Empty means the Ingress has no TLS section. |
+| docs.logLevel | string | `"info"` | Log level of static-server: debug, info, warn or error. |
+| docs.networkPolicyEnabled | bool | `true` | Creates a NetworkPolicy that lets only the pod of `helm test` and the sources of `networkPolicyIngressFrom` reach the documentation. |
+| docs.preStopSleepSeconds | int | `5` | Seconds the pod waits before it stops, so the Service stops sending requests to it first. |
+| docs.replicaCount | int | `1` | Number of pods of the documentation. |
+| docs.resources | object | `{}` | Resources of the container. |
+| docsUrl | string | `""` | Address of the documentation, which the footer of the site links. Empty means the site links the host of `docs` when `docs.enabled` and `docs.ingressHost` are set, and otherwise has no link. This value wins over the host of `docs`. |
 | extraEnv | list | `[]` | Extra environment variables of the container. Use them for settings of static-server. |
 | fullnameOverride | string | `""` | Overrides the full name of the resources. |
 | httpRouteEnabled | bool | `false` | Creates an HTTPRoute for the host. |

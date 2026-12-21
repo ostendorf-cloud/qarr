@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# An HTTPRoute below a path of a shared host, with the API below its /api.
+# An HTTPRoute below a path of a shared host, with the API below its /api, and an HTTPRoute for the docs on a host of their own.
 ingressHost: example.test
 ingressPath: /qarr
 httpRouteEnabled: true
@@ -8,3 +8,10 @@ httpRouteParentRefs:
     namespace: gateway-system
 api:
   keysSecret: qarr-api-keys
+docs:
+  enabled: true
+  ingressHost: docs.example.test
+  httpRouteEnabled: true
+  httpRouteParentRefs:
+    - name: gateway
+      namespace: gateway-system

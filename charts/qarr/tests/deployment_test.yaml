@@ -48,6 +48,59 @@ tests:
             name: STATIC_SERVER_PUBLIC_URL
             value: https://qarr.example.test/tool
 
+  - it: links no documentation by default
+    asserts:
+      - isNull:
+          path: spec.template.spec.containers[0].env[?(@.name == "STATIC_SERVER_VAR_DOCS_URL")]
+
+  - it: links the host of the documentation when it is deployed with a host
+    set:
+      docs.enabled: true
+      docs.ingressHost: docs.example.com
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: STATIC_SERVER_VAR_DOCS_URL
+            value: https://docs.example.com
+
+  - it: links no documentation that is off or has no host
+    set:
+      docs.ingressHost: docs.example.com
+    asserts:
+      - isNull:
+          path: spec.template.spec.containers[0].env[?(@.name == "STATIC_SERVER_VAR_DOCS_URL")]
+
+  - it: links the address docsUrl instead of the host of the documentation
+    set:
+      docsUrl: https://docs.elsewhere.test
+      docs.enabled: true
+      docs.ingressHost: docs.example.com
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: STATIC_SERVER_VAR_DOCS_URL
+            value: https://docs.elsewhere.test
+
+  - it: links docsUrl without a deployment of the documentation
+    set:
+      docsUrl: https://docs.elsewhere.test
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: STATIC_SERVER_VAR_DOCS_URL
+            value: https://docs.elsewhere.test
+
+  - it: refuses the extra variable of the documentation link
+    set:
+      extraEnv:
+        - name: STATIC_SERVER_VAR_DOCS_URL
+          value: https://x.example.test
+    asserts:
+      - failedTemplate: {}
+
   - it: refuses an extra variable that the chart owns
     set:
       extraEnv:

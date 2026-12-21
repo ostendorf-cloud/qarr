@@ -1,0 +1,104 @@
+{{- /* SPDX-License-Identifier: Apache-2.0 */ -}}
+{{- if .Values.docs.enabled }}
+{{- $ctx := dict "root" . "component" "docs" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "qarr.resourceName" (dict "root" . "suffix" "docs") }}
+  labels:
+    {{- include "qarr.labels" $ctx | nindent 4 }}
+spec:
+  replicas: {{ .Values.docs.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "qarr.selectorLabels" $ctx | nindent 6 }}
+  template:
+    metadata:
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "qarr.labels" $ctx | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "qarr.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: {{ add 30 (int .Values.docs.preStopSleepSeconds) }}
+      securityContext:
+        {{- include "qarr.podSecurityContext" . | nindent 8 }}
+      containers:
+        - name: docs
+          image: {{ include "qarr.docsImage" . | quote }}
+          imagePullPolicy: {{ .Values.docs.image.pullPolicy }}
+          securityContext:
+            {{- include "qarr.securityContext" . | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 3000
+              protocol: TCP
+          env:
+            - name: STATIC_SERVER_LISTEN_ADDR
+              value: ":3000"
+            {{- with include "qarr.docsPublicUrl" . }}
+            - name: STATIC_SERVER_PUBLIC_URL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- /* The legal links are the ones of the site. */}}
+            {{- with .Values.imprintUrl }}
+            - name: STATIC_SERVER_VAR_IMPRINT_URL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.privacyUrl }}
+            - name: STATIC_SERVER_VAR_PRIVACY_URL
+              value: {{ . | quote }}
+            {{- end }}
+            - name: STATIC_SERVER_BEHIND_TLS_PROXY
+              value: {{ .Values.docs.behindTlsProxy | quote }}
+            - name: STATIC_SERVER_LOG_LEVEL
+              value: {{ .Values.docs.logLevel | quote }}
+            {{- with .Values.docs.extraEnv }}
+            {{- include "qarr.checkDocsExtraEnv" . }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: {{ .Values.docs.preStopSleepSeconds }}
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          {{- with .Values.docs.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}

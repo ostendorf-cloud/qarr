@@ -5,4 +5,9 @@ No host is set, so the chart created no route. Reach the site through the Servic
   kubectl port-forward service/{{ include "qarr.resourceName" (dict "root" . "suffix" "") }} 3000:3000
 and open http://localhost:3000/. Set ingressHost and turn on ingressEnabled or httpRouteEnabled to publish it.
 {{- end }}
+{{- if and .Values.docs.enabled .Values.docs.ingressHost }}
+The documentation answers at {{ include "qarr.docsPublicUrl" . }}/ once the route of your cluster points at it.
+{{- else if .Values.docs.enabled }}
+The documentation is deployed without a host, so the chart created no route for it. Set docs.ingressHost and turn on docs.ingressEnabled or docs.httpRouteEnabled to publish it.
+{{- end }}
 Check the release with: helm test {{ .Release.Name }}

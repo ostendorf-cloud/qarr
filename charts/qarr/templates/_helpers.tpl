@@ -113,8 +113,8 @@ readOnlyRootFilesystem: true
 {{/* Fails when extraEnv sets a setting that the chart owns, so the value would silently lose. Argument: the list. */}}
 {{- define "qarr.checkExtraEnv" -}}
 {{- range . }}
-{{- if has .name (list "STATIC_SERVER_PUBLIC_URL" "STATIC_SERVER_VAR_IMPRINT_URL" "STATIC_SERVER_VAR_PRIVACY_URL" "STATIC_SERVER_LISTEN_ADDR" "STATIC_SERVER_METRICS_LISTEN_ADDR") }}
-{{- fail (printf "extraEnv: %s is set by the chart. Use its value instead (ingressHost, imprintUrl, privacyUrl)" .name) }}
+{{- if has .name (list "STATIC_SERVER_PUBLIC_URL" "STATIC_SERVER_VAR_IMPRINT_URL" "STATIC_SERVER_VAR_PRIVACY_URL" "STATIC_SERVER_VAR_DOCS_URL" "STATIC_SERVER_LISTEN_ADDR" "STATIC_SERVER_METRICS_LISTEN_ADDR") }}
+{{- fail (printf "extraEnv: %s is set by the chart. Use its value instead (ingressHost, imprintUrl, privacyUrl, docsUrl)" .name) }}
 {{- end }}
 {{- end }}
 {{- end }}
@@ -138,6 +138,40 @@ readOnlyRootFilesystem: true
 {{- range . }}
 {{- if has .name (list "QARR_API_KEYS" "QARR_API_KEYS_FILE" "QARR_MCP_TOKENS_FILE" "QARR_MCP_ORIGINS" "QARR_TRUSTED_PROXIES" "QARR_LISTEN_ADDR" "QARR_METRICS_ADDR" "QARR_LOG_LEVEL") }}
 {{- fail (printf "api.extraEnv: %s is set by the chart. Use its value instead (api.keysSecret, api.mcp.tokensSecret, api.mcp.origins, api.trustedProxies, api.logLevel)" .name) }}
+{{- end }}
+{{- end }}
+{{- end }}
+
+{{/* The image reference of the documentation. */}}
+{{- define "qarr.docsImage" -}}
+{{- if .Values.docs.image.digest -}}
+{{ .Values.docs.image.repository }}@{{ .Values.docs.image.digest }}
+{{- else -}}
+{{ .Values.docs.image.repository }}:{{ default .Chart.AppVersion .Values.docs.image.tag }}
+{{- end -}}
+{{- end }}
+
+{{/* The public address of the documentation: https and its host. Empty without a host. */}}
+{{- define "qarr.docsPublicUrl" -}}
+{{- if .Values.docs.ingressHost -}}
+{{- printf "https://%s" .Values.docs.ingressHost -}}
+{{- end -}}
+{{- end }}
+
+{{/* The address of the documentation that the site links: docsUrl, else the host of the documentation when it is deployed. Empty means no link. */}}
+{{- define "qarr.docsUrl" -}}
+{{- if .Values.docsUrl -}}
+{{- .Values.docsUrl -}}
+{{- else if .Values.docs.enabled -}}
+{{- include "qarr.docsPublicUrl" . -}}
+{{- end -}}
+{{- end }}
+
+{{/* Fails when docs.extraEnv sets a setting that the chart owns, so the value would silently lose. Argument: the list. */}}
+{{- define "qarr.checkDocsExtraEnv" -}}
+{{- range . }}
+{{- if has .name (list "STATIC_SERVER_PUBLIC_URL" "STATIC_SERVER_VAR_IMPRINT_URL" "STATIC_SERVER_VAR_PRIVACY_URL" "STATIC_SERVER_LISTEN_ADDR" "STATIC_SERVER_BEHIND_TLS_PROXY" "STATIC_SERVER_LOG_LEVEL") }}
+{{- fail (printf "docs.extraEnv: %s is set by the chart. Use its value instead (docs.ingressHost, imprintUrl, privacyUrl, docs.behindTlsProxy, docs.logLevel)" .name) }}
 {{- end }}
 {{- end }}
 {{- end }}
