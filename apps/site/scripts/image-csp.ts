@@ -131,7 +131,7 @@ try {
   // The menus must open without a policy violation: no inline style may be injected.
   await page.getByRole('button', { name: 'Language: English' }).click()
   await page.getByRole('menuitemradio', { name: 'Deutsch' }).click()
-  await page.waitForURL((url) => url.pathname.replace(/\/$/, '') === `${base}/de`)
+  await page.waitForURL((url) => url.pathname.replace(/\/$/, '') === `${base}/de-DE`)
   await page
     .getByRole('heading', { level: 1, name: /QR-Codes mit eigenem Inhalt/ })
     .waitFor({ timeout: 10_000 })
