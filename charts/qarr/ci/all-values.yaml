@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Every switch on: an Ingress with TLS, the legal links, the metrics policy and the API with keys.
+# Every switch on: an Ingress with TLS, the legal links, the metrics policy and the API with keys and the MCP endpoint with tokens.
 imprintUrl: https://legal.example.test/imprint
 privacyUrl: https://legal.example.test/privacy
 ingressHost: qarr.example.test
@@ -24,6 +24,10 @@ resources:
 api:
   replicaCount: 2
   keysSecret: qarr-api-keys
+  mcp:
+    tokensSecret: qarr-mcp-tokens
+    origins:
+      - https://claude.ai
   trustedProxies:
     - 10.0.0.0/8
     - fd00::/8

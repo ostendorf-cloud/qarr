@@ -22,6 +22,20 @@ tests:
           path: spec.template.spec.volumes
       - notExists:
           path: spec.template.spec.containers[0].volumeMounts
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: QARR_MCP_TOKENS_FILE
+            value: /run/secrets/qarr-mcp/mcp-tokens
+
+  - it: sets no origin of the MCP endpoint by default
+    template: api-deployment.yaml
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: QARR_MCP_ORIGINS
+            value: ""
 
   - it: creates nothing when it is off
     set:
@@ -59,6 +73,87 @@ tests:
           content:
             name: QARR_API_KEYS
             value: ""
+
+  - it: mounts the Secret of the MCP tokens as a file with mode 0440 and names it
+    template: api-deployment.yaml
+    set:
+      api.mcp.tokensSecret: qarr-mcp-tokens
+    asserts:
+      - equal:
+          path: spec.template.spec.volumes[0]
+          value:
+            name: mcp-tokens
+            secret:
+              secretName: qarr-mcp-tokens
+              defaultMode: 288
+              items:
+                - key: mcp-tokens
+                  path: mcp-tokens
+      - equal:
+          path: spec.template.spec.containers[0].volumeMounts[0]
+          value:
+            name: mcp-tokens
+            mountPath: /run/secrets/qarr-mcp
+            readOnly: true
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: QARR_MCP_TOKENS_FILE
+            value: /run/secrets/qarr-mcp/mcp-tokens
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: QARR_API_KEYS_FILE
+            value: /run/secrets/qarr/api-keys
+
+  - it: mounts both Secrets next to each other
+    template: api-deployment.yaml
+    set:
+      api.keysSecret: qarr-api-keys
+      api.mcp.tokensSecret: qarr-mcp-tokens
+    asserts:
+      - lengthEqual:
+          path: spec.template.spec.volumes
+          count: 2
+      - lengthEqual:
+          path: spec.template.spec.containers[0].volumeMounts
+          count: 2
+      - equal:
+          path: spec.template.spec.volumes[0].name
+          value: keys
+      - equal:
+          path: spec.template.spec.volumes[1].name
+          value: mcp-tokens
+
+  - it: joins the origins of the MCP endpoint with commas
+    template: api-deployment.yaml
+    set:
+      api.mcp.origins:
+        - https://claude.ai
+        - http://localhost:6274
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: QARR_MCP_ORIGINS
+            value: https://claude.ai,http://localhost:6274
+
+  - it: refuses a log level that drops the audit line of the MCP endpoint
+    template: api-deployment.yaml
+    set:
+      api.mcp.tokensSecret: qarr-mcp-tokens
+      api.logLevel: warn
+    asserts:
+      - failedTemplate:
+          errorPattern: "api.logLevel must be info or debug"
+
+  - it: allows a quiet log level while the MCP endpoint is closed
+    template: api-deployment.yaml
+    set:
+      api.logLevel: error
+    asserts:
+      - isKind:
+          of: Deployment
 
   - it: lets the digest win over the tag
     template: api-deployment.yaml
@@ -131,6 +226,26 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: "QARR_API_KEYS is set by the chart"
+
+  - it: refuses the settings of the MCP endpoint as extra variables
+    template: api-deployment.yaml
+    set:
+      api.extraEnv:
+        - name: QARR_MCP_TOKENS_FILE
+          value: /elsewhere
+    asserts:
+      - failedTemplate:
+          errorPattern: "QARR_MCP_TOKENS_FILE is set by the chart"
+
+  - it: refuses the origins of the MCP endpoint as an extra variable
+    template: api-deployment.yaml
+    set:
+      api.extraEnv:
+        - name: QARR_MCP_ORIGINS
+          value: https://evil.example
+    asserts:
+      - failedTemplate:
+          errorPattern: "QARR_MCP_ORIGINS is set by the chart"
 
   - it: is as hardened as the site
     template: api-deployment.yaml

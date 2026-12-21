@@ -63,15 +63,33 @@ spec:
             - name: QARR_API_KEYS_FILE
               value: /run/secrets/qarr/api-keys
             {{- end }}
+            {{- if .Values.api.mcp.tokensSecret }}
+            {{- if has (lower .Values.api.logLevel) (list "warn" "error") }}
+            {{- fail "api.logLevel must be info or debug while api.mcp.tokensSecret is set, or the audit line of a call is dropped" }}
+            {{- end }}
+            - name: QARR_MCP_TOKENS_FILE
+              value: /run/secrets/qarr-mcp/mcp-tokens
+            {{- end }}
+            {{- with .Values.api.mcp.origins }}
+            - name: QARR_MCP_ORIGINS
+              value: {{ join "," . | quote }}
+            {{- end }}
             {{- with .Values.api.extraEnv }}
             {{- include "qarr.checkApiExtraEnv" . }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
-          {{- if .Values.api.keysSecret }}
+          {{- if or .Values.api.keysSecret .Values.api.mcp.tokensSecret }}
           volumeMounts:
+            {{- if .Values.api.keysSecret }}
             - name: keys
               mountPath: /run/secrets/qarr
               readOnly: true
+            {{- end }}
+            {{- if .Values.api.mcp.tokensSecret }}
+            - name: mcp-tokens
+              mountPath: /run/secrets/qarr-mcp
+              readOnly: true
+            {{- end }}
           {{- end }}
           lifecycle:
             preStop:
@@ -95,8 +113,9 @@ spec:
           resources:
             {{- toYaml . | nindent 12 }}
           {{- end }}
-      {{- if .Values.api.keysSecret }}
+      {{- if or .Values.api.keysSecret .Values.api.mcp.tokensSecret }}
       volumes:
+        {{- if .Values.api.keysSecret }}
         - name: keys
           secret:
             secretName: {{ .Values.api.keysSecret | quote }}
@@ -105,6 +124,16 @@ spec:
             items:
               - key: api-keys
                 path: api-keys
+        {{- end }}
+        {{- if .Values.api.mcp.tokensSecret }}
+        - name: mcp-tokens
+          secret:
+            secretName: {{ .Values.api.mcp.tokensSecret | quote }}
+            defaultMode: 288
+            items:
+              - key: mcp-tokens
+                path: mcp-tokens
+        {{- end }}
       {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
