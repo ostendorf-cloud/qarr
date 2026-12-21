@@ -11,5 +11,5 @@ test('rootPage links both languages, names the alternates and has no inline scri
   assert.match(page, /hreflang="en-US" href="https:\/\/docs\.example\.com\/base\/en-US\/"/)
   assert.match(page, /hreflang="x-default" href="https:\/\/docs\.example\.com\/base\/en-US\/"/)
   assert.match(page, /<script src="\/base\/choose-language\.js"><\/script>/)
-  assert.doesNotMatch(page, /<script>/)
+  assert.doesNotMatch(page, /<script>/i)
 })
