@@ -55,11 +55,14 @@ class Kind:
     package: str
     # Whether the image reads the address of the documentation.
     has_docs_link: bool
+    # The pages whose footer is checked. The first page of a language of the docs only leads on.
+    pages: tuple[str, ...] = PAGES
 
 
+DOCS_PAGES = tuple(f"{page}getting-started/what-is-qarr" for page in PAGES)
 KINDS = {
     "site": Kind("site", "qarr-site:local", "@qarr/site", True),
-    "docs": Kind("docs", "qarr-docs:local", "@qarr/docs", False),
+    "docs": Kind("docs", "qarr-docs:local", "@qarr/docs", False, DOCS_PAGES),
 }
 
 
@@ -242,7 +245,7 @@ def check_case(
                 logs.stdout + logs.stderr,
             ]
         problems = []
-        for path in PAGES:
+        for path in kind.pages:
             status, headers, html = fetch(f"{url}{path}")
             problems += [
                 f"{case.name}: {line}"

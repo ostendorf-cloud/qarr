@@ -27,6 +27,18 @@ def page(*links: str) -> str:
     return f'<html><body><a href="/de-DE/">top</a><footer>{items}</footer></body></html>'
 
 
+class DocsPagesTest(unittest.TestCase):
+    def test_the_docs_check_pages_with_a_footer_not_the_redirect_of_a_language(self) -> None:
+        self.assertEqual(
+            DOCS_KIND.pages,
+            (
+                "/de-DE/getting-started/what-is-qarr",
+                "/en-US/getting-started/what-is-qarr",
+            ),
+        )
+        self.assertEqual(SITE.pages, ("/de-DE/", "/en-US/"))
+
+
 class CheckPage(unittest.TestCase):
     def test_a_page_with_both_links_and_all_headers_has_no_problem(self) -> None:
         html = page(image_run.IMPRINT, image_run.PRIVACY, image_run.DOCS)
