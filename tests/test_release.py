@@ -221,7 +221,7 @@ class ApiImage(unittest.TestCase):
         )
 
     def test_every_image_has_a_task_name_the_release_script_knows(self) -> None:
-        self.assertEqual(sorted(release.IMAGES), ["api", "site"])
+        self.assertEqual(sorted(release.IMAGES), ["api", "docs", "site"])
 
 
 class Chart(unittest.TestCase):

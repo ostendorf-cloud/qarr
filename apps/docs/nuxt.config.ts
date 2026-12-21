@@ -25,7 +25,7 @@ export default defineNuxtConfig({
 
   devServer: {
     host: '127.0.0.1',
-    port: 3100,
+    port: 3302,
   },
 
   // The root page that leads to a language, the pages of the languages and robots.txt are written

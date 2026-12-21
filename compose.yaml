@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # qarr has no backing service: the code is drawn in the browser. `task up` builds the images of the
-# site and of the API and runs both. The page never calls the API.
+# site, of the API and of the docs and runs them. The page never calls the API.
 services:
   site:
     profiles: [app]
@@ -17,10 +17,38 @@ services:
       STATIC_SERVER_PUBLIC_URL: http://localhost:${SITE_PORT:-3300}
       STATIC_SERVER_VAR_IMPRINT_URL: ${IMPRINT_URL:-https://simon-ostendorf.de/imprint}
       STATIC_SERVER_VAR_PRIVACY_URL: ${PRIVACY_URL:-https://simon-ostendorf.de/privacy}
+      # The footer links the local documentation below.
+      STATIC_SERVER_VAR_DOCS_URL: http://localhost:${DOCS_PORT:-3302}
       STATIC_SERVER_LOG_LEVEL: info
     read_only: true
     ports:
       - "127.0.0.1:${SITE_PORT:-3300}:3000"
+    healthcheck:
+      test: ["CMD", "/static-server", "healthcheck"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  docs:
+    profiles: [app]
+    image: qarr-docs:local
+    build:
+      context: .
+      dockerfile: build/docs/Containerfile
+      args:
+        VERSION: ${VERSION:-dev}
+        REVISION: ${REVISION:-unknown}
+    environment:
+      STATIC_SERVER_LISTEN_ADDR: ":3000"
+      # The addresses of the page are settings of the running image. Empty means no link. The legal
+      # links are the ones of the site.
+      STATIC_SERVER_PUBLIC_URL: http://localhost:${DOCS_PORT:-3302}
+      STATIC_SERVER_VAR_IMPRINT_URL: ${IMPRINT_URL:-https://simon-ostendorf.de/imprint}
+      STATIC_SERVER_VAR_PRIVACY_URL: ${PRIVACY_URL:-https://simon-ostendorf.de/privacy}
+      STATIC_SERVER_LOG_LEVEL: info
+    read_only: true
+    ports:
+      - "127.0.0.1:${DOCS_PORT:-3302}:3000"
     healthcheck:
       test: ["CMD", "/static-server", "healthcheck"]
       interval: 5s

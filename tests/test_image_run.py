@@ -18,6 +18,10 @@ LINKED = image_run.CASES[0]
 BARE = image_run.CASES[1]
 
 
+SITE = image_run.KINDS["site"]
+DOCS_KIND = image_run.KINDS["docs"]
+
+
 def page(*links: str) -> str:
     items = "".join(f'<a href="{link}">x</a>' for link in links)
     return f'<html><body><a href="/de-DE/">top</a><footer>{items}</footer></body></html>'
@@ -25,12 +29,30 @@ def page(*links: str) -> str:
 
 class CheckPage(unittest.TestCase):
     def test_a_page_with_both_links_and_all_headers_has_no_problem(self) -> None:
-        html = page(image_run.IMPRINT, image_run.PRIVACY)
+        html = page(image_run.IMPRINT, image_run.PRIVACY, image_run.DOCS)
         self.assertEqual(image_run.check_page("/de-DE/", 200, HEADERS, html, LINKED), [])
 
     def test_a_missing_link_is_named(self) -> None:
-        problems = image_run.check_page("/de-DE/", 200, HEADERS, page(image_run.IMPRINT), LINKED)
+        html = page(image_run.IMPRINT, image_run.DOCS)
+        problems = image_run.check_page("/de-DE/", 200, HEADERS, html, LINKED)
         self.assertEqual(problems, [f"/de-DE/: the footer does not link {image_run.PRIVACY}"])
+
+    def test_a_missing_link_to_the_documentation_is_named(self) -> None:
+        html = page(image_run.IMPRINT, image_run.PRIVACY)
+        problems = image_run.check_page("/en-US/", 200, HEADERS, html, LINKED)
+        self.assertEqual(
+            problems, [f"/en-US/: the footer does not link the documentation {image_run.DOCS}"]
+        )
+
+    def test_a_link_to_the_documentation_that_was_not_set_is_a_problem(self) -> None:
+        problems = image_run.check_page("/en-US/", 200, HEADERS, page(image_run.DOCS), BARE)
+        self.assertEqual(
+            problems, ["/en-US/: the footer links the documentation, which was not set"]
+        )
+
+    def test_the_docs_image_has_no_link_to_the_documentation(self) -> None:
+        html = page(image_run.IMPRINT, image_run.PRIVACY)
+        self.assertEqual(image_run.check_page("/de-DE/", 200, HEADERS, html, LINKED, DOCS_KIND), [])
 
     def test_a_link_in_the_header_is_no_footer_link(self) -> None:
         self.assertEqual(image_run.footer_links(page()), [])
@@ -65,6 +87,24 @@ class CheckPage(unittest.TestCase):
         self.assertTrue(any("was not set" in line for line in problems))
 
 
+class CheckRoot(unittest.TestCase):
+    ROOT = '<a href="/de-DE/">Deutsch</a><a href="/en-US/">English</a>'
+
+    def test_a_root_page_that_links_both_languages_has_no_problem(self) -> None:
+        self.assertEqual(image_run.check_root(200, HEADERS, self.ROOT), [])
+
+    def test_a_missing_language_link_and_a_bad_status_are_named(self) -> None:
+        problems = image_run.check_root(404, HEADERS, '<a href="/de-DE/">Deutsch</a>')
+        self.assertIn("/: answered 404", problems)
+        self.assertIn("/: the page does not link /en-US/", problems)
+
+    def test_a_missing_header_and_a_placeholder_are_named(self) -> None:
+        headers = {key: value for key, value in HEADERS.items() if key != "X-Content-Type-Options"}
+        problems = image_run.check_root(200, headers, self.ROOT + "__ss_base__")
+        self.assertIn("/: the header x-content-type-options is missing", problems)
+        self.assertIn("/: a placeholder of the build is left in the page", problems)
+
+
 class RunCommand(unittest.TestCase):
     def test_the_image_runs_read_only_as_an_unprivileged_user(self) -> None:
         command = image_run.run_command("podman", "img", "n", 1234, LINKED)
@@ -73,6 +113,15 @@ class RunCommand(unittest.TestCase):
         self.assertIn("127.0.0.1:1234:3000", command)
         self.assertIn(f"STATIC_SERVER_VAR_IMPRINT_URL={image_run.IMPRINT}", command)
         self.assertEqual(command[-1], "img")
+
+    def test_the_site_gets_the_address_of_the_documentation(self) -> None:
+        command = image_run.run_command("podman", "img", "n", 1234, LINKED, SITE)
+        self.assertIn(f"STATIC_SERVER_VAR_DOCS_URL={image_run.DOCS}", command)
+
+    def test_the_docs_image_reads_no_address_of_the_documentation(self) -> None:
+        command = image_run.run_command("podman", "img", "n", 1234, LINKED, DOCS_KIND)
+        self.assertFalse(any("DOCS_URL" in part for part in command))
+        self.assertIn(f"STATIC_SERVER_VAR_IMPRINT_URL={image_run.IMPRINT}", command)
 
     def test_a_case_without_links_sets_no_variable(self) -> None:
         command = image_run.run_command("podman", "img", "n", 1234, BARE)
@@ -85,6 +134,12 @@ class ImageReference(unittest.TestCase):
 
     def test_docker_has_no_registry_in_the_name(self) -> None:
         self.assertEqual(image_run.image_reference("docker", None), "qarr-site:local")
+
+    def test_the_docs_image_has_its_own_name(self) -> None:
+        self.assertEqual(
+            image_run.image_reference("podman", None, "docs"), "localhost/qarr-docs:local"
+        )
+        self.assertEqual(image_run.image_reference("docker", None, "docs"), "qarr-docs:local")
 
     def test_an_image_from_the_command_line_wins(self) -> None:
         self.assertEqual(image_run.image_reference("docker", "x/y:1"), "x/y:1")
