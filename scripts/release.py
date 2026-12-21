@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The publish steps of a release: the images of the site, of the API and of the docs, and the chart.
+"""The publish steps of a release: the images of the site, API and docs, and the chart.
 
 The release workflow calls these steps through the tasks `release:verify`,
 `release:image`, `release:chart` and `release:publish`. Without `--publish` a step builds what it
