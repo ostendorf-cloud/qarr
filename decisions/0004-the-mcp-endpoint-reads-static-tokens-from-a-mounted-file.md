@@ -25,7 +25,7 @@ date: 2026-12-21
 `POST /api/v1/mcp` (`/v1/mcp` in the process) is stateless, built on `github.com/modelcontextprotocol/go-sdk`, and guarded by our own code.
 
 - No `govue` dependency. The guard lives in `internal/api` (`mcp*.go`) and reuses the failure budget, the limiter, `clientAddr` and the request ID middleware.
-- Tokens come from a file the chart mounts, one line each: `name scope expires sha256`. The hash is the SHA-256 of the whole token. A token never enters the process. The scope is `read` or `write`, and `write` covers `read`.
+- Tokens come from a file the chart mounts, one line each: `name scope expires sha256`. The hash is the SHA-256 of the whole token. The process keeps only the hashes: a presented token is hashed and never stored or logged. The scope is `read` or `write`, and `write` covers `read`.
 - The MCP endpoint has a failure budget of its own, the same size as the API's: 10 a minute per address. A token has 60 calls a minute.
 - The audit is one log line per tool call. A refused or expired token gets no line of its own.
 - The route is not in `api/openapi.yaml`. The protocol describes it. The guard's refusals have the shape of `Problem` with their own table.
