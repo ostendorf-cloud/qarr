@@ -9,8 +9,10 @@
 //   languages that the content source pairs, so a page of the API reference has no link to its
 //   German version, while the head of the page has one.
 //
-// Both languages have a prefix. A page that has no prefix is not a page of a language, and it is
-// taken as the default language.
+// - Each sitemap lists only the addresses of its own language. The module also writes the other
+//   language and the pages of the layer without a prefix, and the build writes no page at the latter.
+//
+// Both languages have a prefix. An address without one is not a page of a language and is dropped.
 import { readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
@@ -22,19 +24,18 @@ function plain(loc: string): string {
   return loc.replace(/(\/__ss_base__)+/g, '')
 }
 
-/** Splits an address into the page and its language. Every language has a prefix, /de-DE/ and /en-US/. */
-export function pageOf(
-  loc: string,
-  locales: string[],
-  defaultLocale: string,
-): { key: string; locale: string } {
+/**
+ * Splits an address into the page and its language. Every language has a prefix, /de-DE/ and /en-US/.
+ * An address without one has no language.
+ */
+export function pageOf(loc: string, locales: string[]): { key: string; locale: string } | undefined {
   const address = plain(loc)
   const match = /^(https?:\/\/[^/]+)(\/[^/]+)?(\/.*)?$/.exec(address)
   const first = match?.[2]?.slice(1)
   if (match && first && locales.includes(first)) {
     return { key: `${match[1]}${match[3] ?? ''}`, locale: first }
   }
-  return { key: address, locale: defaultLocale }
+  return undefined
 }
 
 /** Writes the alternate links of every address of the sitemaps of the languages. Returns the new files. */
@@ -47,8 +48,9 @@ export function withAlternates(
   for (const text of files.values()) {
     for (const block of text.match(urlBlock) ?? []) {
       const loc = locOf.exec(block)?.[1]
-      if (!loc) continue
-      const { key, locale } = pageOf(loc, locales, defaultLocale)
+      const page = loc ? pageOf(loc, locales) : undefined
+      if (!loc || !page) continue
+      const { key, locale } = page
       const group = groups.get(key) ?? new Map<string, string>()
       group.set(locale, loc)
       groups.set(key, group)
@@ -56,12 +58,16 @@ export function withAlternates(
   }
   const out = new Map<string, string>()
   for (const [name, text] of files) {
+    // A file named after a language, en-US.xml, keeps only the addresses of that language.
+    const own = /([^/\\]+)\.xml$/.exec(name)?.[1]
+    const language = own !== undefined && locales.includes(own) ? own : undefined
     out.set(
       name,
       text.replace(urlBlock, (block) => {
         const loc = locOf.exec(block)?.[1]
-        if (!loc) return block
-        const group = groups.get(pageOf(loc, locales, defaultLocale).key)
+        const page = loc ? pageOf(loc, locales) : undefined
+        if (!loc || !page || (language !== undefined && page.locale !== language)) return ''
+        const group = groups.get(page.key)
         if (!group) return block
         const links = [...locales, 'x-default']
           .map((hreflang) => ({
