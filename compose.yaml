@@ -43,8 +43,12 @@ services:
       # The keys are one per line in the file of the secret below. A file without a key leaves the
       # API closed: every call gets 401.
       QARR_API_KEYS_FILE: /run/secrets/api-keys
+      # The tokens of the MCP endpoint are one line each in the file of the secret below, see the
+      # README. A file without a token leaves /v1/mcp closed: every call gets 401.
+      QARR_MCP_TOKENS_FILE: /run/secrets/mcp-tokens
     secrets:
       - api-keys
+      - mcp-tokens
     read_only: true
     ports:
       - "127.0.0.1:${API_PORT:-3301}:8080"
@@ -60,3 +64,7 @@ secrets:
   # `task up` again. `openssl rand -base64 32` makes a key.
   api-keys:
     file: ${API_KEYS_FILE:-./.dev/api-keys}
+  # `task up` makes the file when it is missing. Put one line per token into it, see the section MCP
+  # of the README, and run `task up` again.
+  mcp-tokens:
+    file: ${MCP_TOKENS_FILE:-./.dev/mcp-tokens}

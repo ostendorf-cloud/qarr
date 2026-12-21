@@ -48,7 +48,7 @@ tasks:
       - check:wording
 
   check:api-run:
-    desc: Starts the built image of the API read-only as user 65532, first without keys and then with one. Calls both health endpoints, draws a PNG and an SVG, checks the refusals and the metrics, then sends SIGTERM and expects exit 0. Uses free ports
+    desc: Starts the built image of the API read-only as user 65532, first without keys and tokens and then with one of each. Calls both health endpoints, draws a PNG and an SVG, makes a code over MCP, checks the refusals and the metrics, then sends SIGTERM and expects exit 0. Uses free ports
     deps: [image:api]
     cmds:
       - python scripts/api_run.py --engine {{.ENGINE}}
@@ -263,7 +263,7 @@ tasks:
     deps: [dev:api, dev:site]
 
   dev:api:
-    desc: The API on 127.0.0.1:3301 and its metrics on 127.0.0.1:9090. Keys come from .dev/api-keys, one per line. Without a key every call gets 401
+    desc: The API on 127.0.0.1:3301 and its metrics on 127.0.0.1:9090. Keys come from .dev/api-keys, one per line, and MCP tokens from .dev/mcp-tokens, see the README. Without a key every call gets 401, and without a token every call to /v1/mcp does
     deps: [prepare:api-keys]
     vars:
       API_PORT: '{{.API_PORT | default "3301"}}'
@@ -272,6 +272,7 @@ tasks:
       QARR_LISTEN_ADDR: "127.0.0.1:{{.API_PORT}}"
       QARR_METRICS_ADDR: "127.0.0.1:{{.API_METRICS_PORT}}"
       QARR_API_KEYS_FILE: "{{.ROOT_DIR}}/.dev/api-keys"
+      QARR_MCP_TOKENS_FILE: "{{.ROOT_DIR}}/.dev/mcp-tokens"
     cmds:
       - go run ./cmd/qarr-api
 
@@ -349,12 +350,13 @@ tasks:
       - pnpm --filter @qarr/site exec playwright install {{if .CI}}--with-deps {{end}}chromium
 
   prepare:api-keys:
-    desc: Make the empty file of the local keys, .dev/api-keys, when it is missing. An empty file leaves the API closed
+    desc: Make the empty files of the local keys and tokens, .dev/api-keys and .dev/mcp-tokens, when they are missing. An empty file leaves the API or the MCP endpoint closed
     status:
       - test -f .dev/api-keys
+      - test -f .dev/mcp-tokens
     cmds:
       - mkdir -p .dev
-      - touch .dev/api-keys
+      - touch .dev/api-keys .dev/mcp-tokens
 
   prepare:site:
     desc: Generate the types and the ESLint config of the site
