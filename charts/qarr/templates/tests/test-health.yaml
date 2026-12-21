@@ -36,7 +36,7 @@ spec:
           options="--silent --show-error --max-time 10 --output /dev/null --dump-header -"
           # The Service takes a moment to route to the pod.
           curl $options --retry 30 --retry-delay 2 --retry-connrefused --retry-all-errors "$base/healthz" > /dev/null
-          for path in /healthz {{ printf "%s/de/" (include "qarr.path" .) | quote }} {{ printf "%s/en/" (include "qarr.path" .) | quote }}; do
+          for path in /healthz {{ printf "%s/de-DE/" (include "qarr.path" .) | quote }} {{ printf "%s/en-US/" (include "qarr.path" .) | quote }}; do
             headers=$(curl $options "$base$path")
             status=$(echo "$headers" | head -n 1)
             case "$status" in

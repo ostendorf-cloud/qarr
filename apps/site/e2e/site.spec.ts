@@ -42,7 +42,7 @@ const test = base.extend({
 
 const pages = [
   {
-    locale: 'de',
+    locale: 'de-DE',
     lang: 'de-DE',
     text: 'Text',
     png: 'PNG herunterladen',
@@ -50,7 +50,7 @@ const pages = [
     batch: { file: 'CSV-Datei', generate: '3 Codes erzeugen', type: 'Dateityp', refused: '101 Zeilen' },
   },
   {
-    locale: 'en',
+    locale: 'en-US',
     lang: 'en-US',
     text: 'Text',
     png: 'Download PNG',
@@ -254,20 +254,20 @@ for (const { locale, lang, text, png, copy, batch } of pages) {
 }
 
 test('switches the language and keeps the code in the link', async ({ page }) => {
-  await page.goto('/de/')
+  await page.goto('/de-DE/')
   await page.getByRole('textbox', { name: 'Text' }).fill('https://example.org')
   await expect(page.getByRole('img', { name: 'Der gezeichnete Code' })).toBeVisible()
   // The address bar catches up after a short pause.
   await expect.poll(() => page.evaluate(() => window.location.hash)).toContain('%22v%22')
   await page.getByRole('button', { name: /Sprache/ }).click()
   await page.getByRole('menuitemradio', { name: 'English' }).click()
-  await expect(page).toHaveURL(/\/en\/?#/)
+  await expect(page).toHaveURL(/\/en-US\/?#/)
   await expect(page.getByRole('textbox', { name: 'Text' })).toHaveValue('https://example.org')
   await expect(page.locator('html')).toHaveAttribute('lang', 'en-US')
 })
 
 test('keeps a SEPA form with its entries when the language changes', async ({ page }) => {
-  await page.goto('/en/')
+  await page.goto('/en-US/')
   await page.getByLabel('What the code says').selectOption({ label: 'SEPA transfer' })
   await page.getByLabel('Recipient name').fill('Example Association')
   await page.getByLabel('IBAN').fill('DE89 3704 0044 0532 0130 00')
@@ -277,7 +277,7 @@ test('keeps a SEPA form with its entries when the language changes', async ({ pa
 
   await page.getByRole('button', { name: /Language/ }).click()
   await page.getByRole('menuitemradio', { name: 'Deutsch' }).click()
-  await expect(page).toHaveURL(/\/de\/?#/)
+  await expect(page).toHaveURL(/\/de-DE\/?#/)
   await expect(page.getByLabel('Was der Code enthält')).toHaveValue('sepa')
   await expect(page.getByLabel('Name des Empfängers')).toHaveValue('Example Association')
   await expect(page.getByLabel('IBAN')).toHaveValue('DE89 3704 0044 0532 0130 00')
@@ -288,7 +288,7 @@ test('keeps a SEPA form with its entries when the language changes', async ({ pa
 })
 
 test('switches the theme and remembers it', async ({ page }) => {
-  await page.goto('/en/')
+  await page.goto('/en-US/')
   await page.getByRole('button', { name: /Theme/ }).click()
   await page.getByRole('menuitemradio', { name: 'Dark' }).click()
   await expect(page.locator('html')).toHaveClass(/dark/)
@@ -298,7 +298,21 @@ test('switches the theme and remembers it', async ({ page }) => {
 
 test('the root address sends the visitor to a language', async ({ page }) => {
   await page.goto('/')
-  await expect(page).toHaveURL(/\/(de|en)\/$/)
+  await expect(page).toHaveURL(/\/(de-DE|en-US)\/$/)
+})
+
+test('the old addresses answer 404', async ({ request }) => {
+  for (const path of ['/de/', '/en/']) {
+    expect((await request.get(path)).status()).toBe(404)
+  }
+})
+
+test.describe('the language of the browser', () => {
+  test.use({ locale: 'en-GB' })
+  test('picks the page of its language', async ({ page }) => {
+    await page.goto('/')
+    await expect(page).toHaveURL(/\/en-US\/$/)
+  })
 })
 
 test('an unknown address shows the page of an unknown address', async ({ page }) => {
@@ -308,7 +322,7 @@ test('an unknown address shows the page of an unknown address', async ({ page })
 })
 
 test('stores nothing but the preferences of the page', async ({ page }) => {
-  await page.goto('/en/')
+  await page.goto('/en-US/')
   await page.getByRole('textbox', { name: 'Text' }).fill('secret text')
   await expect(page.getByRole('img', { name: 'The drawn code' })).toBeVisible()
   const storage = await page.evaluate(() => ({

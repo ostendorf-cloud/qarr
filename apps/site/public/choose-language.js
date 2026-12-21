@@ -5,7 +5,7 @@
 // page shows a link for each language. Keep the codes in step with shared/settings.ts.
 ;(function () {
   try {
-    var languages = ['de', 'en']
+    var languages = ['de-DE', 'en-US']
     var target = ''
     try {
       target = window.localStorage.getItem('qarr-locale') || ''
@@ -19,7 +19,7 @@
       for (var i = 0; i < preferred.length; i++) {
         var tag = String(preferred[i]).toLowerCase()
         var match = languages.filter(function (code) {
-          return code === tag.slice(0, 2)
+          return code.slice(0, 2).toLowerCase() === tag.slice(0, 2)
         })[0]
         if (match) {
           target = match

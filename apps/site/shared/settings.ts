@@ -7,12 +7,12 @@
 // the file server writes the real value into the files when the container starts. A build for
 // development or for the tests takes the defaults below.
 
-export const locales = ['de', 'en'] as const
+export const locales = ['de-DE', 'en-US'] as const
 export type LocaleCode = (typeof locales)[number]
-export const defaultLocale: LocaleCode = 'de'
+export const defaultLocale: LocaleCode = 'de-DE'
 
-/** The language tag of each locale code, for the language attribute and Open Graph. */
-export const languageTags: Record<LocaleCode, string> = { de: 'de-DE', en: 'en-US' }
+/** The language tag of each locale code (the same as the code), for the language attribute and Open Graph. */
+export const languageTags: Record<LocaleCode, string> = { 'de-DE': 'de-DE', 'en-US': 'en-US' }
 
 export interface Settings {
   /** The public address of this site, with its path. Canonical links, alternate links and the sitemap carry it. */

@@ -401,7 +401,7 @@ tasks:
       - "{{.COMPOSE}} --profile app down --volumes"
 
   up:
-    desc: Build the images and run the whole application through Compose, then open http://localhost:3300/de/. The API answers on http://localhost:3301/v1/codes
+    desc: Build the images and run the whole application through Compose, then open http://localhost:3300/de-DE/. The API answers on http://localhost:3301/v1/codes
     deps: [prepare:api-keys]
     cmds:
       - "{{.COMPOSE}} --profile app up --build --detach"

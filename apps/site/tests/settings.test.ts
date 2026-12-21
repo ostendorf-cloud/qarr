@@ -47,6 +47,6 @@ describe('normalizeUrl', () => {
 
 describe('pageUrl', () => {
   it('puts the locale into the address of the page', () => {
-    expect(pageUrl(readSettings({}), 'de')).toBe('https://qarr.de/de/')
+    expect(pageUrl(readSettings({}), 'de-DE')).toBe('https://qarr.de/de-DE/')
   })
 })

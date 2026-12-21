@@ -20,17 +20,17 @@ BARE = image_run.CASES[1]
 
 def page(*links: str) -> str:
     items = "".join(f'<a href="{link}">x</a>' for link in links)
-    return f'<html><body><a href="/de/">top</a><footer>{items}</footer></body></html>'
+    return f'<html><body><a href="/de-DE/">top</a><footer>{items}</footer></body></html>'
 
 
 class CheckPage(unittest.TestCase):
     def test_a_page_with_both_links_and_all_headers_has_no_problem(self) -> None:
         html = page(image_run.IMPRINT, image_run.PRIVACY)
-        self.assertEqual(image_run.check_page("/de/", 200, HEADERS, html, LINKED), [])
+        self.assertEqual(image_run.check_page("/de-DE/", 200, HEADERS, html, LINKED), [])
 
     def test_a_missing_link_is_named(self) -> None:
-        problems = image_run.check_page("/de/", 200, HEADERS, page(image_run.IMPRINT), LINKED)
-        self.assertEqual(problems, [f"/de/: the footer does not link {image_run.PRIVACY}"])
+        problems = image_run.check_page("/de-DE/", 200, HEADERS, page(image_run.IMPRINT), LINKED)
+        self.assertEqual(problems, [f"/de-DE/: the footer does not link {image_run.PRIVACY}"])
 
     def test_a_link_in_the_header_is_no_footer_link(self) -> None:
         self.assertEqual(image_run.footer_links(page()), [])
@@ -38,29 +38,29 @@ class CheckPage(unittest.TestCase):
 
     def test_a_missing_header_and_a_bad_status_are_named(self) -> None:
         headers = {key: value for key, value in HEADERS.items() if key != "Referrer-Policy"}
-        problems = image_run.check_page("/en/", 404, headers, page(), BARE)
-        self.assertIn("/en/: answered 404", problems)
-        self.assertIn("/en/: the header referrer-policy is missing", problems)
+        problems = image_run.check_page("/en-US/", 404, headers, page(), BARE)
+        self.assertIn("/en-US/: answered 404", problems)
+        self.assertIn("/en-US/: the header referrer-policy is missing", problems)
 
     def test_a_policy_that_names_another_origin_is_a_problem(self) -> None:
         headers = {**HEADERS, "Content-Security-Policy": "img-src 'self' https://cdn.example.test"}
-        problems = image_run.check_page("/de/", 200, headers, page(), BARE)
+        problems = image_run.check_page("/de-DE/", 200, headers, page(), BARE)
         self.assertTrue(any("another origin" in line for line in problems))
 
     def test_a_policy_that_allows_inline_code_is_a_problem(self) -> None:
         headers = {**HEADERS, "Content-Security-Policy": "script-src 'self' 'unsafe-inline'"}
-        problems = image_run.check_page("/de/", 200, headers, page(), BARE)
+        problems = image_run.check_page("/de-DE/", 200, headers, page(), BARE)
         self.assertTrue(any("inline code" in line for line in problems))
 
     def test_a_placeholder_left_in_the_page_is_a_problem(self) -> None:
         problems = image_run.check_page(
-            "/de/", 200, HEADERS, page("https://__ss_imprint_url__.invalid"), BARE
+            "/de-DE/", 200, HEADERS, page("https://__ss_imprint_url__.invalid"), BARE
         )
         self.assertTrue(any("placeholder" in line for line in problems))
 
     def test_a_footer_without_settings_has_no_legal_link(self) -> None:
         problems = image_run.check_page(
-            "/de/", 200, HEADERS, page("https://legal.example.test/x"), BARE
+            "/de-DE/", 200, HEADERS, page("https://legal.example.test/x"), BARE
         )
         self.assertTrue(any("was not set" in line for line in problems))
 

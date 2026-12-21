@@ -2,7 +2,7 @@
 """Starts the built image of the site the way it ships and checks what it serves.
 
 The image runs read-only as user 65532 without capabilities, on a free port. The script starts it
-twice. With the links of the imprint and the privacy policy it fetches `/de/` and `/en/` and
+twice. With the links of the imprint and the privacy policy it fetches `/de-DE/` and `/en-US/` and
 expects the footer to link both addresses. Without them it expects the footer to have no such link.
 Both times it expects the security headers on the pages and a policy that names no other origin.
 Then it loads the site in Chromium under that policy (apps/site/scripts/image-csp.ts) and stops
@@ -31,7 +31,7 @@ ROOT = Path(__file__).resolve().parent.parent
 IMAGE = "qarr-site:local"
 IMPRINT = "https://legal.example.test/imprint"
 PRIVACY = "https://legal.example.test/privacy"
-PAGES = ("/de/", "/en/")
+PAGES = ("/de-DE/", "/en-US/")
 REQUIRED_HEADERS = (
     "content-security-policy",
     "x-content-type-options",
@@ -225,7 +225,7 @@ def main(argv: Sequence[str]) -> int:
         print(problem, file=sys.stderr)
     if problems:
         return 1
-    print("image run: both pages answer with their headers, the footer follows the settings")
+    print("image run: the pages answer with their headers, the footer follows the settings")
     return 0
 
 

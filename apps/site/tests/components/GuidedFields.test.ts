@@ -31,8 +31,8 @@ type Tree = { [key: string]: string | Tree }
 function load(name: string): { form: Tree } {
   return JSON.parse(readFileSync(join(process.cwd(), 'i18n', 'locales', `${name}.json`), 'utf8'))
 }
-const de = load('de')
-const en = load('en')
+const de = load('de-DE')
+const en = load('en-US')
 
 function at(tree: Tree, path: string[]): unknown {
   return path.reduce<unknown>((node, part) => (node as Tree | undefined)?.[part], tree)
@@ -53,8 +53,8 @@ async function mountFields(kind: GuidedKind, fields: Fields = {}, errors: Errors
 
 describe('the texts of the guided forms', () => {
   for (const [name, messages] of [
-    ['de', de],
-    ['en', en],
+    ['de-DE', de],
+    ['en-US', en],
   ] as const) {
     it(`has a label for every field of every kind in ${name}`, () => {
       for (const kind of GUIDED_KINDS) {

@@ -62,7 +62,7 @@ afterEach(() => {
 
 describe('the SVG download of a SEPA code with a logo set', () => {
   it('carries no logo, and the logo comes back for another kind', async () => {
-    mounted.push(await mountSuspended(Page, { route: '/en/', attachTo: document.body }))
+    mounted.push(await mountSuspended(Page, { route: '/en-US/', attachTo: document.body }))
     await fireEvent.update(await screen.findByLabelText('Text'), 'https://qarr.example')
     await fireEvent.change(screen.getByLabelText('Logo picture'), {
       target: { files: [new File(['x'], 'logo.png', { type: 'image/png' })] },
