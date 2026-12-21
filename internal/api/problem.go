@@ -81,7 +81,13 @@ func classify(err error) refusal {
 
 // writeProblem answers a refusal as application/problem+json.
 func writeProblem(w http.ResponseWriter, r *http.Request, refused refusal) {
-	info := problems[refused.code]
+	writeProblemFrom(problems, w, r, refused)
+}
+
+// writeProblemFrom answers a refusal with the status and the title of a table. The routes of the
+// API use problems, the MCP endpoint its own table.
+func writeProblemFrom(table map[ErrorCode]problemInfo, w http.ResponseWriter, r *http.Request, refused refusal) {
+	info := table[refused.code]
 	if info.status == 0 {
 		refused.code, info = ErrorCodeInternal, problems[ErrorCodeInternal]
 	}

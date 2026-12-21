@@ -182,7 +182,8 @@ func TestParseOrigins(t *testing.T) {
 		{
 			"several with a port, a case and spaces",
 			" https://Qarr.de , http://localhost:3000,,https://[::1]:8443 ",
-			[]string{"https://qarr.de", "http://localhost:3000", "https://[::1]:8443"}, "",
+			[]string{"https://qarr.de", "http://localhost:3000", "https://[::1]:8443"},
+			"",
 		},
 		{"null", "null", nil, "entry 1"},
 		{"a path", "https://qarr.de/app", nil, "entry 1"},
