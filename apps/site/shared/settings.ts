@@ -22,6 +22,8 @@ export interface Settings {
   /** The imprint and the privacy policy, hosted by the operator. Empty means no link. */
   imprintUrl: string
   privacyUrl: string
+  /** The documentation site. The footer links it. Empty means no link. */
+  docsUrl: string
   /** The base path in the files the build writes by hand: the root page. Empty at the root of a host. */
   basePath: string
 }
@@ -31,6 +33,7 @@ const defaults: Settings = {
   repositoryUrl: 'https://github.com/ostendorf-cloud/qarr',
   imprintUrl: '',
   privacyUrl: '',
+  docsUrl: 'https://docs.qarr.de',
   basePath: '',
 }
 
@@ -39,11 +42,12 @@ export const variables: Record<Exclude<keyof Settings, 'repositoryUrl'>, string>
   siteUrl: 'QARR_SITE_URL',
   imprintUrl: 'QARR_IMPRINT_URL',
   privacyUrl: 'QARR_PRIVACY_URL',
+  docsUrl: 'QARR_DOCS_URL',
   basePath: 'QARR_SITE_BASE',
 }
 
 // A setting that may be empty, and a setting that is a plain value and no address.
-const optional: (keyof typeof variables)[] = ['imprintUrl', 'privacyUrl', 'basePath']
+const optional: (keyof typeof variables)[] = ['imprintUrl', 'privacyUrl', 'docsUrl', 'basePath']
 const plain: (keyof typeof variables)[] = ['basePath']
 
 /** Checks that a value is an http or https address and returns it without a trailing slash. */
@@ -69,7 +73,10 @@ export function readSettings(env: Record<string, string | undefined>): Settings 
   for (const key of Object.keys(variables) as (keyof typeof variables)[]) {
     const name = variables[key]
     const value = env[name]?.trim()
-    if (!value && optional.includes(key)) {
+    if (key === 'docsUrl' && value === '') {
+      // The documentation has a public default, so a variable that is set and empty means no link.
+      result[key] = ''
+    } else if (!value && optional.includes(key)) {
       result[key] = defaults[key]
     } else if (plain.includes(key)) {
       result[key] = value ?? ''

@@ -27,6 +27,13 @@ tasks:
       - check:commit-signatures
       - check:commit-signoff
       - check:commit-subjects
+      - check:docs-build
+      - check:docs-i18n
+      - check:docs-image-run
+      - check:docs-links
+      - check:docs-lint
+      - check:docs-test
+      - check:docs-typecheck
       - check:gitignore
       - check:go-format
       - check:go-generate
@@ -105,6 +112,47 @@ tasks:
     cmds:
       - python scripts/check_commits.py subjects "{{.BASE}}" "{{.HEAD}}"
 
+  check:docs-build:
+    desc: The documentation site builds as static files, in both languages, with the placeholders of its image
+    cmds:
+      - task: build:docs
+
+  check:docs-i18n:
+    desc: Both languages of the documentation have the same pages, the front matter is complete and a translation keeps the structure
+    deps: [install:web]
+    cmds:
+      - pnpm --filter @qarr/docs exec node scripts/check-i18n.ts
+
+  check:docs-image-run:
+    desc: Starts the built image of the docs read-only as user 65532, with and without the links of the imprint and the privacy policy, fetches the root and both languages, checks the footer links and the security headers, then loads the pages and the search in Chromium under its policy. Uses a free port
+    deps: [image:docs, install:web-browsers]
+    cmds:
+      - python scripts/image_run.py --engine {{.ENGINE}} --kind docs
+
+  check:docs-links:
+    desc: No broken internal link or anchor, no page without a title or description. Builds the site first, because the report reads the pages of the build
+    deps: [build:docs]
+    cmds:
+      - pnpm --filter @qarr/docs exec node scripts/check-links.ts
+
+  check:docs-lint:
+    desc: ESLint of the documentation app
+    deps: [prepare:docs]
+    cmds:
+      - pnpm --filter @qarr/docs exec eslint .
+
+  check:docs-test:
+    desc: Tests of the checks of the documentation app, the legal settings, the sitemap alternates and the root page
+    deps: [install:web]
+    cmds:
+      - pnpm --filter @qarr/docs exec node --test tests/*.test.ts
+
+  check:docs-typecheck:
+    desc: Type check of the scripts of the documentation app
+    deps: [install:web]
+    cmds:
+      - pnpm --filter @qarr/docs exec tsc -p .
+
   check:gitignore:
     desc: The .gitignore matches the stacks of its managed region
     cmds:
@@ -140,12 +188,12 @@ tasks:
       - go test -race ./...
 
   check:image-build:
-    desc: Builds the container images of the site and of the API
+    desc: Builds the container images of the site, of the API and of the docs
     cmds:
       - task: image
 
   check:image-run:
-    desc: Starts the built image read-only as user 65532, with and without the links of the imprint and the privacy policy, fetches both languages, checks the footer links and the security headers, then loads the site in Chromium under its policy. Uses a free port
+    desc: Starts the built image of the site read-only as user 65532, with and without the links of the imprint and the privacy policy, fetches both languages, checks the footer links and the security headers, then loads the site in Chromium under its policy. Uses a free port
     deps: [image:site, install:web-browsers]
     cmds:
       - python scripts/image_run.py --engine {{.ENGINE}}
@@ -220,8 +268,8 @@ tasks:
       - python scripts/check_wording.py
 
   build:
-    desc: Build the site as static files in apps/site/.output/public and the API into bin/qarr-api
-    deps: [build:api, build:site]
+    desc: Build the site and the docs as static files in apps/site/.output/public and apps/docs/.output/public, and the API into bin/qarr-api
+    deps: [build:api, build:docs, build:site]
 
   build:api:
     desc: Build the API into bin/qarr-api
@@ -229,6 +277,18 @@ tasks:
       MODULE: github.com/ostendorf-cloud/qarr/internal/version
     cmds:
       - go build -trimpath -ldflags "-X {{.MODULE}}.Version={{.VERSION}} -X {{.MODULE}}.Revision={{.REVISION}}" -o bin/qarr-api ./cmd/qarr-api
+
+  build:docs:
+    desc: Build the documentation site as static files in apps/docs/.output/public, with the placeholders of its image
+    run: once
+    deps: [install:web]
+    env:
+      QARR_DOCS_SITE_URL: https://__ss_origin__.invalid/__ss_base__
+      QARR_IMPRINT_URL: https://__ss_imprint_url__.invalid
+      QARR_PRIVACY_URL: https://__ss_privacy_url__.invalid
+      NUXT_APP_BASE_URL: /__ss_base__/
+    cmds:
+      - pnpm --filter @qarr/docs exec nuxt generate
 
   build:site:
     desc: Build the site as static files in apps/site/.output/public, with the placeholders of its image
@@ -239,6 +299,7 @@ tasks:
       QARR_SITE_BASE: /__ss_base__
       QARR_IMPRINT_URL: https://__ss_imprint_url__.invalid
       QARR_PRIVACY_URL: https://__ss_privacy_url__.invalid
+      QARR_DOCS_URL: https://__ss_docs_url__.invalid
       NUXT_APP_BASE_URL: /__ss_base__/
     cmds:
       - pnpm --filter @qarr/site exec nuxt generate
@@ -256,11 +317,11 @@ tasks:
   clean:
     desc: Remove build output
     cmds:
-      - rm -rf .task apps/site/.output apps/site/.nuxt apps/site/test-results apps/site/playwright-report
+      - rm -rf .task apps/docs/.output apps/docs/.nuxt apps/docs/.data apps/site/.output apps/site/.nuxt apps/site/test-results apps/site/playwright-report
 
   dev:
-    desc: The site with reload on 127.0.0.1:3300 and the API on 127.0.0.1:3301
-    deps: [dev:api, dev:site]
+    desc: The site with reload on 127.0.0.1:3300, the API on 127.0.0.1:3301 and the docs on 127.0.0.1:3302
+    deps: [dev:api, dev:docs, dev:site]
 
   dev:api:
     desc: The API on 127.0.0.1:3301 and its metrics on 127.0.0.1:9090. Keys come from .dev/api-keys, one per line, and MCP tokens from .dev/mcp-tokens, see the README. Without a key every call gets 401, and without a token every call to /v1/mcp does
@@ -275,6 +336,14 @@ tasks:
       QARR_MCP_TOKENS_FILE: "{{.ROOT_DIR}}/.dev/mcp-tokens"
     cmds:
       - go run ./cmd/qarr-api
+
+  dev:docs:
+    desc: The documentation site with reload on 127.0.0.1:3302
+    deps: [install:web]
+    vars:
+      DOCS_PORT: '{{.DOCS_PORT | default "3302"}}'
+    cmds:
+      - pnpm --filter @qarr/docs exec nuxt dev --host 127.0.0.1 --port {{.DOCS_PORT}}
 
   dev:site:
     desc: The site with reload on 127.0.0.1
@@ -315,13 +384,18 @@ tasks:
 
   image:
     desc: Build every container image through Compose
-    deps: [image:api, image:site]
+    deps: [image:api, image:docs, image:site]
 
   image:api:
     desc: Build the image of the API
     deps: [prepare:api-keys]
     cmds:
       - "{{.COMPOSE}} --profile app build api"
+
+  image:docs:
+    desc: Build the image of the documentation on static-server
+    cmds:
+      - "{{.COMPOSE}} --profile app build docs"
 
   image:site:
     desc: Build the image of the site on static-server
@@ -358,6 +432,13 @@ tasks:
       - mkdir -p .dev
       - touch .dev/api-keys .dev/mcp-tokens
 
+  prepare:docs:
+    desc: Generate the types and the ESLint config of the documentation site
+    run: once
+    deps: [install:web]
+    cmds:
+      - pnpm --filter @qarr/docs exec nuxt prepare
+
   prepare:site:
     desc: Generate the types and the ESLint config of the site
     run: once
@@ -373,7 +454,7 @@ tasks:
       - python scripts/release.py {{if eq .PUBLISH "true"}}--publish {{end}}chart
 
   release:image:
-    desc: Build a release image, IMAGE=site or IMAGE=api, for amd64 and arm64. With PUBLISH=true push it with SBOM and provenance and sign it. Needs RELEASE_TAG and REPO_OWNER
+    desc: Build a release image, IMAGE=site, IMAGE=api or IMAGE=docs, for amd64 and arm64. With PUBLISH=true push it with SBOM and provenance and sign it. Needs RELEASE_TAG and REPO_OWNER
     requires:
       vars: [IMAGE]
     vars:
@@ -403,7 +484,7 @@ tasks:
       - "{{.COMPOSE}} --profile app down --volumes"
 
   up:
-    desc: Build the images and run the whole application through Compose, then open http://localhost:3300/de-DE/. The API answers on http://localhost:3301/v1/codes
+    desc: Build the images and run the whole application through Compose, then open http://localhost:3300/de-DE/. The docs are on http://localhost:3302/de-DE/ and the API answers on http://localhost:3301/v1/codes
     deps: [prepare:api-keys]
     cmds:
       - "{{.COMPOSE}} --profile app up --build --detach"

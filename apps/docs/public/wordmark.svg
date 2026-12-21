@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 70 24" role="img" aria-label="qarr">
+  <g fill="#2563eb">
+    <path d="M2 2h8v8H2zM4 4v4h4V4z" fill-rule="evenodd" />
+    <path d="M14 2h8v8h-8zM16 4v4h4V4z" fill-rule="evenodd" />
+    <path d="M2 14h8v8H2zM4 16v4h4v-4z" fill-rule="evenodd" />
+    <path d="M14 14h3v3h-3zM19 14h3v3h-3zM14 19h3v3h-3zM19 19h3v3h-3z" />
+  </g>
+  <text x="32" y="17.5" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="17" font-weight="600" letter-spacing="-0.2" fill="oklch(0.21 0.015 255)">qarr</text>
+</svg>

@@ -1,15 +1,17 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Starts the built image of the site the way it ships and checks what it serves.
+"""Starts the built image of the site or of the docs the way it ships and checks what it serves.
 
 The image runs read-only as user 65532 without capabilities, on a free port. The script starts it
 twice. With the links of the imprint and the privacy policy it fetches `/de-DE/` and `/en-US/` and
 expects the footer to link both addresses. Without them it expects the footer to have no such link.
-Both times it expects the security headers on the pages and a policy that names no other origin.
-Then it loads the site in Chromium under that policy (apps/site/scripts/image-csp.ts) and stops
-the container.
+The site also gets the address of the documentation and expects the footer to link it, and to have
+no such link without it. Both times it expects the security headers on the pages and a policy that
+names no other origin. The docs image also serves a root page that links both languages. Then it
+loads the site in Chromium under that policy (apps/site/scripts/image-csp.ts or
+apps/docs/scripts/image-csp.ts) and stops the container.
 
 Usage:
-    python scripts/image_run.py --engine podman [--image qarr-site:local]
+    python scripts/image_run.py --engine podman [--kind site|docs] [--image qarr-site:local]
 """
 
 from __future__ import annotations
@@ -28,9 +30,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-IMAGE = "qarr-site:local"
 IMPRINT = "https://legal.example.test/imprint"
 PRIVACY = "https://legal.example.test/privacy"
+DOCS = "https://docs.example.test"
 PAGES = ("/de-DE/", "/en-US/")
 REQUIRED_HEADERS = (
     "content-security-policy",
@@ -44,7 +46,27 @@ INTERVAL_SECONDS = 1.0
 Fetch = Callable[[str], tuple[int, Mapping[str, str], str]]
 
 
-def image_reference(engine: str, image: str | None) -> str:
+@dataclass(frozen=True)
+class Kind:
+    """An image the script can check: its name, its web package and the settings it reads."""
+
+    name: str
+    image: str
+    package: str
+    # Whether the image reads the address of the documentation.
+    has_docs_link: bool
+    # The pages whose footer is checked. The first page of a language of the docs only leads on.
+    pages: tuple[str, ...] = PAGES
+
+
+DOCS_PAGES = tuple(f"{page}getting-started/what-is-qarr" for page in PAGES)
+KINDS = {
+    "site": Kind("site", "qarr-site:local", "@qarr/site", True),
+    "docs": Kind("docs", "qarr-docs:local", "@qarr/docs", False, DOCS_PAGES),
+}
+
+
+def image_reference(engine: str, image: str | None, kind: str = "site") -> str:
     """The name of the built image as the engine knows it.
 
     Compose names the image `qarr-site:local`. Podman stores it below `localhost/`, and Docker
@@ -52,7 +74,8 @@ def image_reference(engine: str, image: str | None) -> str:
     """
     if image:
         return image
-    return f"localhost/{IMAGE}" if engine == "podman" else IMAGE
+    default = KINDS[kind].image
+    return f"localhost/{default}" if engine == "podman" else default
 
 
 def free_port() -> int:
@@ -64,17 +87,21 @@ def free_port() -> int:
 
 @dataclass(frozen=True)
 class Case:
-    """One run of the image: its name and the legal links it gets, empty for none."""
+    """One run of the image: its name and the links it gets, empty for none."""
 
     name: str
     imprint: str
     privacy: str
+    # The address of the documentation, which only the site reads.
+    docs: str = ""
 
 
-CASES = (Case("with links", IMPRINT, PRIVACY), Case("without links", "", ""))
+CASES = (Case("with links", IMPRINT, PRIVACY, DOCS), Case("without links", "", "", ""))
 
 
-def run_command(engine: str, image: str, name: str, port: int, case: Case) -> list[str]:
+def run_command(
+    engine: str, image: str, name: str, port: int, case: Case, kind: Kind = KINDS["site"]
+) -> list[str]:
     """The command that starts the image read-only, as user 65532, with no capability."""
     command = [
         engine, "run", "--detach", "--rm",
@@ -90,6 +117,8 @@ def run_command(engine: str, image: str, name: str, port: int, case: Case) -> li
         command += ["--env", f"STATIC_SERVER_VAR_IMPRINT_URL={case.imprint}"]
     if case.privacy:
         command += ["--env", f"STATIC_SERVER_VAR_PRIVACY_URL={case.privacy}"]
+    if case.docs and kind.has_docs_link:
+        command += ["--env", f"STATIC_SERVER_VAR_DOCS_URL={case.docs}"]
     return [*command, image]
 
 
@@ -102,7 +131,12 @@ def footer_links(html: str) -> list[str]:
 
 
 def check_page(
-    path: str, status: int, headers: Mapping[str, str], html: str, case: Case
+    path: str,
+    status: int,
+    headers: Mapping[str, str],
+    html: str,
+    case: Case,
+    kind: Kind = KINDS["site"],
 ) -> list[str]:
     """What is wrong with one page, as lines that name the page."""
     problems: list[str] = []
@@ -125,6 +159,28 @@ def check_page(
             problems.append(f"{path}: the footer does not link {address}")
     if not case.imprint and not case.privacy and any("legal" in link for link in links):
         problems.append(f"{path}: the footer links a legal page that was not set")
+    if kind.has_docs_link:
+        if case.docs and case.docs not in links:
+            problems.append(f"{path}: the footer does not link the documentation {case.docs}")
+        if not case.docs and any("docs." in link for link in links):
+            problems.append(f"{path}: the footer links the documentation, which was not set")
+    return problems
+
+
+def check_root(status: int, headers: Mapping[str, str], html: str) -> list[str]:
+    """What is wrong with the root page of the docs, which only leads to a language."""
+    problems: list[str] = []
+    if status != 200:
+        problems.append(f"/: answered {status}")
+    lower = {key.lower() for key in headers}
+    for header in REQUIRED_HEADERS:
+        if header not in lower:
+            problems.append(f"/: the header {header} is missing")
+    for path in PAGES:
+        if f'href="{path}"' not in html:
+            problems.append(f"/: the page does not link {path}")
+    if "__ss_" in html:
+        problems.append("/: a placeholder of the build is left in the page")
     return problems
 
 
@@ -162,13 +218,18 @@ def healthy(url: str, requester: Fetch = fetch) -> bool:
         return False
 
 
-def check_case(engine: str, image: str, case: Case, number: int) -> list[str]:
+def check_case(
+    engine: str, image: str, case: Case, number: int, kind: Kind = KINDS["site"]
+) -> list[str]:
     """Runs the image for one case and returns what is wrong."""
     port = free_port()
-    name = f"qarr-image-run-{number}-{port}"
+    name = f"qarr-image-run-{kind.name}-{number}-{port}"
     url = f"http://127.0.0.1:{port}"
     started = subprocess.run(
-        run_command(engine, image, name, port, case), capture_output=True, text=True, check=False
+        run_command(engine, image, name, port, case, kind),
+        capture_output=True,
+        text=True,
+        check=False,
     )
     if started.returncode != 0:
         return [
@@ -184,27 +245,36 @@ def check_case(engine: str, image: str, case: Case, number: int) -> list[str]:
                 logs.stdout + logs.stderr,
             ]
         problems = []
-        for path in PAGES:
+        for path in kind.pages:
             status, headers, html = fetch(f"{url}{path}")
             problems += [
-                f"{case.name}: {line}" for line in check_page(path, status, headers, html, case)
+                f"{case.name}: {line}"
+                for line in check_page(path, status, headers, html, case, kind)
             ]
+        if kind.name == "docs":
+            status, headers, html = fetch(f"{url}/")
+            problems += [f"{case.name}: {line}" for line in check_root(status, headers, html)]
         if case.imprint:
-            problems += browser_check(url, case)
+            problems += browser_check(url, case, kind)
         return problems
     finally:
         subprocess.run([engine, "rm", "--force", name], check=False, capture_output=True)
 
 
-def browser_check(url: str, case: Case) -> list[str]:
+def browser_check(url: str, case: Case, kind: Kind = KINDS["site"]) -> list[str]:
     """Loads the site in Chromium under its policy."""
     result = subprocess.run(
-        ["pnpm", "--filter", "@qarr/site", "exec", "node", "scripts/image-csp.ts", url],
+        ["pnpm", "--filter", kind.package, "exec", "node", "scripts/image-csp.ts", url],
         cwd=ROOT,
         capture_output=True,
         text=True,
         check=False,
-        env={**os.environ, "IMPRINT_URL": case.imprint, "PRIVACY_URL": case.privacy},
+        env={
+            **os.environ,
+            "IMPRINT_URL": case.imprint,
+            "PRIVACY_URL": case.privacy,
+            "DOCS_URL": case.docs,
+        },
     )
     if result.returncode == 0:
         return []
@@ -216,16 +286,22 @@ def browser_check(url: str, case: Case) -> list[str]:
 def main(argv: Sequence[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--engine", default="podman")
+    parser.add_argument("--kind", choices=sorted(KINDS), default="site")
     parser.add_argument("--image", default=None)
     args = parser.parse_args(argv[1:])
+    kind = KINDS[args.kind]
+    image = image_reference(args.engine, args.image, kind.name)
     problems: list[str] = []
     for number, case in enumerate(CASES):
-        problems += check_case(args.engine, image_reference(args.engine, args.image), case, number)
+        problems += check_case(args.engine, image, case, number, kind)
     for problem in problems:
         print(problem, file=sys.stderr)
     if problems:
         return 1
-    print("image run: the pages answer with their headers, the footer follows the settings")
+    print(
+        f"image run ({kind.name}): the pages answer with their headers, "
+        "the footer follows the settings"
+    )
     return 0
 
 

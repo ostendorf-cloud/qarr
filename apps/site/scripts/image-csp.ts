@@ -82,6 +82,18 @@ try {
       problems.push(`the ${name} link has no rel`)
   }
 
+  // The address of the documentation is a setting too. The link sits next to the one to the source.
+  const docs = process.env.DOCS_URL
+  const docsLink = page
+    .getByRole('navigation', { name: 'Project' })
+    .getByRole('link', { name: 'Documentation' })
+  if (docs) {
+    if ((await docsLink.getAttribute('href')) !== docs)
+      problems.push(`the Documentation link does not point to ${docs}`)
+  } else if ((await docsLink.count()) !== 0) {
+    problems.push('the footer links the documentation, which was not set')
+  }
+
   // The main path under the policy: draw a code, add a logo, export, copy the link.
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin })
   await page.getByRole('textbox', { name: 'Text' }).fill('https://example.org')

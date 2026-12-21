@@ -19,6 +19,7 @@ ENV QARR_SITE_URL=https://__ss_origin__.invalid/__ss_base__ \
     QARR_SITE_BASE=/__ss_base__ \
     QARR_IMPRINT_URL=https://__ss_imprint_url__.invalid \
     QARR_PRIVACY_URL=https://__ss_privacy_url__.invalid \
+    QARR_DOCS_URL=https://__ss_docs_url__.invalid \
     NUXT_APP_BASE_URL=/__ss_base__/
 # The result is in apps/site/.output/public.
 RUN pnpm --filter @qarr/site exec nuxt generate
@@ -41,7 +42,8 @@ COPY build/site/static-server.yaml /static-server.yaml
 
 # Set STATIC_SERVER_PUBLIC_URL when you start the container. Without it the site answers on
 # http://localhost:3000. Set STATIC_SERVER_VAR_IMPRINT_URL and STATIC_SERVER_VAR_PRIVACY_URL to
-# link the imprint and the privacy policy in the footer. A variable that is empty removes its link.
+# link the imprint and the privacy policy in the footer, and STATIC_SERVER_VAR_DOCS_URL to link the
+# documentation. A variable that is empty removes its link.
 
 # Fail the build when the manifest or a file is wrong, or when the site ships a source map.
 RUN ["/static-server", "check", "--deny-source-maps"]
