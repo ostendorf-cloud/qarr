@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 suite: the deployment of the site
+chart:
+  appVersion: 7.7.7-test
 templates:
   - deployment.yaml
 tests:
@@ -7,7 +9,7 @@ tests:
     asserts:
       - equal:
           path: spec.template.spec.containers[0].image
-          value: ghcr.io/ostendorf-cloud/qarr-site:0.1.0
+          value: ghcr.io/ostendorf-cloud/qarr-site:7.7.7-test
       - notContains:
           path: spec.template.spec.containers[0].env
           content:

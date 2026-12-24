@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 suite: the documentation
+chart:
+  appVersion: 7.7.7-test
 templates:
   - docs-deployment.yaml
   - docs-service.yaml
@@ -37,7 +39,7 @@ tests:
           value: RELEASE-NAME-qarr-docs
       - equal:
           path: spec.template.spec.containers[0].image
-          value: ghcr.io/ostendorf-cloud/qarr-docs:0.1.0
+          value: ghcr.io/ostendorf-cloud/qarr-docs:7.7.7-test
       - contains:
           path: spec.template.spec.containers[0].env
           content:
