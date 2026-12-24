@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 suite: the API
+chart:
+  appVersion: 7.7.7-test
 templates:
   - api-deployment.yaml
   - api-service.yaml
@@ -12,7 +14,7 @@ tests:
           of: Deployment
       - equal:
           path: spec.template.spec.containers[0].image
-          value: ghcr.io/ostendorf-cloud/qarr-api:0.1.0
+          value: ghcr.io/ostendorf-cloud/qarr-api:7.7.7-test
       - notContains:
           path: spec.template.spec.containers[0].env
           content:
