@@ -49,6 +49,9 @@ class Recorder:
         return [c for c in self.commands if " ".join(c).startswith(prefix)]
 
 
+CHART_ABSENT = "Error: ghcr.io/owner/charts/qarr:1.2.3: not found"
+
+
 class Tags(unittest.TestCase):
     def test_a_release_tag_gives_its_version(self) -> None:
         self.assertEqual(release.version_from_tag("v1.2.3"), "1.2.3")
@@ -139,6 +142,44 @@ class Publish(unittest.TestCase):
         )
         release.release_image(run, "site", "v1.2.3", "Owner", REPO, REVISION, True, NOW)
         self.assertEqual(len(run.started("cosign sign")), 1)
+
+    def test_a_lookup_without_exactly_one_digest_builds_nothing(self) -> None:
+        for output in (
+            "",
+            "WARNING: no digest here\n",
+            f"{DIGEST}\n{DIGEST}\n",
+            DIGEST[:-1] + "\n",
+            DIGEST + "a\n",
+        ):
+            run = Recorder(answers={"docker buildx imagetools inspect": output})
+            with self.subTest(output=output):
+                with self.assertRaises(ValueError):
+                    release.release_image(run, "site", "v1.2.3", "Owner", REPO, REVISION, True, NOW)
+                self.assertEqual(len(run.commands), 1)
+
+    def test_only_a_not_found_of_the_registry_counts_as_absent(self) -> None:
+        for output in (
+            "ERROR: ghcr.io/owner/qarr-site:1.2.3: not found",
+            "ERROR: ghcr.io/owner/qarr-site:1.2.3-rc.1: not found",
+            'Error: failed to perform "FetchReference" on source: '
+            "ghcr.io/owner/charts/qarr:1.2.3: not found",
+            "gh: Package not found. (HTTP 404)",
+            "MANIFEST_UNKNOWN: manifest unknown",
+            "name unknown",
+        ):
+            with self.subTest(output=output), self.assertRaises(release.Missing):
+                release.lookup(Recorder(fail={"x": output}), ["x"])
+
+    def test_any_other_lookup_error_stops_the_run(self) -> None:
+        for output in (
+            "connection refused",
+            "ERROR: ghcr.io/owner/qarr-site:1.2.404: connection reset by peer",
+            'exec: "docker-credential-x": executable file not found in $PATH',
+            "sh: docker: not found",
+            f"ERROR: ghcr.io/owner/qarr-site@{DIGEST}: not found",
+        ):
+            with self.subTest(output=output), self.assertRaises(subprocess.CalledProcessError):
+                release.lookup(Recorder(fail={"x": output}), ["x"])
 
     def test_a_denied_answer_for_an_existing_package_is_an_error(self) -> None:
         run = Recorder(fail={"docker buildx imagetools inspect": "denied"})
@@ -247,7 +288,7 @@ class Chart(unittest.TestCase):
 
     def test_a_new_chart_is_pushed_and_signed(self) -> None:
         run = Recorder(
-            fail={"helm pull": "not found", "cosign verify": "no signatures found"},
+            fail={"helm pull": CHART_ABSENT, "cosign verify": "no signatures found"},
             answers={"helm push": f"Digest: {DIGEST}"},
         )
         release.release_chart(
@@ -267,7 +308,9 @@ class Chart(unittest.TestCase):
 
     def test_a_failed_first_push_is_tried_again(self) -> None:
         pushes: list[int] = []
-        recorder = Recorder(fail={"helm pull": "not found", "cosign verify": "no signatures found"})
+        recorder = Recorder(
+            fail={"helm pull": CHART_ABSENT, "cosign verify": "no signatures found"}
+        )
 
         def run(command: Sequence[str], env: Mapping[str, str] | None, stdin: str | None) -> str:
             if list(command)[:2] == ["helm", "push"]:
@@ -296,7 +339,7 @@ class Chart(unittest.TestCase):
         self.assertEqual(pauses, [release.PUSH_PAUSE])
 
     def test_a_push_that_keeps_failing_stops_the_run(self) -> None:
-        run = Recorder(fail={"helm pull": "not found", "helm push": "unavailable"})
+        run = Recorder(fail={"helm pull": CHART_ABSENT, "helm push": "unavailable"})
         pauses: list[float] = []
         with self.assertRaises(subprocess.CalledProcessError):
             release.release_chart(
