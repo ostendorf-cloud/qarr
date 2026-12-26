@@ -35,7 +35,7 @@ privacyUrl: ""
 
 # -- Shows on the privacy page of the site that it runs on your own hardware in Germany.
 privacySelfHosting: false
-# -- Shows on the privacy page that the site runs on a server you rent from Hetzner Online GmbH in Germany or Finland. It wins over `privacySelfHosting`: set only one of the two.
+# -- Shows on the privacy page that the site runs on a server you rent in the European Union. It wins over `privacySelfHosting`: set only one of the two.
 privacyHetznerHosting: false
 # -- Adds the block on Cloudflare to the privacy page. Turn it on when Cloudflare proxies the requests and connects to your server with TLS.
 privacyCloudflare: false
