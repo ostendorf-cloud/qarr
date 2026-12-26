@@ -54,7 +54,7 @@ The image reads these values when it starts. The same image runs on every host.
 | `STATIC_SERVER_VAR_PRIVACY_URL` | The address of the privacy policy, shown the same way                |
 | `STATIC_SERVER_VAR_DOCS_URL`    | The address of the documentation. The footer links it. Empty means no link |
 | `STATIC_SERVER_VAR_PRIVACY_SELF_HOSTING` | The privacy page says that the site runs on your own hardware in Germany |
-| `STATIC_SERVER_VAR_PRIVACY_HETZNER_HOSTING` | The privacy page says that it runs on a server rented from Hetzner |
+| `STATIC_SERVER_VAR_PRIVACY_HETZNER_HOSTING` | The privacy page says that it runs on a rented server in the European Union |
 | `STATIC_SERVER_VAR_PRIVACY_CLOUDFLARE` | The privacy page describes the proxy of Cloudflare |
 | `STATIC_SERVER_VAR_PRIVACY_HETZNER_MAIL` | The privacy page says that your mail server runs at Hetzner |
 | `STATIC_SERVER_VAR_OPERATOR_*` | The operator: `NAME`, `STREET`, `POSTAL_CODE`, `CITY`, `EMAIL`, `COUNTRY`, `PHONE`, `REPRESENTATIVE`, `REGISTER`, `VAT_ID`, `CONTENT_RESPONSIBLE`, `DATA_PROTECTION`. ASCII only, at most 200 characters |
