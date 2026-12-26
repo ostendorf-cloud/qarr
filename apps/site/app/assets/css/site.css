@@ -52,18 +52,6 @@
   --ring: oklch(0.72 0.14 262);
 }
 
-/* The two icons of the color mode control that do not match the stored choice stay hidden. The
-   attribute is set by public/theme-preference.js before the first paint. */
-.theme-icon {
-  display: none;
-}
-html:not([data-theme-preference]) .theme-icon-system,
-html[data-theme-preference='system'] .theme-icon-system,
-html[data-theme-preference='light'] .theme-icon-light,
-html[data-theme-preference='dark'] .theme-icon-dark {
-  display: block;
-}
-
 /* The preview of the code: a checkerboard shows a transparent background. */
 .qr-checkerboard {
   background-color: var(--card);

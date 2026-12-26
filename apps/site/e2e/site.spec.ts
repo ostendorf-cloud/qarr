@@ -263,6 +263,61 @@ for (const { locale, lang, text, png, copy, batch } of pages) {
       expect(result.violations).toEqual([])
     })
 
+    for (const width of [360, 768, 1280]) {
+      test(`shows the two header controls on one line at ${width} pixels`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 800 })
+        await page.goto(`/${locale}/`)
+        const buttons = page.getByRole('banner').getByRole('button')
+        await expect(buttons).toHaveCount(2)
+        const [first, second] = [await buttons.nth(0).boundingBox(), await buttons.nth(1).boundingBox()]
+        expect(Math.abs(first!.y - second!.y)).toBeLessThanOrEqual(1)
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        )
+        expect(overflow).toBeLessThanOrEqual(0)
+      })
+    }
+
+    test('works the header controls with the keyboard alone', async ({ page }) => {
+      await page.goto(`/${locale}/`)
+      // The page is prerendered. The menus answer only after Vue has taken over.
+      await page.waitForLoadState('networkidle')
+      const banner = page.getByRole('banner')
+      const languageButton = banner.getByRole('button', { name: /^(Sprache|Language):/ })
+      const themeButton = banner.getByRole('button', { name: /^(Darstellung|Theme)$/ })
+      const items = page.getByRole('menuitemradio')
+
+      // The skip link and the name of the site come first.
+      for (let i = 0; i < 3; i++) await page.keyboard.press('Tab')
+      await expect(languageButton).toBeFocused()
+      await page.keyboard.press('Tab')
+      await expect(themeButton).toBeFocused()
+
+      for (const button of [themeButton, languageButton]) {
+        await button.focus()
+        await page.keyboard.press('Enter')
+        await expect(items.first()).toBeFocused()
+        await page.keyboard.press('ArrowDown')
+        await expect(items.nth(1)).toBeFocused()
+        await page.keyboard.press('ArrowUp')
+        await expect(items.first()).toBeFocused()
+        await page.keyboard.press('Escape')
+        await expect(page.getByRole('menu')).toHaveCount(0)
+        await expect(button).toBeFocused()
+      }
+
+      const other =
+        locale === 'de-DE' ? { name: 'English', code: 'en-US' } : { name: 'Deutsch', code: 'de-DE' }
+      await page.keyboard.press('Enter')
+      await expect(items.first()).toBeFocused()
+      // The list holds German first, then English.
+      if (locale === 'de-DE') await page.keyboard.press('ArrowDown')
+      await expect(page.getByRole('menuitemradio', { name: other.name })).toBeFocused()
+      await page.keyboard.press('Enter')
+      await expect(page).toHaveURL(new RegExp(`/${other.code}/?$`))
+      await expect(page.locator('html')).toHaveAttribute('lang', other.code)
+    })
+
     test('links the footer to the configured addresses', async ({ page }) => {
       await page.goto(`/${locale}/`)
       const footer = page.getByRole('contentinfo')
@@ -312,9 +367,36 @@ test('switches the theme and remembers it', async ({ page }) => {
   await page.getByRole('button', { name: /Theme/ }).click()
   await page.getByRole('menuitemradio', { name: 'Dark' }).click()
   await expect(page.locator('html')).toHaveClass(/dark/)
+  const stored = () => page.evaluate(() => window.localStorage.getItem('ui-color-mode'))
+  await expect.poll(stored).toBe('dark')
   await page.reload()
   await expect(page.locator('html')).toHaveClass(/dark/)
+  await expect(page.locator('html')).toHaveAttribute('data-theme-preference', 'dark')
+
+  await page.getByRole('button', { name: /Theme/ }).click()
+  await page.getByRole('menuitemradio', { name: 'System' }).click()
+  await expect.poll(stored).toBeNull()
 })
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`has no accessibility finding in the header with the theme menu open, ${colorScheme}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    await page.goto('/en-US/')
+    await page.getByRole('button', { name: 'Theme' }).click()
+    const menu = page.getByRole('menu')
+    await expect(menu).toBeVisible()
+    // The menu fades in. A scan during the animation reads colors that are not the final ones.
+    await menu.evaluate((element) => Promise.all(element.getAnimations().map((a) => a.finished)))
+    const result = await new AxeBuilder({ page })
+      .include('header')
+      .include('[role="menu"]')
+      .withTags(['wcag2a', 'wcag2aa', 'wcag22aa'])
+      .analyze()
+    expect(result.violations).toEqual([])
+  })
+}
 
 test('the root address sends the visitor to a language', async ({ page }) => {
   await page.goto('/')
@@ -350,5 +432,7 @@ test('stores nothing but the preferences of the page', async ({ page }) => {
     cookie: document.cookie,
   }))
   expect(storage.cookie).toBe('')
+  // No choice of a color mode yet, so there is no entry for it.
+  expect(storage.keys).not.toContain('ui-color-mode')
   expect(storage.keys.filter((key) => !['ui-color-mode', 'qarr-locale'].includes(key))).toEqual([])
 })
