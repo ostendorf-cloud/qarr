@@ -2,6 +2,20 @@
 # Every switch on: an Ingress with TLS, the legal links, the metrics policy, the API with keys and the MCP endpoint with tokens, and the docs on a host of their own.
 imprintUrl: https://legal.example.test/imprint
 privacyUrl: https://legal.example.test/privacy
+privacySelfHosting: true
+operator:
+  name: Example Operator
+  street: Example Street 1
+  postalCode: "12345"
+  city: Example City
+  email: legal@example.test
+  country: Example Country
+  phone: "+00 000 000000"
+  representative: Example Representative
+  register: Example Register 1
+  vatId: XX000000000
+  contentResponsible: Example Person
+  dataProtection: privacy@example.test
 ingressHost: qarr.example.test
 ingressEnabled: true
 ingressClassName: nginx

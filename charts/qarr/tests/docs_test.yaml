@@ -56,6 +56,18 @@ tests:
             name: STATIC_SERVER_VAR_PRIVACY_URL
             value: https://legal.example.test/privacy
 
+  - it: gets no value of the operator
+    template: docs-deployment.yaml
+    set:
+      docs.enabled: true
+      privacySelfHosting: true
+      operator.name: Example Operator
+    asserts:
+      - isNull:
+          path: spec.template.spec.containers[0].env[?(@.name == "STATIC_SERVER_VAR_OPERATOR_NAME")]
+      - isNull:
+          path: spec.template.spec.containers[0].env[?(@.name == "STATIC_SERVER_VAR_PRIVACY_SELF_HOSTING")]
+
   - it: knows no public address and no legal link without a host and without addresses
     template: docs-deployment.yaml
     set:

@@ -64,6 +64,14 @@ spec:
             - name: STATIC_SERVER_VAR_PRIVACY_URL
               value: {{ . | quote }}
             {{- end }}
+            {{- if eq (toString .Values.privacySelfHosting) "true" }}
+            # The image takes any text as on, also "false", so the variable is set only when on.
+            - name: STATIC_SERVER_VAR_PRIVACY_SELF_HOSTING
+              value: "true"
+            {{- end }}
+            {{- with include "qarr.operatorEnv" . }}
+            {{- . | trim | nindent 12 }}
+            {{- end }}
             {{- with include "qarr.docsUrl" . }}
             - name: STATIC_SERVER_VAR_DOCS_URL
               value: {{ . | quote }}
