@@ -10,6 +10,7 @@ The site qarr.de: a QR code maker that runs in the browser, built as static file
 - `build/site`, `build/docs`: the images on static-server. `build/api`: the image of the API, from scratch. `charts/qarr`: the Helm chart with the three components.
 - `scripts`, `tests`: Python scripts of the checks, with their tests.
 - The share link is the JSON of the settings in the fragment of the address, URI-encoded. Its format is fixed, because old links must open. The logo is never part of it.
-- The site stores only `ui-color-mode`, `qarr-locale` and the saved templates (`qarr.templates`, `qarr.template-logo.<id>`) in the local storage and sets no cookie.
+- The site stores only `ui-color-mode`, `ui-locale` and the saved templates (`qarr.templates`, `qarr.template-logo.<id>`) in the local storage and sets no cookie.
+- The imprint and the privacy page (`apps/site/app/pages`) come from the shared blocks of `@ostendorf-cloud/ui`. The own text is in `apps/site/app/legal/privacy.ts`, all rights reserved (`NOTICE`), and changes with the data the site or the API handles.
 - `decisions/` holds the records that bind this code (the browser renders, the share-link format, the batch of at most 100 rows in the browser, the MCP endpoint with static tokens). Read them before you change the QR logic or the fragment.
 - Run `task check` before a commit. Commits are Conventional, signed (`-S`) and signed off (`-s`).
