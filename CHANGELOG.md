@@ -1,5 +1,18 @@
 # Changelog
 
+## [v0.2.0](https://github.com/ostendorf-cloud/qarr/compare/v0.1.0...v0.2.0) (2026-12-26)
+
+### Features
+
+- **site:** take the shared parts of ui 0.5.0 and add imprint and privacy pages ([#16](https://github.com/ostendorf-cloud/qarr/pull/16))
+- **site:** use the compact header switches of ui 0.3.2 ([#15](https://github.com/ostendorf-cloud/qarr/pull/15))
+- **docs:** add the documentation site for docs.qarr.de ([#10](https://github.com/ostendorf-cloud/qarr/pull/10))
+
+### Bug Fixes
+
+- **scripts:** stop when a signature or image lookup is unclear ([#14](https://github.com/ostendorf-cloud/qarr/pull/14))
+- **site:** align the save button with the template name field ([#12](https://github.com/ostendorf-cloud/qarr/pull/12))
+
 ## v0.1.0 (2026-12-21)
 
 ### Features
