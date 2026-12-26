@@ -8,17 +8,3 @@ import type { Settings } from '../../shared/settings'
 export function useSiteSettings(): Settings {
   return useRuntimeConfig().public as unknown as Settings
 }
-
-// A link is null when its address is not set. The component then renders nothing: the file server
-// leaves no element in the HTML for it either.
-export function useSiteLinks() {
-  const settings = useSiteSettings()
-  return computed(() => ({
-    repository: settings.repositoryUrl || null,
-    // The legal pages have no default: no address, no link.
-    imprint: settings.imprintUrl || null,
-    privacy: settings.privacyUrl || null,
-    // The documentation has a public default. An empty address means no link.
-    docs: settings.docsUrl || null,
-  }))
-}

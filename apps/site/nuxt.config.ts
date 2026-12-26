@@ -51,7 +51,7 @@ export default defineNuxtConfig({
       { code: 'de-DE', language: languageTags['de-DE'], name: 'Deutsch', file: 'de-DE.json' },
       { code: 'en-US', language: languageTags['en-US'], name: 'English', file: 'en-US.json' },
     ],
-    // The path decides the language. The root page (public/choose-language.js) reads the stored
+    // The path decides the language. The root page (server/routes/index.html.ts) reads the stored
     // choice and the language of the browser. No cookie is written.
     detectBrowserLanguage: false,
   },

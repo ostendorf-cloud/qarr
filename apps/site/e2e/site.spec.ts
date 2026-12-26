@@ -432,7 +432,23 @@ test('stores nothing but the preferences of the page', async ({ page }) => {
     cookie: document.cookie,
   }))
   expect(storage.cookie).toBe('')
-  // No choice of a color mode yet, so there is no entry for it.
+  // No choice of a color mode and of a language yet, so there is no entry for them.
   expect(storage.keys).not.toContain('ui-color-mode')
-  expect(storage.keys.filter((key) => !['ui-color-mode', 'qarr-locale'].includes(key))).toEqual([])
+  expect(storage.keys).not.toContain('ui-locale')
+  expect(storage.keys.filter((key) => !['ui-color-mode', 'ui-locale'].includes(key))).toEqual([])
+})
+
+test.describe('a chosen language', () => {
+  test.use({ locale: 'de-DE' })
+  test('is stored as ui-locale and wins over the language of the browser', async ({ page }) => {
+    await page.goto('/de-DE/')
+    await page.waitForLoadState('networkidle')
+    await page.getByRole('button', { name: /Sprache/ }).click()
+    await page.getByRole('menuitemradio', { name: 'English' }).click()
+    await expect(page).toHaveURL(/\/en-US\/?$/)
+    expect(await page.evaluate(() => Object.entries(window.localStorage))).toEqual([['ui-locale', 'en-US']])
+    expect(await page.evaluate(() => document.cookie)).toBe('')
+    await page.goto('/')
+    await expect(page).toHaveURL(/\/en-US\/$/)
+  })
 })

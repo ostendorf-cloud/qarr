@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { describe, expect, it } from 'vitest'
-import { rootPage } from '../shared/root-page'
 import { buildHead, robotsTxt, sitemapXml, structuredData } from '../shared/seo'
 import { readSettings } from '../shared/settings'
 
@@ -106,21 +105,5 @@ describe('robotsTxt and sitemapXml', () => {
     expect(sitemapXml(readSettings({ QARR_SITE_URL: 'https://example.com' }))).toContain(
       '<loc>https://example.com/en-US/</loc>',
     )
-  })
-})
-
-describe('rootPage', () => {
-  it('links both languages, loads its script from a file and is not indexed', () => {
-    const page = rootPage(settings)
-    expect(page).toContain('href="/de-DE/"')
-    expect(page).toContain('href="/en-US/"')
-    expect(page).toContain('<script src="/choose-language.js"></script>')
-    expect(page).toContain('noindex')
-  })
-
-  it('writes the base path into the links of the root page', () => {
-    const page = rootPage(readSettings({ QARR_SITE_BASE: '/site' }))
-    expect(page).toContain('href="/site/en-US/"')
-    expect(page).toContain('src="/site/choose-language.js"')
   })
 })
