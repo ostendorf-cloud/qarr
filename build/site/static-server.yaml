@@ -8,6 +8,9 @@ variables:
   docs_url: {type: url}
   # The text of the privacy page follows the deployment. Any non-empty value turns a setting on.
   privacy_self_hosting: {type: text}
+  privacy_hetzner_hosting: {type: text}
+  privacy_cloudflare: {type: text}
+  privacy_hetzner_mail: {type: text}
   # The operator of the imprint and of the privacy page. The pages show their text when name,
   # street, postal code, city and email are set.
   operator_name: {type: text}

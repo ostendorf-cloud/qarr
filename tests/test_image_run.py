@@ -126,7 +126,8 @@ class CheckLegal(unittest.TestCase):
     FULL = legal_page(
         "Privacy policy",
         image_run.OPERATOR["NAME"],
-        "<h2>Hosting on our own hardware</h2><h2>Server log files</h2>",
+        "<h2>Hosting on our own hardware</h2><h2>Delivery through Cloudflare</h2>",
+        "<h2>Server log files</h2>",
     )
 
     def test_a_page_with_the_operator_and_its_blocks_has_no_problem(self) -> None:
@@ -139,6 +140,7 @@ class CheckLegal(unittest.TestCase):
             [
                 f"{self.PATH}: the page does not name {image_run.OPERATOR['NAME']}",
                 f"{self.PATH}: the page lacks the heading Hosting on our own hardware",
+                f"{self.PATH}: the page lacks the heading Delivery through Cloudflare",
             ],
         )
 

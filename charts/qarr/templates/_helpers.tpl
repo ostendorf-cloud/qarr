@@ -127,8 +127,8 @@ readOnlyRootFilesystem: true
 {{- if has .name (list "STATIC_SERVER_PUBLIC_URL" "STATIC_SERVER_VAR_IMPRINT_URL" "STATIC_SERVER_VAR_PRIVACY_URL" "STATIC_SERVER_VAR_DOCS_URL" "STATIC_SERVER_LISTEN_ADDR" "STATIC_SERVER_METRICS_LISTEN_ADDR") }}
 {{- fail (printf "extraEnv: %s is set by the chart. Use its value instead (ingressHost, imprintUrl, privacyUrl, docsUrl)" .name) }}
 {{- end }}
-{{- if or (eq .name "STATIC_SERVER_VAR_PRIVACY_SELF_HOSTING") (hasPrefix "STATIC_SERVER_VAR_OPERATOR_" .name) }}
-{{- fail (printf "extraEnv: %s is set by the chart. Use its value instead (privacySelfHosting, operator)" .name) }}
+{{- if or (has .name (list "STATIC_SERVER_VAR_PRIVACY_SELF_HOSTING" "STATIC_SERVER_VAR_PRIVACY_HETZNER_HOSTING" "STATIC_SERVER_VAR_PRIVACY_CLOUDFLARE" "STATIC_SERVER_VAR_PRIVACY_HETZNER_MAIL")) (hasPrefix "STATIC_SERVER_VAR_OPERATOR_" .name) }}
+{{- fail (printf "extraEnv: %s is set by the chart. Use its value instead (privacySelfHosting, privacyHetznerHosting, privacyCloudflare, privacyHetznerMail, operator)" .name) }}
 {{- end }}
 {{- end }}
 {{- end }}

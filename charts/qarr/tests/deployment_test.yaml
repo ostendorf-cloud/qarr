@@ -78,6 +78,12 @@ tests:
           path: spec.template.spec.containers[0].env[?(@.name == "STATIC_SERVER_VAR_OPERATOR_DATA_PROTECTION")]
       - isNull:
           path: spec.template.spec.containers[0].env[?(@.name == "STATIC_SERVER_VAR_PRIVACY_SELF_HOSTING")]
+      - isNull:
+          path: spec.template.spec.containers[0].env[?(@.name == "STATIC_SERVER_VAR_PRIVACY_HETZNER_HOSTING")]
+      - isNull:
+          path: spec.template.spec.containers[0].env[?(@.name == "STATIC_SERVER_VAR_PRIVACY_CLOUDFLARE")]
+      - isNull:
+          path: spec.template.spec.containers[0].env[?(@.name == "STATIC_SERVER_VAR_PRIVACY_HETZNER_MAIL")]
 
   - it: passes every value of the operator under its name
     set:
@@ -198,7 +204,7 @@ tests:
           value: x
     asserts:
       - failedTemplate:
-          errorPattern: "privacySelfHosting, operator"
+          errorPattern: "privacyHetznerMail, operator"
 
   - it: refuses the extra variable STATIC_SERVER_VAR_OPERATOR_NAME
     set:
@@ -207,7 +213,7 @@ tests:
           value: x
     asserts:
       - failedTemplate:
-          errorPattern: "privacySelfHosting, operator"
+          errorPattern: "privacyHetznerMail, operator"
 
   - it: refuses the extra variable STATIC_SERVER_VAR_OPERATOR_OTHER
     set:
@@ -216,7 +222,91 @@ tests:
           value: x
     asserts:
       - failedTemplate:
-          errorPattern: "privacySelfHosting, operator"
+          errorPattern: "privacyHetznerMail, operator"
+
+  - it: turns on privacyHetznerHosting and no other block
+    set:
+      privacyHetznerHosting: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: STATIC_SERVER_VAR_PRIVACY_HETZNER_HOSTING
+            value: "true"
+      - isNull:
+          path: spec.template.spec.containers[0].env[?(@.name == "STATIC_SERVER_VAR_PRIVACY_SELF_HOSTING")]
+
+  - it: sets no variable for privacyHetznerHosting as the text "false"
+    set:
+      privacyHetznerHosting: "false"
+    asserts:
+      - isNull:
+          path: spec.template.spec.containers[0].env[?(@.name == "STATIC_SERVER_VAR_PRIVACY_HETZNER_HOSTING")]
+
+  - it: refuses the extra variable STATIC_SERVER_VAR_PRIVACY_HETZNER_HOSTING
+    set:
+      extraEnv:
+        - name: STATIC_SERVER_VAR_PRIVACY_HETZNER_HOSTING
+          value: x
+    asserts:
+      - failedTemplate:
+          errorPattern: "privacyHetznerMail, operator"
+
+  - it: turns on privacyCloudflare and no other block
+    set:
+      privacyCloudflare: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: STATIC_SERVER_VAR_PRIVACY_CLOUDFLARE
+            value: "true"
+      - isNull:
+          path: spec.template.spec.containers[0].env[?(@.name == "STATIC_SERVER_VAR_PRIVACY_SELF_HOSTING")]
+
+  - it: sets no variable for privacyCloudflare as the text "false"
+    set:
+      privacyCloudflare: "false"
+    asserts:
+      - isNull:
+          path: spec.template.spec.containers[0].env[?(@.name == "STATIC_SERVER_VAR_PRIVACY_CLOUDFLARE")]
+
+  - it: refuses the extra variable STATIC_SERVER_VAR_PRIVACY_CLOUDFLARE
+    set:
+      extraEnv:
+        - name: STATIC_SERVER_VAR_PRIVACY_CLOUDFLARE
+          value: x
+    asserts:
+      - failedTemplate:
+          errorPattern: "privacyHetznerMail, operator"
+
+  - it: turns on privacyHetznerMail and no other block
+    set:
+      privacyHetznerMail: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: STATIC_SERVER_VAR_PRIVACY_HETZNER_MAIL
+            value: "true"
+      - isNull:
+          path: spec.template.spec.containers[0].env[?(@.name == "STATIC_SERVER_VAR_PRIVACY_SELF_HOSTING")]
+
+  - it: sets no variable for privacyHetznerMail as the text "false"
+    set:
+      privacyHetznerMail: "false"
+    asserts:
+      - isNull:
+          path: spec.template.spec.containers[0].env[?(@.name == "STATIC_SERVER_VAR_PRIVACY_HETZNER_MAIL")]
+
+  - it: refuses the extra variable STATIC_SERVER_VAR_PRIVACY_HETZNER_MAIL
+    set:
+      extraEnv:
+        - name: STATIC_SERVER_VAR_PRIVACY_HETZNER_MAIL
+          value: x
+    asserts:
+      - failedTemplate:
+          errorPattern: "privacyHetznerMail, operator"
 
   - it: links no documentation by default
     asserts:

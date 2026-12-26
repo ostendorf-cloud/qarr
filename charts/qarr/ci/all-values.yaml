@@ -3,6 +3,9 @@
 imprintUrl: https://legal.example.test/imprint
 privacyUrl: https://legal.example.test/privacy
 privacySelfHosting: true
+privacyHetznerHosting: true
+privacyCloudflare: true
+privacyHetznerMail: true
 operator:
   name: Example Operator
   street: Example Street 1

@@ -3,15 +3,16 @@
 
 The image runs read-only as user 65532 without capabilities, on a free port. The script starts it
 twice. The site has an imprint and a privacy page of its own. In the first run it also gets made-up
-operator values and the hosting setting, and the script expects both pages in both languages to show
-the operator and the blocks on hosting and server logs. In the second run it expects both pages to
-show their title and no operator. With the links of the imprint and the privacy policy it fetches
-`/de-DE/` and `/en-US/` and expects the footer to link both addresses. Without them it expects the footer to have no such link.
-The site also gets the address of the documentation and expects the footer to link it, and to have
-no such link without it. Both times it expects the security headers on the pages and a policy that
-names no other origin. The docs image also serves a root page that links both languages. Then it
-loads the site in Chromium under that policy (apps/site/scripts/image-csp.ts in both runs,
-apps/docs/scripts/image-csp.ts in the run with the links) and stops the container.
+operator values and settings of the privacy page, and the script expects both pages in both
+languages to show the operator and the blocks on hosting, Cloudflare and server logs. In the second
+run it expects both pages to show their title and no operator. With the links of the imprint and
+the privacy policy it fetches `/de-DE/` and `/en-US/` and expects the footer to link both
+addresses. Without them it expects the footer to have no such link. The site also gets the address
+of the documentation and expects the footer to link it, and to have no such link without it. Both
+times it expects the security headers on the pages and a policy that names no other origin. The
+docs image also serves a root page that links both languages. Then it loads the site in Chromium
+under that policy (apps/site/scripts/image-csp.ts in both runs, apps/docs/scripts/image-csp.ts in
+the run with the links) and stops the container.
 
 Usage:
     python scripts/image_run.py --engine podman [--kind site|docs] [--image qarr-site:local]
@@ -46,16 +47,24 @@ OPERATOR = {
     "EMAIL": "legal@example.test",
 }
 # The settings that choose the blocks of the privacy page.
-PRIVACY_SETTINGS = ("SELF_HOSTING",)
+# The rented server is left out: it hides the text of the own hardware, which the check looks for.
+PRIVACY_SETTINGS = ("SELF_HOSTING", "CLOUDFLARE", "HETZNER_MAIL")
 # The legal pages of the site with their headings, and the headings that the settings add.
 LEGAL_PAGES = {
     "/de-DE/imprint/": ("Impressum", ()),
     "/en-US/imprint/": ("Imprint", ()),
     "/de-DE/privacy/": (
         "Datenschutzerklärung",
-        ("Hosting auf eigener Hardware", "Server-Log-Dateien"),
+        (
+            "Hosting auf eigener Hardware",
+            "Auslieferung über Cloudflare",
+            "Server-Log-Dateien",
+        ),
     ),
-    "/en-US/privacy/": ("Privacy policy", ("Hosting on our own hardware", "Server log files")),
+    "/en-US/privacy/": (
+        "Privacy policy",
+        ("Hosting on our own hardware", "Delivery through Cloudflare", "Server log files"),
+    ),
 }
 REQUIRED_HEADERS = (
     "content-security-policy",

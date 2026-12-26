@@ -64,10 +64,12 @@ spec:
             - name: STATIC_SERVER_VAR_PRIVACY_URL
               value: {{ . | quote }}
             {{- end }}
-            {{- if eq (toString .Values.privacySelfHosting) "true" }}
-            # The image takes any text as on, also "false", so the variable is set only when on.
-            - name: STATIC_SERVER_VAR_PRIVACY_SELF_HOSTING
+            # The image takes any text as on, also "false", so a variable is set only when its value is on.
+            {{- range $name, $value := dict "SELF_HOSTING" .Values.privacySelfHosting "HETZNER_HOSTING" .Values.privacyHetznerHosting "CLOUDFLARE" .Values.privacyCloudflare "HETZNER_MAIL" .Values.privacyHetznerMail }}
+            {{- if eq (toString $value) "true" }}
+            - name: STATIC_SERVER_VAR_PRIVACY_{{ $name }}
               value: "true"
+            {{- end }}
             {{- end }}
             {{- with include "qarr.operatorEnv" . }}
             {{- . | trim | nindent 12 }}

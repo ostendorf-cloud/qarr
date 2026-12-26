@@ -105,6 +105,9 @@ helm upgrade --install qarr oci://ghcr.io/ostendorf-cloud/charts/qarr \
 | podAnnotations | object | `{}` | Annotations of the pod. |
 | podLabels | object | `{}` | Labels of the pod. |
 | preStopSleepSeconds | int | `5` | Seconds the pod waits before it stops, so the Service stops sending requests to it first. |
+| privacyCloudflare | bool | `false` | Adds the block on Cloudflare to the privacy page. Turn it on when Cloudflare proxies the requests and connects to your server with TLS. |
+| privacyHetznerHosting | bool | `false` | Shows on the privacy page that the site runs on a server you rent from Hetzner Online GmbH in Germany or Finland. It wins over `privacySelfHosting`: set only one of the two. |
+| privacyHetznerMail | bool | `false` | Adds to the privacy page that your mail server runs on a server you rent from Hetzner. |
 | privacySelfHosting | bool | `false` | Shows on the privacy page of the site that it runs on your own hardware in Germany. |
 | privacyUrl | string | `""` | Address of the privacy policy. The footer links it. It can be the page of the site, for example `https://qarr.example.com/privacy/`. Empty means no link. |
 | replicaCount | int | `1` | Number of pods of the site. |

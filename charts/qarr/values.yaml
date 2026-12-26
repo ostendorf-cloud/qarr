@@ -35,6 +35,12 @@ privacyUrl: ""
 
 # -- Shows on the privacy page of the site that it runs on your own hardware in Germany.
 privacySelfHosting: false
+# -- Shows on the privacy page that the site runs on a server you rent from Hetzner Online GmbH in Germany or Finland. It wins over `privacySelfHosting`: set only one of the two.
+privacyHetznerHosting: false
+# -- Adds the block on Cloudflare to the privacy page. Turn it on when Cloudflare proxies the requests and connects to your server with TLS.
+privacyCloudflare: false
+# -- Adds to the privacy page that your mail server runs on a server you rent from Hetzner.
+privacyHetznerMail: false
 
 # The operator of the site, for its imprint and its privacy page. The values are ASCII only, at most 200 characters. The pages show their text when `name`, `street`, `postalCode`, `city` and `email` are set. Operator data alone adds no link: set `imprintUrl` and `privacyUrl` for that.
 operator:
