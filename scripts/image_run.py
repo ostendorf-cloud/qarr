@@ -2,13 +2,16 @@
 """Starts the built image of the site or of the docs the way it ships and checks what it serves.
 
 The image runs read-only as user 65532 without capabilities, on a free port. The script starts it
-twice. With the links of the imprint and the privacy policy it fetches `/de-DE/` and `/en-US/` and
-expects the footer to link both addresses. Without them it expects the footer to have no such link.
+twice. The site has an imprint and a privacy page of its own. In the first run it also gets made-up
+operator values and the hosting setting, and the script expects both pages in both languages to show
+the operator and the blocks on hosting and server logs. In the second run it expects both pages to
+show their title and no operator. With the links of the imprint and the privacy policy it fetches
+`/de-DE/` and `/en-US/` and expects the footer to link both addresses. Without them it expects the footer to have no such link.
 The site also gets the address of the documentation and expects the footer to link it, and to have
 no such link without it. Both times it expects the security headers on the pages and a policy that
 names no other origin. The docs image also serves a root page that links both languages. Then it
-loads the site in Chromium under that policy (apps/site/scripts/image-csp.ts or
-apps/docs/scripts/image-csp.ts) and stops the container.
+loads the site in Chromium under that policy (apps/site/scripts/image-csp.ts in both runs,
+apps/docs/scripts/image-csp.ts in the run with the links) and stops the container.
 
 Usage:
     python scripts/image_run.py --engine podman [--kind site|docs] [--image qarr-site:local]
@@ -34,6 +37,26 @@ IMPRINT = "https://legal.example.test/imprint"
 PRIVACY = "https://legal.example.test/privacy"
 DOCS = "https://docs.example.test"
 PAGES = ("/de-DE/", "/en-US/")
+# Made-up values: no name and no address of a person is in the repository.
+OPERATOR = {
+    "NAME": "Example Operator",
+    "STREET": "Example Street 1",
+    "POSTAL_CODE": "12345",
+    "CITY": "Example City",
+    "EMAIL": "legal@example.test",
+}
+# The settings that choose the blocks of the privacy page.
+PRIVACY_SETTINGS = ("SELF_HOSTING",)
+# The legal pages of the site with their headings, and the headings that the settings add.
+LEGAL_PAGES = {
+    "/de-DE/imprint/": ("Impressum", ()),
+    "/en-US/imprint/": ("Imprint", ()),
+    "/de-DE/privacy/": (
+        "Datenschutzerklärung",
+        ("Hosting auf eigener Hardware", "Server-Log-Dateien"),
+    ),
+    "/en-US/privacy/": ("Privacy policy", ("Hosting on our own hardware", "Server log files")),
+}
 REQUIRED_HEADERS = (
     "content-security-policy",
     "x-content-type-options",
@@ -94,9 +117,14 @@ class Case:
     privacy: str
     # The address of the documentation, which only the site reads.
     docs: str = ""
+    # Whether the site gets the made-up operator and the settings of the privacy page.
+    operator: bool = False
 
 
-CASES = (Case("with links", IMPRINT, PRIVACY, DOCS), Case("without links", "", "", ""))
+CASES = (
+    Case("with links", IMPRINT, PRIVACY, DOCS, operator=True),
+    Case("without links", "", "", ""),
+)
 
 
 def run_command(
@@ -119,6 +147,11 @@ def run_command(
         command += ["--env", f"STATIC_SERVER_VAR_PRIVACY_URL={case.privacy}"]
     if case.docs and kind.has_docs_link:
         command += ["--env", f"STATIC_SERVER_VAR_DOCS_URL={case.docs}"]
+    if case.operator and kind.name == "site":
+        for name, value in OPERATOR.items():
+            command += ["--env", f"STATIC_SERVER_VAR_OPERATOR_{name}={value}"]
+        for name in PRIVACY_SETTINGS:
+            command += ["--env", f"STATIC_SERVER_VAR_PRIVACY_{name}=on"]
     return [*command, image]
 
 
@@ -164,6 +197,32 @@ def check_page(
             problems.append(f"{path}: the footer does not link the documentation {case.docs}")
         if not case.docs and any("docs." in link for link in links):
             problems.append(f"{path}: the footer links the documentation, which was not set")
+    return problems
+
+
+def check_legal(path: str, status: int, html: str, case: Case) -> list[str]:
+    """What is wrong with the imprint or the privacy page of the site."""
+    title, headings = LEGAL_PAGES[path]
+    problems: list[str] = []
+    if status != 200:
+        problems.append(f"{path}: answered {status}")
+    if "__ss_" in html:
+        problems.append(f"{path}: a placeholder of the build is left in the page")
+    if not re.search(rf"<h1[^>]*>\s*{title}\s*</h1>", html):
+        problems.append(f"{path}: the page has no heading {title}")
+    if case.operator:
+        if OPERATOR["NAME"] not in html:
+            problems.append(f"{path}: the page does not name {OPERATOR['NAME']}")
+        problems += [
+            f"{path}: the page lacks the heading {heading}"
+            for heading in headings
+            if heading not in html
+        ]
+    else:
+        if "data-ss-operator" in html:
+            problems.append(f"{path}: the page shows an operator block without operator values")
+        if "mailto:" in html:
+            problems.append(f"{path}: the page has an email link without operator values")
     return problems
 
 
@@ -251,10 +310,18 @@ def check_case(
                 f"{case.name}: {line}"
                 for line in check_page(path, status, headers, html, case, kind)
             ]
+        if kind.name == "site":
+            for path in LEGAL_PAGES:
+                status, headers, html = fetch(f"{url}{path}")
+                problems += [
+                    f"{case.name}: {line}"
+                    for line in check_page(path, status, headers, html, case, kind)
+                    + check_legal(path, status, html, case)
+                ]
         if kind.name == "docs":
             status, headers, html = fetch(f"{url}/")
             problems += [f"{case.name}: {line}" for line in check_root(status, headers, html)]
-        if case.imprint:
+        if case.imprint or kind.name == "site":
             problems += browser_check(url, case, kind)
         return problems
     finally:
@@ -274,6 +341,7 @@ def browser_check(url: str, case: Case, kind: Kind = KINDS["site"]) -> list[str]
             "IMPRINT_URL": case.imprint,
             "PRIVACY_URL": case.privacy,
             "DOCS_URL": case.docs,
+            "OPERATOR_NAME": OPERATOR["NAME"] if case.operator else "",
         },
     )
     if result.returncode == 0:
@@ -300,7 +368,7 @@ def main(argv: Sequence[str]) -> int:
         return 1
     print(
         f"image run ({kind.name}): the pages answer with their headers, "
-        "the footer follows the settings"
+        "the footer and the legal pages follow the settings"
     )
     return 0
 

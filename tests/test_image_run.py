@@ -117,6 +117,45 @@ class CheckRoot(unittest.TestCase):
         self.assertIn("/: a placeholder of the build is left in the page", problems)
 
 
+def legal_page(title: str, *parts: str) -> str:
+    return f'<html><body><h1 class="x">{title}</h1>{"".join(parts)}</body></html>'
+
+
+class CheckLegal(unittest.TestCase):
+    PATH = "/en-US/privacy/"
+    FULL = legal_page(
+        "Privacy policy",
+        image_run.OPERATOR["NAME"],
+        "<h2>Hosting on our own hardware</h2><h2>Server log files</h2>",
+    )
+
+    def test_a_page_with_the_operator_and_its_blocks_has_no_problem(self) -> None:
+        self.assertEqual(image_run.check_legal(self.PATH, 200, self.FULL, LINKED), [])
+
+    def test_a_missing_operator_and_a_missing_block_are_named(self) -> None:
+        html = legal_page("Privacy policy", "<h2>Server log files</h2>")
+        self.assertEqual(
+            image_run.check_legal(self.PATH, 200, html, LINKED),
+            [
+                f"{self.PATH}: the page does not name {image_run.OPERATOR['NAME']}",
+                f"{self.PATH}: the page lacks the heading Hosting on our own hardware",
+            ],
+        )
+
+    def test_a_page_without_values_has_its_title_only(self) -> None:
+        html = legal_page("Privacy policy")
+        self.assertEqual(image_run.check_legal(self.PATH, 200, html, BARE), [])
+
+    def test_an_operator_block_and_an_email_link_without_values_are_problems(self) -> None:
+        html = legal_page("Imprint", '<div data-ss-operator="x"><a href="mailto:">x</a></div>')
+        self.assertEqual(len(image_run.check_legal("/en-US/imprint/", 200, html, BARE)), 2)
+
+    def test_a_bad_status_a_wrong_heading_and_a_placeholder_are_named(self) -> None:
+        html = legal_page("Imprint", "__ss_operator_name__")
+        problems = image_run.check_legal("/de-DE/imprint/", 404, html, BARE)
+        self.assertEqual(len(problems), 3)
+
+
 class RunCommand(unittest.TestCase):
     def test_the_image_runs_read_only_as_an_unprivileged_user(self) -> None:
         command = image_run.run_command("podman", "img", "n", 1234, LINKED)
@@ -125,6 +164,13 @@ class RunCommand(unittest.TestCase):
         self.assertIn("127.0.0.1:1234:3000", command)
         self.assertIn(f"STATIC_SERVER_VAR_IMPRINT_URL={image_run.IMPRINT}", command)
         self.assertEqual(command[-1], "img")
+
+    def test_the_site_gets_the_made_up_operator_and_the_docs_do_not(self) -> None:
+        site = image_run.run_command("podman", "img", "n", 1234, LINKED, SITE)
+        self.assertIn("STATIC_SERVER_VAR_OPERATOR_NAME=Example Operator", site)
+        self.assertIn("STATIC_SERVER_VAR_PRIVACY_SELF_HOSTING=on", site)
+        docs = image_run.run_command("podman", "img", "n", 1234, LINKED, DOCS_KIND)
+        self.assertFalse(any("OPERATOR" in part or "PRIVACY_SELF" in part for part in docs))
 
     def test_the_site_gets_the_address_of_the_documentation(self) -> None:
         command = image_run.run_command("podman", "img", "n", 1234, LINKED, SITE)
