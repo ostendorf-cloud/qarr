@@ -3,6 +3,8 @@
 // Loads the site from a running site image in Chromium and fails on a
 // Content-Security-Policy violation, a page error, a console error, a failed request or a request
 // to another origin. The page must work with no call outside its own origin.
+// Chromium may abort the navigation to / when the start page redirects to a language
+// before the document finishes loading. Only that abort is expected.
 //
 // It opens both languages, draws a code, adds a logo, exports PNG and SVG and copies the share link
 // under the policy, makes a batch from a CSV file as a ZIP and as a PDF sheet (the module worker
@@ -41,7 +43,11 @@ try {
     problems.push(`console error: ${message.text()}`)
   })
   page.on('pageerror', (error) => problems.push(`page error: ${error.message}`))
-  page.on('requestfailed', (request) => problems.push(`request failed: ${request.url()}`))
+  page.on('requestfailed', (request) => {
+    const errorText = request.failure()?.errorText
+    if (request.isNavigationRequest() && request.url() === at('/') && errorText === 'net::ERR_ABORTED') return
+    problems.push(`request failed: ${request.url()}: ${errorText}`)
+  })
   page.on('request', (request) => {
     const url = request.url()
     if (!url.startsWith('data:') && !url.startsWith('blob:') && new URL(url).origin !== origin) {
@@ -52,7 +58,14 @@ try {
   for (const path of ['/', '/de-DE/', '/en-US/']) {
     const response = await page.goto(at(path), { waitUntil: 'networkidle' })
     if (response?.status() !== 200) problems.push(`${path} answered ${response?.status()}`)
-    if (path === '/') continue
+    if (path === '/') {
+      await page.waitForURL((url) => {
+        const pathname = url.pathname.replace(/\/$/, '')
+        return pathname === `${base}/de-DE` || pathname === `${base}/en-US`
+      })
+      await page.waitForLoadState('networkidle')
+      continue
+    }
     const header = response?.headers()['content-security-policy'] ?? ''
     if (!header.includes("script-src 'self'") || !header.includes("'sha256-"))
       problems.push(`${path}: the policy has no script hashes`)
