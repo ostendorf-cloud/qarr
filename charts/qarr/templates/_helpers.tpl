@@ -110,11 +110,25 @@ privileged: false
 readOnlyRootFilesystem: true
 {{- end }}
 
+{{/* The operator of the imprint and of the privacy page, one variable for each value that is set, as the items of an env list. */}}
+{{- define "qarr.operatorEnv" -}}
+{{- $operator := .Values.operator }}
+{{- range $field := list "name" "street" "postalCode" "city" "email" "country" "phone" "representative" "register" "vatId" "contentResponsible" "dataProtection" }}
+{{- with index $operator $field }}
+- name: STATIC_SERVER_VAR_OPERATOR_{{ $field | snakecase | upper }}
+  value: {{ . | toString | quote }}
+{{- end }}
+{{- end }}
+{{- end }}
+
 {{/* Fails when extraEnv sets a setting that the chart owns, so the value would silently lose. Argument: the list. */}}
 {{- define "qarr.checkExtraEnv" -}}
 {{- range . }}
 {{- if has .name (list "STATIC_SERVER_PUBLIC_URL" "STATIC_SERVER_VAR_IMPRINT_URL" "STATIC_SERVER_VAR_PRIVACY_URL" "STATIC_SERVER_VAR_DOCS_URL" "STATIC_SERVER_LISTEN_ADDR" "STATIC_SERVER_METRICS_LISTEN_ADDR") }}
 {{- fail (printf "extraEnv: %s is set by the chart. Use its value instead (ingressHost, imprintUrl, privacyUrl, docsUrl)" .name) }}
+{{- end }}
+{{- if or (has .name (list "STATIC_SERVER_VAR_PRIVACY_SELF_HOSTING" "STATIC_SERVER_VAR_PRIVACY_HETZNER_HOSTING" "STATIC_SERVER_VAR_PRIVACY_CLOUDFLARE" "STATIC_SERVER_VAR_PRIVACY_HETZNER_MAIL")) (hasPrefix "STATIC_SERVER_VAR_OPERATOR_" .name) }}
+{{- fail (printf "extraEnv: %s is set by the chart. Use its value instead (privacySelfHosting, privacyHetznerHosting, privacyCloudflare, privacyHetznerMail, operator)" .name) }}
 {{- end }}
 {{- end }}
 {{- end }}

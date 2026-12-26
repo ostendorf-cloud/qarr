@@ -27,10 +27,20 @@
     "legalLabel": "Rechtliches",
     "imprint": "Impressum",
     "privacy": "Datenschutz",
-    "newTab": "(öffnet in einem neuen Tab)",
     "copyright": "© 2026 Simon Ostendorf. Quelltext unter der Apache License 2.0.",
     "docs": "Dokumentation",
     "repository": "Quelltext"
+  },
+  "imprint": {
+    "title": "Impressum",
+    "description": "Impressum von qarr: Angaben zum Betreiber dieser Website."
+  },
+  "privacy": {
+    "title": "Datenschutzerklärung",
+    "description": "Datenschutzerklärung von qarr: welche Daten die Website, der QR-Code-Generator und die API verarbeiten."
+  },
+  "legal": {
+    "missing": "Für diese Installation sind keine Angaben zum Betreiber hinterlegt."
   },
   "error": {
     "title": "Diese Seite gibt es nicht",

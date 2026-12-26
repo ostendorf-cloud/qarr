@@ -44,4 +44,11 @@ describe('SiteFooter', () => {
     expect(links).toContain('https://legal.example.test/imprint')
     expect(links.some((link) => link.includes('privacy'))).toBe(false)
   })
+
+  it('has no navigation of legal pages without their addresses', async () => {
+    settings.imprintUrl = ''
+    settings.privacyUrl = ''
+    const wrapper = await mountSuspended(SiteFooter)
+    expect(wrapper.find('nav[aria-label="Rechtliches"]').exists()).toBe(false)
+  })
 })

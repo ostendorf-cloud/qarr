@@ -53,8 +53,17 @@ The image reads these values when it starts. The same image runs on every host.
 | `STATIC_SERVER_VAR_IMPRINT_URL` | The address of the imprint. The footer shows the link when it is set |
 | `STATIC_SERVER_VAR_PRIVACY_URL` | The address of the privacy policy, shown the same way                |
 | `STATIC_SERVER_VAR_DOCS_URL`    | The address of the documentation. The footer links it. Empty means no link |
+| `STATIC_SERVER_VAR_PRIVACY_SELF_HOSTING` | The privacy page says that the site runs on your own hardware in Germany |
+| `STATIC_SERVER_VAR_PRIVACY_HETZNER_HOSTING` | The privacy page says that it runs on a server rented from Hetzner |
+| `STATIC_SERVER_VAR_PRIVACY_CLOUDFLARE` | The privacy page describes the proxy of Cloudflare |
+| `STATIC_SERVER_VAR_PRIVACY_HETZNER_MAIL` | The privacy page says that your mail server runs at Hetzner |
+| `STATIC_SERVER_VAR_OPERATOR_*` | The operator: `NAME`, `STREET`, `POSTAL_CODE`, `CITY`, `EMAIL`, `COUNTRY`, `PHONE`, `REPRESENTATIVE`, `REGISTER`, `VAT_ID`, `CONTENT_RESPONSIBLE`, `DATA_PROTECTION`. ASCII only, at most 200 characters |
 
-The site has no imprint or privacy page of its own. Both links point to the central pages of the operator. `task up` uses `https://simon-ostendorf.de/imprint` and `https://simon-ostendorf.de/privacy`. The chart leaves both empty until you set `imprintUrl` and `privacyUrl`. The chart sets the link to the documentation from the host of `docs` or from `docsUrl`. A build without the setting links `https://docs.qarr.de`.
+The site has an imprint at `/imprint/` and a privacy page at `/privacy/`. They show their text when `NAME`, `STREET`, `POSTAL_CODE`, `CITY` and `EMAIL` of the operator are set. The footer links them when `STATIC_SERVER_VAR_IMPRINT_URL` and `STATIC_SERVER_VAR_PRIVACY_URL` are set: operator data alone adds no link. Any non-empty value turns a `PRIVACY_*` setting on, also `false`.
+
+The shared legal texts are all rights reserved (see [NOTICE](NOTICE)) and describe the sites of their author. If you run an instance of your own, set the two addresses to your own pages.
+
+`task up` links the pages of the local site and fills them with a made-up operator. The chart leaves both addresses empty until you set `imprintUrl` and `privacyUrl`. The chart sets the link to the documentation from the host of `docs` or from `docsUrl`. A build without the setting links `https://docs.qarr.de`.
 
 ## 📦 Install
 
@@ -184,4 +193,4 @@ Report a vulnerability as [SECURITY.md](SECURITY.md) says.
 
 ## 📄 License
 
-Apache-2.0, see [LICENSE](LICENSE).
+Apache-2.0, see [LICENSE](LICENSE). The legal texts are all rights reserved, see [NOTICE](NOTICE).

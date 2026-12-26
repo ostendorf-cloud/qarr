@@ -87,7 +87,11 @@ export function readSettings(env: Record<string, string | undefined>): Settings 
   return result
 }
 
-/** The address of this site in one locale. */
-export function pageUrl(settings: Settings, locale: string): string {
-  return `${settings.siteUrl}/${locale}/`
+/** The pages of the site below a locale: the start page, the imprint and the privacy policy. */
+export const pagePaths = ['', 'imprint', 'privacy'] as const
+export type PagePath = (typeof pagePaths)[number]
+
+/** The address of a page of this site in one locale. Without a path it is the start page. */
+export function pageUrl(settings: Settings, locale: string, path: PagePath = ''): string {
+  return `${settings.siteUrl}/${locale}/${path ? `${path}/` : ''}`
 }

@@ -59,4 +59,8 @@ describe('pageUrl', () => {
   it('puts the locale into the address of the page', () => {
     expect(pageUrl(readSettings({}), 'de-DE')).toBe('https://qarr.de/de-DE/')
   })
+
+  it('ends the address of a page below the locale with a slash', () => {
+    expect(pageUrl(readSettings({}), 'en-US', 'imprint')).toBe('https://qarr.de/en-US/imprint/')
+  })
 })

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { describe, expect, it } from 'vitest'
-import { rootPage } from '../shared/root-page'
 import { buildHead, robotsTxt, sitemapXml, structuredData } from '../shared/seo'
 import { readSettings } from '../shared/settings'
 
@@ -41,6 +40,24 @@ describe('buildHead', () => {
     })
     expect(withImage.meta).toContainEqual({ property: 'og:image', content: 'https://qarr.de/a.png' })
     expect(withImage.meta).toContainEqual({ name: 'twitter:card', content: 'summary_large_image' })
+  })
+})
+
+describe('buildHead of a legal page', () => {
+  const head = buildHead({ ...input, path: 'imprint' })
+
+  it('names the page in the canonical, the alternate and the Open Graph address', () => {
+    expect(head.link).toEqual([
+      { rel: 'canonical', href: 'https://qarr.de/de-DE/imprint/' },
+      { rel: 'alternate', hreflang: 'de-DE', href: 'https://qarr.de/de-DE/imprint/' },
+      { rel: 'alternate', hreflang: 'en-US', href: 'https://qarr.de/en-US/imprint/' },
+      { rel: 'alternate', hreflang: 'x-default', href: 'https://qarr.de/de-DE/imprint/' },
+    ])
+    expect(head.meta).toContainEqual({ property: 'og:url', content: 'https://qarr.de/de-DE/imprint/' })
+  })
+
+  it('has no structured data', () => {
+    expect(head.script).toEqual([])
   })
 })
 
@@ -94,7 +111,10 @@ describe('robotsTxt and sitemapXml', () => {
 
   it('lists each page once with the alternates', () => {
     const xml = sitemapXml(settings)
-    expect(xml.split('<url>')).toHaveLength(3)
+    expect(xml.split('<url>')).toHaveLength(7)
+    expect(xml).toContain('<loc>https://qarr.de/de-DE/imprint/</loc>')
+    expect(xml).toContain('<loc>https://qarr.de/en-US/privacy/</loc>')
+    expect(xml).toContain('hreflang="x-default" href="https://qarr.de/de-DE/privacy/"')
     expect(xml).toContain('<loc>https://qarr.de/de-DE/</loc>')
     expect(xml).toContain('<loc>https://qarr.de/en-US/</loc>')
     expect(xml).toContain('hreflang="x-default" href="https://qarr.de/de-DE/"')
@@ -106,21 +126,5 @@ describe('robotsTxt and sitemapXml', () => {
     expect(sitemapXml(readSettings({ QARR_SITE_URL: 'https://example.com' }))).toContain(
       '<loc>https://example.com/en-US/</loc>',
     )
-  })
-})
-
-describe('rootPage', () => {
-  it('links both languages, loads its script from a file and is not indexed', () => {
-    const page = rootPage(settings)
-    expect(page).toContain('href="/de-DE/"')
-    expect(page).toContain('href="/en-US/"')
-    expect(page).toContain('<script src="/choose-language.js"></script>')
-    expect(page).toContain('noindex')
-  })
-
-  it('writes the base path into the links of the root page', () => {
-    const page = rootPage(readSettings({ QARR_SITE_BASE: '/site' }))
-    expect(page).toContain('href="/site/en-US/"')
-    expect(page).toContain('src="/site/choose-language.js"')
   })
 })

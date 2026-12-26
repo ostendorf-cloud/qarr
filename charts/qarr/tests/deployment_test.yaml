@@ -50,6 +50,264 @@ tests:
             name: STATIC_SERVER_PUBLIC_URL
             value: https://qarr.example.test/tool
 
+  - it: sets no operator variable and no hosting variable by default
+    asserts:
+      - isNull:
+          path: spec.template.spec.containers[0].env[?(@.name == "STATIC_SERVER_VAR_OPERATOR_NAME")]
+      - isNull:
+          path: spec.template.spec.containers[0].env[?(@.name == "STATIC_SERVER_VAR_OPERATOR_STREET")]
+      - isNull:
+          path: spec.template.spec.containers[0].env[?(@.name == "STATIC_SERVER_VAR_OPERATOR_POSTAL_CODE")]
+      - isNull:
+          path: spec.template.spec.containers[0].env[?(@.name == "STATIC_SERVER_VAR_OPERATOR_CITY")]
+      - isNull:
+          path: spec.template.spec.containers[0].env[?(@.name == "STATIC_SERVER_VAR_OPERATOR_EMAIL")]
+      - isNull:
+          path: spec.template.spec.containers[0].env[?(@.name == "STATIC_SERVER_VAR_OPERATOR_COUNTRY")]
+      - isNull:
+          path: spec.template.spec.containers[0].env[?(@.name == "STATIC_SERVER_VAR_OPERATOR_PHONE")]
+      - isNull:
+          path: spec.template.spec.containers[0].env[?(@.name == "STATIC_SERVER_VAR_OPERATOR_REPRESENTATIVE")]
+      - isNull:
+          path: spec.template.spec.containers[0].env[?(@.name == "STATIC_SERVER_VAR_OPERATOR_REGISTER")]
+      - isNull:
+          path: spec.template.spec.containers[0].env[?(@.name == "STATIC_SERVER_VAR_OPERATOR_VAT_ID")]
+      - isNull:
+          path: spec.template.spec.containers[0].env[?(@.name == "STATIC_SERVER_VAR_OPERATOR_CONTENT_RESPONSIBLE")]
+      - isNull:
+          path: spec.template.spec.containers[0].env[?(@.name == "STATIC_SERVER_VAR_OPERATOR_DATA_PROTECTION")]
+      - isNull:
+          path: spec.template.spec.containers[0].env[?(@.name == "STATIC_SERVER_VAR_PRIVACY_SELF_HOSTING")]
+      - isNull:
+          path: spec.template.spec.containers[0].env[?(@.name == "STATIC_SERVER_VAR_PRIVACY_HETZNER_HOSTING")]
+      - isNull:
+          path: spec.template.spec.containers[0].env[?(@.name == "STATIC_SERVER_VAR_PRIVACY_CLOUDFLARE")]
+      - isNull:
+          path: spec.template.spec.containers[0].env[?(@.name == "STATIC_SERVER_VAR_PRIVACY_HETZNER_MAIL")]
+
+  - it: passes every value of the operator under its name
+    set:
+      operator.name: "Example Operator"
+      operator.street: "Example Street 1"
+      operator.postalCode: "12345"
+      operator.city: "Example City"
+      operator.email: "legal@example.test"
+      operator.country: "Example Country"
+      operator.phone: "+00 000 000000"
+      operator.representative: "Example Representative"
+      operator.register: "Example Register 1"
+      operator.vatId: "XX000000000"
+      operator.contentResponsible: "Example Person"
+      operator.dataProtection: "privacy@example.test"
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: STATIC_SERVER_VAR_OPERATOR_NAME
+            value: "Example Operator"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: STATIC_SERVER_VAR_OPERATOR_STREET
+            value: "Example Street 1"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: STATIC_SERVER_VAR_OPERATOR_POSTAL_CODE
+            value: "12345"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: STATIC_SERVER_VAR_OPERATOR_CITY
+            value: "Example City"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: STATIC_SERVER_VAR_OPERATOR_EMAIL
+            value: "legal@example.test"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: STATIC_SERVER_VAR_OPERATOR_COUNTRY
+            value: "Example Country"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: STATIC_SERVER_VAR_OPERATOR_PHONE
+            value: "+00 000 000000"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: STATIC_SERVER_VAR_OPERATOR_REPRESENTATIVE
+            value: "Example Representative"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: STATIC_SERVER_VAR_OPERATOR_REGISTER
+            value: "Example Register 1"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: STATIC_SERVER_VAR_OPERATOR_VAT_ID
+            value: "XX000000000"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: STATIC_SERVER_VAR_OPERATOR_CONTENT_RESPONSIBLE
+            value: "Example Person"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: STATIC_SERVER_VAR_OPERATOR_DATA_PROTECTION
+            value: "privacy@example.test"
+
+  - it: passes one single value of the operator and no other
+    set:
+      operator.vatId: XX000000000
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: STATIC_SERVER_VAR_OPERATOR_VAT_ID
+            value: "XX000000000"
+      - isNull:
+          path: spec.template.spec.containers[0].env[?(@.name == "STATIC_SERVER_VAR_OPERATOR_NAME")]
+
+  - it: turns on the hosting on own hardware
+    set:
+      privacySelfHosting: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: STATIC_SERVER_VAR_PRIVACY_SELF_HOSTING
+            value: "true"
+
+  - it: sets no hosting variable for false
+    set:
+      privacySelfHosting: false
+    asserts:
+      - isNull:
+          path: spec.template.spec.containers[0].env[?(@.name == "STATIC_SERVER_VAR_PRIVACY_SELF_HOSTING")]
+
+  - it: sets no hosting variable for the text "false"
+    set:
+      privacySelfHosting: "false"
+    asserts:
+      - isNull:
+          path: spec.template.spec.containers[0].env[?(@.name == "STATIC_SERVER_VAR_PRIVACY_SELF_HOSTING")]
+
+  - it: refuses the extra variable STATIC_SERVER_VAR_PRIVACY_SELF_HOSTING
+    set:
+      extraEnv:
+        - name: STATIC_SERVER_VAR_PRIVACY_SELF_HOSTING
+          value: x
+    asserts:
+      - failedTemplate:
+          errorPattern: "privacyHetznerMail, operator"
+
+  - it: refuses the extra variable STATIC_SERVER_VAR_OPERATOR_NAME
+    set:
+      extraEnv:
+        - name: STATIC_SERVER_VAR_OPERATOR_NAME
+          value: x
+    asserts:
+      - failedTemplate:
+          errorPattern: "privacyHetznerMail, operator"
+
+  - it: refuses the extra variable STATIC_SERVER_VAR_OPERATOR_OTHER
+    set:
+      extraEnv:
+        - name: STATIC_SERVER_VAR_OPERATOR_OTHER
+          value: x
+    asserts:
+      - failedTemplate:
+          errorPattern: "privacyHetznerMail, operator"
+
+  - it: turns on privacyHetznerHosting and no other block
+    set:
+      privacyHetznerHosting: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: STATIC_SERVER_VAR_PRIVACY_HETZNER_HOSTING
+            value: "true"
+      - isNull:
+          path: spec.template.spec.containers[0].env[?(@.name == "STATIC_SERVER_VAR_PRIVACY_SELF_HOSTING")]
+
+  - it: sets no variable for privacyHetznerHosting as the text "false"
+    set:
+      privacyHetznerHosting: "false"
+    asserts:
+      - isNull:
+          path: spec.template.spec.containers[0].env[?(@.name == "STATIC_SERVER_VAR_PRIVACY_HETZNER_HOSTING")]
+
+  - it: refuses the extra variable STATIC_SERVER_VAR_PRIVACY_HETZNER_HOSTING
+    set:
+      extraEnv:
+        - name: STATIC_SERVER_VAR_PRIVACY_HETZNER_HOSTING
+          value: x
+    asserts:
+      - failedTemplate:
+          errorPattern: "privacyHetznerMail, operator"
+
+  - it: turns on privacyCloudflare and no other block
+    set:
+      privacyCloudflare: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: STATIC_SERVER_VAR_PRIVACY_CLOUDFLARE
+            value: "true"
+      - isNull:
+          path: spec.template.spec.containers[0].env[?(@.name == "STATIC_SERVER_VAR_PRIVACY_SELF_HOSTING")]
+
+  - it: sets no variable for privacyCloudflare as the text "false"
+    set:
+      privacyCloudflare: "false"
+    asserts:
+      - isNull:
+          path: spec.template.spec.containers[0].env[?(@.name == "STATIC_SERVER_VAR_PRIVACY_CLOUDFLARE")]
+
+  - it: refuses the extra variable STATIC_SERVER_VAR_PRIVACY_CLOUDFLARE
+    set:
+      extraEnv:
+        - name: STATIC_SERVER_VAR_PRIVACY_CLOUDFLARE
+          value: x
+    asserts:
+      - failedTemplate:
+          errorPattern: "privacyHetznerMail, operator"
+
+  - it: turns on privacyHetznerMail and no other block
+    set:
+      privacyHetznerMail: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: STATIC_SERVER_VAR_PRIVACY_HETZNER_MAIL
+            value: "true"
+      - isNull:
+          path: spec.template.spec.containers[0].env[?(@.name == "STATIC_SERVER_VAR_PRIVACY_SELF_HOSTING")]
+
+  - it: sets no variable for privacyHetznerMail as the text "false"
+    set:
+      privacyHetznerMail: "false"
+    asserts:
+      - isNull:
+          path: spec.template.spec.containers[0].env[?(@.name == "STATIC_SERVER_VAR_PRIVACY_HETZNER_MAIL")]
+
+  - it: refuses the extra variable STATIC_SERVER_VAR_PRIVACY_HETZNER_MAIL
+    set:
+      extraEnv:
+        - name: STATIC_SERVER_VAR_PRIVACY_HETZNER_MAIL
+          value: x
+    asserts:
+      - failedTemplate:
+          errorPattern: "privacyHetznerMail, operator"
+
   - it: links no documentation by default
     asserts:
       - isNull:

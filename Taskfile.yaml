@@ -193,7 +193,7 @@ tasks:
       - task: image
 
   check:image-run:
-    desc: Starts the built image of the site read-only as user 65532, with and without the links of the imprint and the privacy policy, fetches both languages, checks the footer links and the security headers, then loads the site in Chromium under its policy. Uses a free port
+    desc: Starts the built image of the site read-only as user 65532, with the links of the imprint and the privacy policy, a made-up operator and the privacy settings, and then without them. Fetches both languages and the legal pages, checks them, the footer links and the security headers, then loads the site in Chromium under its policy each time. Uses a free port
     deps: [image:site, install:web-browsers]
     cmds:
       - python scripts/image_run.py --engine {{.ENGINE}}

@@ -7,7 +7,9 @@
 // It opens both languages, draws a code, adds a logo, exports PNG and SVG and copies the share link
 // under the policy, makes a batch from a CSV file as a ZIP and as a PDF sheet (the module worker
 // and the download of a blob must pass the policy), switches the language and the theme with the controls of the page, and opens
-// the page of an unknown address.
+// the page of an unknown address. It opens the imprint and the privacy page in both languages, both color
+// modes and at three widths, goes from a legal page to the start page with the header link and
+// switches the language on a legal page. OPERATOR_NAME is the operator the image got, empty for none.
 //
 // Usage: node scripts/image-csp.ts <site url>
 import { chromium } from '@playwright/test'
@@ -78,8 +80,6 @@ try {
     const link = page.getByRole('navigation', { name: 'Legal' }).getByRole('link', { name })
     if ((await link.getAttribute('href')) !== href)
       problems.push(`the ${name} link does not point to ${href}`)
-    if ((await link.getAttribute('rel')) !== 'noopener noreferrer')
-      problems.push(`the ${name} link has no rel`)
   }
 
   // The address of the documentation is a setting too. The link sits next to the one to the source.
@@ -93,6 +93,54 @@ try {
   } else if ((await docsLink.count()) !== 0) {
     problems.push('the footer links the documentation, which was not set')
   }
+
+  // The legal pages under the policy, with the operator of the running image or without one.
+  const operator = process.env.OPERATOR_NAME
+  for (const [locale, name, missing] of [
+    ['de-DE', 'imprint', 'Für diese Installation sind keine Angaben zum Betreiber hinterlegt.'],
+    ['de-DE', 'privacy', 'Für diese Installation sind keine Angaben zum Betreiber hinterlegt.'],
+    ['en-US', 'imprint', 'This installation has no operator details set.'],
+    ['en-US', 'privacy', 'This installation has no operator details set.'],
+  ]) {
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme })
+      for (const width of [360, 768, 1280]) {
+        const where = `/${locale}/${name}/ ${colorScheme} at ${width} pixels`
+        await page.setViewportSize({ width, height: 800 })
+        const response = await page.goto(at(`/${locale}/${name}/`), { waitUntil: 'networkidle' })
+        if (response?.status() !== 200) problems.push(`${where} answered ${response?.status()}`)
+        await page.getByRole('heading', { level: 1 }).waitFor({ timeout: 10_000 })
+        const shown = page
+          .getByRole('main')
+          .getByText(operator || missing)
+          .first()
+        await shown.waitFor({ timeout: 10_000 })
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        )
+        if (overflow > 0) problems.push(`${where} scrolls sideways by ${overflow} pixels`)
+      }
+    }
+  }
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.setViewportSize({ width: 1280, height: 800 })
+
+  // From a legal page the header leads to the start page without a new load, and a code is drawn.
+  await page.goto(at('/en-US/privacy/'), { waitUntil: 'networkidle' })
+  await page
+    .getByRole('banner')
+    .getByRole('link', { name: /start page/ })
+    .click()
+  await page.getByRole('textbox', { name: 'Text' }).fill('https://example.org')
+  await page.getByRole('img', { name: 'The drawn code' }).waitFor({ timeout: 10_000 })
+
+  // The language switch keeps the legal page.
+  await page.goto(at('/en-US/imprint/'), { waitUntil: 'networkidle' })
+  await page.getByRole('button', { name: 'Language: English' }).click()
+  await page.getByRole('menuitemradio', { name: 'Deutsch' }).click()
+  await page.waitForURL((url) => url.pathname.replace(/\/$/, '') === `${base}/de-DE/imprint`)
+  await page.getByRole('heading', { level: 1, name: 'Impressum' }).waitFor({ timeout: 10_000 })
+  await page.goto(at('/en-US/'), { waitUntil: 'networkidle' })
 
   // The main path under the policy: draw a code, add a logo, export, copy the link.
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin })

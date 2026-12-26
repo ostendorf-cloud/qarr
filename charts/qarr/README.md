@@ -77,7 +77,7 @@ helm upgrade --install qarr oci://ghcr.io/ostendorf-cloud/charts/qarr \
 | image.repository | string | `"ghcr.io/ostendorf-cloud/qarr-site"` | Repository of the image of the site. |
 | image.tag | string | `""` | Tag of the image. Empty means the version of the chart (`appVersion`). |
 | imagePullSecrets | list | `[]` | Secrets that give access to the registry of the images, as a list of `name` entries. |
-| imprintUrl | string | `""` | Address of the imprint, hosted by you. The footer links it. Empty means no link. |
+| imprintUrl | string | `""` | Address of the imprint. The footer links it. It can be the page of the site, for example `https://qarr.example.com/imprint/`. Empty means no link. |
 | ingressAnnotations | object | `{}` | Annotations of the Ingress. |
 | ingressClassName | string | `""` | Class of the Ingress. |
 | ingressEnabled | bool | `false` | Creates an Ingress for the host. |
@@ -90,10 +90,26 @@ helm upgrade --install qarr oci://ghcr.io/ostendorf-cloud/charts/qarr \
 | networkPolicyIngressFrom | list | `[]` | Sources that may reach the HTTP port, as `from` entries of a NetworkPolicy. Empty means every source. |
 | networkPolicyMetricsFrom | list | `[]` | Sources that may reach the metrics port, as `from` entries of a NetworkPolicy. Empty means none. |
 | nodeSelector | object | `{}` | Node selector of the pod. |
+| operator.city | string | `""` | City of the operator. One of the five values the pages need. |
+| operator.contentResponsible | string | `""` | Who is responsible for the content. |
+| operator.country | string | `""` | Country of the operator. The German text shows none. |
+| operator.dataProtection | string | `""` | Contact for data protection. |
+| operator.email | string | `""` | Email address of the operator. One of the five values the pages need. |
+| operator.name | string | `""` | Name of the operator that the imprint and the privacy page of the site show. ASCII only and at most 200 characters, like every value of `operator`. Operator data alone adds no link to the footer. One of the five values the pages need. |
+| operator.phone | string | `""` | Phone number of the operator. |
+| operator.postalCode | string | `""` | Postal code of the operator. Quote it. One of the five values the pages need. |
+| operator.register | string | `""` | Entry in a register. |
+| operator.representative | string | `""` | Who represents the operator. |
+| operator.street | string | `""` | Street and house number of the operator. One of the five values the pages need. |
+| operator.vatId | string | `""` | VAT identification number. |
 | podAnnotations | object | `{}` | Annotations of the pod. |
 | podLabels | object | `{}` | Labels of the pod. |
 | preStopSleepSeconds | int | `5` | Seconds the pod waits before it stops, so the Service stops sending requests to it first. |
-| privacyUrl | string | `""` | Address of the privacy policy, hosted by you. The footer links it. Empty means no link. |
+| privacyCloudflare | bool | `false` | Adds the block on Cloudflare to the privacy page. Turn it on when Cloudflare proxies the requests and connects to your server with TLS. |
+| privacyHetznerHosting | bool | `false` | Shows on the privacy page that the site runs on a server you rent from Hetzner Online GmbH in Germany or Finland. It wins over `privacySelfHosting`: set only one of the two. |
+| privacyHetznerMail | bool | `false` | Adds to the privacy page that your mail server runs on a server you rent from Hetzner. |
+| privacySelfHosting | bool | `false` | Shows on the privacy page of the site that it runs on your own hardware in Germany. |
+| privacyUrl | string | `""` | Address of the privacy policy. The footer links it. It can be the page of the site, for example `https://qarr.example.com/privacy/`. Empty means no link. |
 | replicaCount | int | `1` | Number of pods of the site. |
 | resources | object | `{}` | Resources of the container. |
 | serviceAccount.annotations | object | `{}` | Annotations of the ServiceAccount. |

@@ -27,10 +27,20 @@
     "legalLabel": "Legal",
     "imprint": "Imprint",
     "privacy": "Privacy",
-    "newTab": "(opens in a new tab)",
     "copyright": "© 2026 Simon Ostendorf. Source available under the Apache License 2.0.",
     "docs": "Documentation",
     "repository": "Source code"
+  },
+  "imprint": {
+    "title": "Imprint",
+    "description": "Imprint of qarr: who operates this website."
+  },
+  "privacy": {
+    "title": "Privacy policy",
+    "description": "Privacy policy of qarr: which data the website, the QR code generator and the API process."
+  },
+  "legal": {
+    "missing": "This installation has no operator details set."
   },
   "error": {
     "title": "This page does not exist",

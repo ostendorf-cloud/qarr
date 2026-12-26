@@ -29,9 +29,22 @@ export default defineNuxtConfig({
     // static-server compresses nothing when a request arrives, so the build writes .gz and .br files.
     compressPublicAssets: true,
     prerender: {
-      // The root page that leads to a language, the pages of the languages, the two files for
-      // search engines and the page for an unknown address.
-      routes: ['/index.html', '/de-DE/', '/en-US/', '/robots.txt', '/sitemap.xml', '/404.html'],
+      // The pages that lead to a language, the pages of the languages, the two files for search
+      // engines and the page for an unknown address.
+      routes: [
+        '/index.html',
+        '/imprint/index.html',
+        '/privacy/index.html',
+        '/de-DE/',
+        '/en-US/',
+        '/de-DE/imprint/',
+        '/en-US/imprint/',
+        '/de-DE/privacy/',
+        '/en-US/privacy/',
+        '/robots.txt',
+        '/sitemap.xml',
+        '/404.html',
+      ],
       failOnError: true,
     },
   },
@@ -51,7 +64,7 @@ export default defineNuxtConfig({
       { code: 'de-DE', language: languageTags['de-DE'], name: 'Deutsch', file: 'de-DE.json' },
       { code: 'en-US', language: languageTags['en-US'], name: 'English', file: 'en-US.json' },
     ],
-    // The path decides the language. The root page (public/choose-language.js) reads the stored
+    // The path decides the language. The root page (server/routes/index.html.ts) reads the stored
     // choice and the language of the browser. No cookie is written.
     detectBrowserLanguage: false,
   },
