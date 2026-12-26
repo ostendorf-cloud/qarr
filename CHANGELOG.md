@@ -1,5 +1,11 @@
 # Changelog
 
+## [v0.2.1](https://github.com/ostendorf-cloud/qarr/compare/v0.2.0...v0.2.1) (2026-12-26)
+
+### Bug Fixes
+
+- **site:** drop the hosting company name from the privacy page ([#18](https://github.com/ostendorf-cloud/qarr/pull/18))
+
 ## [v0.2.0](https://github.com/ostendorf-cloud/qarr/compare/v0.1.0...v0.2.0) (2026-12-26)
 
 ### Features
