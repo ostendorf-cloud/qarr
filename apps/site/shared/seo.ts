@@ -1,6 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 
-import { defaultLocale, languageTags, locales, pageUrl, type LocaleCode, type Settings } from './settings'
+import {
+  defaultLocale,
+  languageTags,
+  locales,
+  pagePaths,
+  pageUrl,
+  type LocaleCode,
+  type PagePath,
+  type Settings,
+} from './settings'
 
 // The head of a page and the two files for search engines. Pure functions, so tests can read them.
 
@@ -9,6 +18,8 @@ export interface HeadInput {
   locale: string
   title: string
   description: string
+  /** The page below the locale. Without it, the start page. */
+  path?: PagePath
   /** The absolute address of the picture for link previews, with its size. */
   image?: { url: string; width: number; height: number; alt: string }
 }
@@ -19,8 +30,8 @@ const ogLocale = (locale: string) => languageTags[locale as LocaleCode].replace(
 type LinkTag = { rel: 'canonical'; href: string } | { rel: 'alternate'; hreflang: string; href: string }
 
 export function buildHead(input: HeadInput) {
-  const { settings, locale, title, description, image } = input
-  const canonical = pageUrl(settings, locale)
+  const { settings, locale, title, description, image, path = '' } = input
+  const canonical = pageUrl(settings, locale, path)
   const meta = [
     { name: 'description', content: description },
     { property: 'og:type', content: 'website' },
@@ -50,11 +61,12 @@ export function buildHead(input: HeadInput) {
     ...locales.map((other) => ({
       rel: 'alternate' as const,
       hreflang: languageTags[other],
-      href: pageUrl(settings, other),
+      href: pageUrl(settings, other, path),
     })),
-    { rel: 'alternate', hreflang: 'x-default', href: pageUrl(settings, defaultLocale) },
+    { rel: 'alternate', hreflang: 'x-default', href: pageUrl(settings, defaultLocale, path) },
   ]
-  const script = [{ type: 'application/ld+json' as const, innerHTML: structuredData(input) }]
+  // A legal page presents no application, so only the start page has structured data.
+  const script = path ? [] : [{ type: 'application/ld+json' as const, innerHTML: structuredData(input) }]
   return { htmlAttrs: { lang: languageTags[locale as LocaleCode] }, title, meta, link, script }
 }
 
@@ -104,15 +116,19 @@ export function robotsTxt(settings: Settings): string {
 }
 
 export function sitemapXml(settings: Settings): string {
-  const alternates = [
-    ...locales.map(
-      (other) =>
-        `    <xhtml:link rel="alternate" hreflang="${languageTags[other]}" href="${pageUrl(settings, other)}"/>`,
-    ),
-    `    <xhtml:link rel="alternate" hreflang="x-default" href="${pageUrl(settings, defaultLocale)}"/>`,
-  ].join('\n')
-  const entries = locales
-    .map((locale) => `  <url>\n    <loc>${pageUrl(settings, locale)}</loc>\n${alternates}\n  </url>`)
+  const entries = pagePaths
+    .flatMap((path) => {
+      const alternates = [
+        ...locales.map(
+          (other) =>
+            `    <xhtml:link rel="alternate" hreflang="${languageTags[other]}" href="${pageUrl(settings, other, path)}"/>`,
+        ),
+        `    <xhtml:link rel="alternate" hreflang="x-default" href="${pageUrl(settings, defaultLocale, path)}"/>`,
+      ].join('\n')
+      return locales.map(
+        (locale) => `  <url>\n    <loc>${pageUrl(settings, locale, path)}</loc>\n${alternates}\n  </url>`,
+      )
+    })
     .join('\n')
   return (
     '<?xml version="1.0" encoding="UTF-8"?>\n' +

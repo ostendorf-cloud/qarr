@@ -6,6 +6,22 @@ variables:
   privacy_url: {type: url}
   # The documentation site. Empty means no link.
   docs_url: {type: url}
+  # The text of the privacy page follows the deployment. Any non-empty value turns a setting on.
+  privacy_self_hosting: {type: text}
+  # The operator of the imprint and of the privacy page. The pages show their text when name,
+  # street, postal code, city and email are set.
+  operator_name: {type: text}
+  operator_street: {type: text}
+  operator_postal_code: {type: text}
+  operator_city: {type: text}
+  operator_email: {type: text}
+  operator_country: {type: text}
+  operator_phone: {type: text}
+  operator_representative: {type: text}
+  operator_register: {type: text}
+  operator_vat_id: {type: text}
+  operator_content_responsible: {type: text}
+  operator_data_protection: {type: text}
 
 csp:
   # The pages of the build hold a few style attributes.

@@ -31,6 +31,17 @@
     "docs": "Documentation",
     "repository": "Source code"
   },
+  "imprint": {
+    "title": "Imprint",
+    "description": "Imprint of qarr: who operates this website."
+  },
+  "privacy": {
+    "title": "Privacy policy",
+    "description": "Privacy policy of qarr: which data the website, the QR code generator and the API process."
+  },
+  "legal": {
+    "missing": "This installation has no operator details set."
+  },
   "error": {
     "title": "This page does not exist",
     "text": "The address is wrong or the page has moved.",

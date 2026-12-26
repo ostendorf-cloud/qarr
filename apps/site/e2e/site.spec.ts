@@ -398,6 +398,51 @@ for (const colorScheme of ['light', 'dark'] as const) {
   })
 }
 
+const legalPages = [
+  { path: 'imprint', 'de-DE': 'Impressum', 'en-US': 'Imprint' },
+  { path: 'privacy', 'de-DE': 'Datenschutzerklärung', 'en-US': 'Privacy policy' },
+] as const
+
+// This build has no file server, so the operator values of these pages are their placeholders.
+for (const legal of legalPages) {
+  for (const locale of ['de-DE', 'en-US'] as const) {
+    test.describe(`${locale} ${legal.path}`, () => {
+      test.use({ locale })
+
+      test('is reached from the address without a language, with one h1 and its head', async ({ page }) => {
+        await page.goto(`/${legal.path}/`)
+        await expect(page).toHaveURL(new RegExp(`/${locale}/${legal.path}/?$`))
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText(legal[locale])
+        await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
+        await expect(page).toHaveTitle(`${legal[locale]} | qarr`)
+        await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+          'href',
+          `https://qarr.de/${locale}/${legal.path}/`,
+        )
+      })
+
+      for (const colorScheme of ['light', 'dark'] as const) {
+        test(`has no accessibility finding and no sideways scrolling, ${colorScheme}`, async ({ page }) => {
+          await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+          for (const width of [360, 768, 1280]) {
+            await page.setViewportSize({ width, height: 800 })
+            await page.goto(`/${locale}/${legal.path}/`)
+            await page.waitForLoadState('networkidle')
+            const overflow = await page.evaluate(
+              () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+            )
+            expect(overflow, `${width} pixels`).toBeLessThanOrEqual(0)
+            const result = await new AxeBuilder({ page })
+              .withTags(['wcag2a', 'wcag2aa', 'wcag22aa'])
+              .analyze()
+            expect(result.violations, `${width} pixels`).toEqual([])
+          }
+        })
+      }
+    })
+  }
+}
+
 test('the root address sends the visitor to a language', async ({ page }) => {
   await page.goto('/')
   await expect(page).toHaveURL(/\/(de-DE|en-US)\/$/)

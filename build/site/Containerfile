@@ -12,7 +12,7 @@ COPY apps/site/package.json apps/site/package.json
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile --filter @qarr/site...
 
 COPY apps/site ./apps/site
-# The site is built once. The origin, the base path and the legal links are placeholders of
+# The site is built once. The origin, the base path and the links are placeholders of
 # static-server, which writes the real values into the files when the container starts
 # (STATIC_SERVER_PUBLIC_URL and the variables of build/site/static-server.yaml).
 ENV QARR_SITE_URL=https://__ss_origin__.invalid/__ss_base__ \
@@ -43,7 +43,9 @@ COPY build/site/static-server.yaml /static-server.yaml
 # Set STATIC_SERVER_PUBLIC_URL when you start the container. Without it the site answers on
 # http://localhost:3000. Set STATIC_SERVER_VAR_IMPRINT_URL and STATIC_SERVER_VAR_PRIVACY_URL to
 # link the imprint and the privacy policy in the footer, and STATIC_SERVER_VAR_DOCS_URL to link the
-# documentation. A variable that is empty removes its link.
+# documentation. A variable that is empty removes its link. The pages /imprint/ and /privacy/ of the
+# site show their text when the five STATIC_SERVER_VAR_OPERATOR_* values NAME, STREET, POSTAL_CODE,
+# CITY and EMAIL are set.
 
 # Fail the build when the manifest or a file is wrong, or when the site ships a source map.
 RUN ["/static-server", "check", "--deny-source-maps"]

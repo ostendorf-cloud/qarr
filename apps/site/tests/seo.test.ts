@@ -43,6 +43,24 @@ describe('buildHead', () => {
   })
 })
 
+describe('buildHead of a legal page', () => {
+  const head = buildHead({ ...input, path: 'imprint' })
+
+  it('names the page in the canonical, the alternate and the Open Graph address', () => {
+    expect(head.link).toEqual([
+      { rel: 'canonical', href: 'https://qarr.de/de-DE/imprint/' },
+      { rel: 'alternate', hreflang: 'de-DE', href: 'https://qarr.de/de-DE/imprint/' },
+      { rel: 'alternate', hreflang: 'en-US', href: 'https://qarr.de/en-US/imprint/' },
+      { rel: 'alternate', hreflang: 'x-default', href: 'https://qarr.de/de-DE/imprint/' },
+    ])
+    expect(head.meta).toContainEqual({ property: 'og:url', content: 'https://qarr.de/de-DE/imprint/' })
+  })
+
+  it('has no structured data', () => {
+    expect(head.script).toEqual([])
+  })
+})
+
 describe('structured data', () => {
   it('is one data block with the site and the web application, with absolute addresses', () => {
     const { script } = buildHead(input)
@@ -93,7 +111,10 @@ describe('robotsTxt and sitemapXml', () => {
 
   it('lists each page once with the alternates', () => {
     const xml = sitemapXml(settings)
-    expect(xml.split('<url>')).toHaveLength(3)
+    expect(xml.split('<url>')).toHaveLength(7)
+    expect(xml).toContain('<loc>https://qarr.de/de-DE/imprint/</loc>')
+    expect(xml).toContain('<loc>https://qarr.de/en-US/privacy/</loc>')
+    expect(xml).toContain('hreflang="x-default" href="https://qarr.de/de-DE/privacy/"')
     expect(xml).toContain('<loc>https://qarr.de/de-DE/</loc>')
     expect(xml).toContain('<loc>https://qarr.de/en-US/</loc>')
     expect(xml).toContain('hreflang="x-default" href="https://qarr.de/de-DE/"')
