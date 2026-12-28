@@ -22,9 +22,10 @@ SITE = image_run.KINDS["site"]
 DOCS_KIND = image_run.KINDS["docs"]
 
 
-def page(*links: str) -> str:
+def page(*links: str, header: tuple[str, ...] = ()) -> str:
+    top = "".join(f'<a href="{link}">x</a>' for link in ("/de-DE/", *header))
     items = "".join(f'<a href="{link}">x</a>' for link in links)
-    return f'<html><body><a href="/de-DE/">top</a><footer>{items}</footer></body></html>'
+    return f"<html><body><header>{top}</header><footer>{items}</footer></body></html>"
 
 
 class DocsPagesTest(unittest.TestCase):
@@ -32,8 +33,8 @@ class DocsPagesTest(unittest.TestCase):
         self.assertEqual(
             DOCS_KIND.pages,
             (
+                "/getting-started/what-is-qarr",
                 "/de-DE/getting-started/what-is-qarr",
-                "/en-US/getting-started/what-is-qarr",
             ),
         )
         self.assertEqual(SITE.pages, ("/de-DE/", "/en-US/"))
@@ -41,34 +42,44 @@ class DocsPagesTest(unittest.TestCase):
 
 class CheckPage(unittest.TestCase):
     def test_a_page_with_both_links_and_all_headers_has_no_problem(self) -> None:
-        html = page(image_run.IMPRINT, image_run.PRIVACY, image_run.DOCS)
+        html = page(image_run.IMPRINT, image_run.PRIVACY, image_run.DOCS, header=(image_run.DOCS,))
         self.assertEqual(image_run.check_page("/de-DE/", 200, HEADERS, html, LINKED), [])
 
     def test_a_missing_link_is_named(self) -> None:
-        html = page(image_run.IMPRINT, image_run.DOCS)
+        html = page(image_run.IMPRINT, image_run.DOCS, header=(image_run.DOCS,))
         problems = image_run.check_page("/de-DE/", 200, HEADERS, html, LINKED)
         self.assertEqual(problems, [f"/de-DE/: the footer does not link {image_run.PRIVACY}"])
 
     def test_a_missing_link_to_the_documentation_is_named(self) -> None:
-        html = page(image_run.IMPRINT, image_run.PRIVACY)
-        problems = image_run.check_page("/en-US/", 200, HEADERS, html, LINKED)
-        self.assertEqual(
-            problems, [f"/en-US/: the footer does not link the documentation {image_run.DOCS}"]
-        )
+        for element, html in (
+            ("footer", page(image_run.IMPRINT, image_run.PRIVACY, header=(image_run.DOCS,))),
+            ("header", page(image_run.IMPRINT, image_run.PRIVACY, image_run.DOCS)),
+        ):
+            with self.subTest(element):
+                self.assertEqual(
+                    image_run.check_page("/en-US/", 200, HEADERS, html, LINKED),
+                    [f"/en-US/: the {element} does not link the documentation {image_run.DOCS}"],
+                )
 
     def test_a_link_to_the_documentation_that_was_not_set_is_a_problem(self) -> None:
-        problems = image_run.check_page("/en-US/", 200, HEADERS, page(image_run.DOCS), BARE)
-        self.assertEqual(
-            problems, ["/en-US/: the footer links the documentation, which was not set"]
-        )
+        for element, html in (
+            ("footer", page(image_run.DOCS)),
+            ("header", page(header=(image_run.DOCS,))),
+        ):
+            with self.subTest(element):
+                self.assertEqual(
+                    image_run.check_page("/en-US/", 200, HEADERS, html, BARE),
+                    [f"/en-US/: the {element} links the documentation, which was not set"],
+                )
 
     def test_the_docs_image_has_no_link_to_the_documentation(self) -> None:
         html = page(image_run.IMPRINT, image_run.PRIVACY)
         self.assertEqual(image_run.check_page("/de-DE/", 200, HEADERS, html, LINKED, DOCS_KIND), [])
 
     def test_a_link_in_the_header_is_no_footer_link(self) -> None:
-        self.assertEqual(image_run.footer_links(page()), [])
-        self.assertEqual(image_run.footer_links("<p>no footer</p>"), [])
+        self.assertEqual(image_run.links_in("footer", page()), [])
+        self.assertEqual(image_run.links_in("footer", "<p>no footer</p>"), [])
+        self.assertEqual(image_run.links_in("header", "<head></head><p>no header</p>"), [])
 
     def test_a_missing_header_and_a_bad_status_are_named(self) -> None:
         headers = {key: value for key, value in HEADERS.items() if key != "Referrer-Policy"}
@@ -99,20 +110,31 @@ class CheckPage(unittest.TestCase):
         self.assertTrue(any("was not set" in line for line in problems))
 
 
+def redirect(target: str) -> str:
+    return f'<html><head><meta http-equiv="refresh" content="0; url={target}"></head></html>'
+
+
 class CheckRoot(unittest.TestCase):
-    ROOT = '<a href="/de-DE/">Deutsch</a><a href="/en-US/">English</a>'
+    ENGLISH = "/getting-started/what-is-qarr"
+    GERMAN = "/de-DE/getting-started/what-is-qarr"
 
-    def test_a_root_page_that_links_both_languages_has_no_problem(self) -> None:
-        self.assertEqual(image_run.check_root(200, HEADERS, self.ROOT), [])
+    def test_the_start_of_each_language_leads_to_its_first_page(self) -> None:
+        self.assertEqual(image_run.check_root("/", 200, HEADERS, redirect(self.ENGLISH)), [])
+        self.assertEqual(image_run.check_root("/de-DE/", 200, HEADERS, redirect(self.GERMAN)), [])
 
-    def test_a_missing_language_link_and_a_bad_status_are_named(self) -> None:
-        problems = image_run.check_root(404, HEADERS, '<a href="/de-DE/">Deutsch</a>')
-        self.assertIn("/: answered 404", problems)
-        self.assertIn("/: the page does not link /en-US/", problems)
+    def test_a_wrong_or_missing_target_and_a_bad_status_are_named(self) -> None:
+        self.assertEqual(
+            image_run.check_root("/de-DE/", 200, HEADERS, redirect(self.ENGLISH)),
+            [f"/de-DE/: the page does not lead to {self.GERMAN}"],
+        )
+        self.assertEqual(
+            image_run.check_root("/", 404, HEADERS, "<html></html>"),
+            ["/: answered 404", f"/: the page does not lead to {self.ENGLISH}"],
+        )
 
     def test_a_missing_header_and_a_placeholder_are_named(self) -> None:
         headers = {key: value for key, value in HEADERS.items() if key != "X-Content-Type-Options"}
-        problems = image_run.check_root(200, headers, self.ROOT + "__ss_base__")
+        problems = image_run.check_root("/", 200, headers, redirect(self.ENGLISH) + "__ss_base__")
         self.assertIn("/: the header x-content-type-options is missing", problems)
         self.assertIn("/: a placeholder of the build is left in the page", problems)
 

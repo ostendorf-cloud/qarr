@@ -1,9 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script setup lang="ts">
 // The product has its own landing page, so the root of the documentation leads straight to the
-// first page of Getting started, in the language of the route. The root address has a page of its
-// own (server/routes/index.html.ts). This page replaces the landing page of the duxt layer (Nuxt's
-// layer override). In the static export the redirect becomes a prerendered page with a meta
+// first page of Getting started, in the language of the route: / to the English page and /de-DE/ to the
+// German one. This page replaces the landing page of the duxt layer (Nuxt's layer override). In the static export the redirect becomes a prerendered page with a meta
 // refresh and a link, which needs no script.
 const localeLink = useDuxtLink()
 

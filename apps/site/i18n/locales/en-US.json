@@ -20,7 +20,12 @@
   },
   "nav": {
     "label": "Main",
-    "home": "qarr, to the start page"
+    "home": "qarr, to the start page",
+    "docs": "Documentation"
+  },
+  "appVersion": {
+    "release": "Release notes for version {version}",
+    "dev": "Development build"
   },
   "footer": {
     "label": "Project",

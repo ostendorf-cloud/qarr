@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
-// Loads the documentation site from a running docs image in Chromium, in both languages, searches
-// it, checks the icon link, and fails on a Content-Security-Policy violation, on a page error, on a
+// Loads the documentation site from a running docs image in Chromium, in both languages, switches
+// the language in both directions, expects no cookie, searches the site, checks the icon link, and fails on a Content-Security-Policy violation, on a page error, on a
 // failed request or on a request to another origin. The site must work with no call outside its own
 // origin.
 //
@@ -44,27 +44,37 @@ try {
     }
   })
 
-  // The root of each language leads to the first page of Getting started. The root address leads
-  // to a language first: Chromium asks for English, so it ends on the English page.
+  // A load state does not change when the page switches without a load, so the open requests count.
+  const open = new Set<unknown>()
+  page.on('request', (request) => open.add(request))
+  page.on('requestfinished', (request) => open.delete(request))
+  page.on('requestfailed', (request) => open.delete(request))
+  const settled = async () => {
+    const end = Date.now() + 10_000
+    for (let quiet = 0; quiet < 5; quiet = open.size === 0 ? quiet + 1 : 0) {
+      if (Date.now() > end) throw new Error('the page still loads after 10 seconds')
+      await page.waitForTimeout(100)
+    }
+  }
+
+  // The root of each language leads to the first page of Getting started.
   const roots: Record<string, string> = {
-    '/': '/en-US/getting-started/what-is-qarr',
-    '/en-US': '/en-US/getting-started/what-is-qarr',
+    '/': '/getting-started/what-is-qarr',
     '/de-DE': '/de-DE/getting-started/what-is-qarr',
   }
   for (const path of [
     '/',
-    '/en-US',
     '/de-DE',
-    '/en-US/guides/guided-kinds',
+    '/guides/guided-kinds',
     '/de-DE/reference/codes-endpoint',
-    '/en-US/api/codes/createcode',
+    '/api/codes/createcode',
   ]) {
     const response = await page.goto(at(path), { waitUntil: 'networkidle' })
     if (response?.status() !== 200) problems.push(`${path} answered ${response?.status()}`)
     const header = response?.headers()['content-security-policy'] ?? ''
     const target = roots[path]
-    // A page has hashes for its inline scripts. The redirect pages and the root page have no
-    // inline script at all.
+    // A page has hashes for its inline scripts. The redirect pages have no inline script
+    // at all.
     const wanted = target
       ? "script-src 'self' 'wasm-unsafe-eval'"
       : "script-src 'self' 'wasm-unsafe-eval' 'sha256-"
@@ -72,13 +82,43 @@ try {
     if (target) {
       // static-server 0.2.0 sends a page without a trailing slash to the folder address.
       await page.waitForURL(`**${base}${target}{,/}`, { timeout: 10_000 })
-      await page.waitForLoadState('networkidle')
+      await settled()
     }
   }
 
+  // The menu in the header changes the language, and the page stays the same. The sidebar has to
+  // follow: it holds the sections of the new language and none of the old one.
+  const sidebar = page.locator('[data-duxt-sidebar-column]')
+  const languages = {
+    en: { prefix: '', name: 'English', menu: 'Change language', section: 'Getting started' },
+    de: { prefix: '/de-DE', name: 'Deutsch', menu: 'Sprache wechseln', section: 'Erste Schritte' },
+  }
+  for (const path of ['/getting-started/what-is-qarr', '/api/codes/createcode']) {
+    for (const [from, to] of [
+      [languages.en, languages.de],
+      [languages.de, languages.en],
+    ] as const) {
+      await page.goto(at(from.prefix + path), { waitUntil: 'networkidle' })
+      await page
+        .getByRole('banner')
+        .getByRole('button', { name: from.menu })
+        .click()
+      await page.getByRole('menuitem', { name: to.name }).click()
+      await page.waitForURL(`**${base}${to.prefix}${path}{,/}`, { timeout: 10_000 })
+      await sidebar.getByText(to.section, { exact: true }).first().waitFor({ timeout: 10_000 })
+      await sidebar
+        .getByText(from.section, { exact: true })
+        .first()
+        .waitFor({ state: 'detached', timeout: 10_000 })
+      await settled()
+    }
+  }
+  const cookies = await page.context().cookies()
+  if (cookies.length > 0) problems.push(`the site set a cookie: ${cookies.map((c) => c.name).join(', ')}`)
+
   // The links to the imprint and the privacy policy come from the settings of the running image.
   // The file server writes them into the HTML, and the footer shows them without a script.
-  await page.goto(at('/en-US/guides/guided-kinds'), { waitUntil: 'networkidle' })
+  await page.goto(at('/guides/guided-kinds'), { waitUntil: 'networkidle' })
   for (const href of [process.env.IMPRINT_URL, process.env.PRIVACY_URL]) {
     if (!href) continue
     await page
@@ -111,7 +151,7 @@ try {
   }
 
   // The search runs SQLite as WebAssembly in the page. It has to find a page.
-  await page.goto(at('/en-US/guides/guided-kinds'), { waitUntil: 'networkidle' })
+  await page.goto(at('/guides/guided-kinds'), { waitUntil: 'networkidle' })
   await page.keyboard.press('Control+k')
   await page.keyboard.type('SEPA')
   await page

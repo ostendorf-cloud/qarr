@@ -113,9 +113,10 @@ tasks:
       - python scripts/check_commits.py subjects "{{.BASE}}" "{{.HEAD}}"
 
   check:docs-build:
-    desc: The documentation site builds as static files, in both languages, with the placeholders of its image
+    desc: The documentation site builds as static files, in both languages, with the placeholders of its image. The start of each language leads to its first page, and the footer shows the legal links and the version
     cmds:
       - task: build:docs
+      - pnpm --filter @qarr/docs exec node --test tests/footer.build.ts
 
   check:docs-i18n:
     desc: Both languages of the documentation have the same pages, the front matter is complete and a translation keeps the structure
@@ -124,7 +125,7 @@ tasks:
       - pnpm --filter @qarr/docs exec node scripts/check-i18n.ts
 
   check:docs-image-run:
-    desc: Starts the built image of the docs read-only as user 65532, with and without the links of the imprint and the privacy policy, fetches the root and both languages, checks the footer links and the security headers, then loads the pages and the search in Chromium under its policy. Uses a free port
+    desc: Starts the built image of the docs read-only as user 65532, with and without the links of the imprint and the privacy policy, fetches both languages, checks where the root of each language leads, the footer links and the security headers, then loads the pages, switches the language and searches in Chromium under its policy. Uses a free port
     deps: [image:docs, install:web-browsers]
     cmds:
       - python scripts/image_run.py --engine {{.ENGINE}} --kind docs
@@ -142,7 +143,7 @@ tasks:
       - pnpm --filter @qarr/docs exec eslint .
 
   check:docs-test:
-    desc: Tests of the checks of the documentation app, the legal settings, the sitemap alternates and the root page
+    desc: Tests of the checks of the documentation app, the legal settings, the sitemap alternates and the style of the drawer
     deps: [install:web]
     cmds:
       - pnpm --filter @qarr/docs exec node --test tests/*.test.ts
@@ -193,7 +194,7 @@ tasks:
       - task: image
 
   check:image-run:
-    desc: Starts the built image of the site read-only as user 65532, with the links of the imprint and the privacy policy, a made-up operator and the privacy settings, and then without them. Fetches both languages and the legal pages, checks them, the footer links and the security headers, then loads the site in Chromium under its policy each time. Uses a free port
+    desc: Starts the built image of the site read-only as user 65532, with the links of the imprint and the privacy policy, a made-up operator and the privacy settings, and then without them. Fetches both languages and the legal pages, checks them, the links of the header and the footer and the security headers, then loads the site in Chromium under its policy each time. Uses a free port
     deps: [image:site, install:web-browsers]
     cmds:
       - python scripts/image_run.py --engine {{.ENGINE}}
@@ -484,7 +485,7 @@ tasks:
       - "{{.COMPOSE}} --profile app down --volumes"
 
   up:
-    desc: Build the images and run the whole application through Compose, then open http://localhost:3300/de-DE/. The docs are on http://localhost:3302/de-DE/ and the API answers on http://localhost:3301/v1/codes
+    desc: Build the images and run the whole application through Compose, then open http://localhost:3300/de-DE/. The docs are on http://localhost:3302/ and the API answers on http://localhost:3301/v1/codes
     deps: [prepare:api-keys]
     cmds:
       - "{{.COMPOSE}} --profile app up --build --detach"

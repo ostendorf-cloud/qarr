@@ -12,8 +12,8 @@
 // folds a doubled base path into one.
 export const siteUrl = process.env.QARR_DOCS_SITE_URL || 'https://docs.qarr.de'
 
-// The languages of the site. The first is the default language, the one of the folder docs/. Both have a prefix in their
-// address, as on qarr.de. app.config.ts names the same two in duxt.locales.
+// The languages of the site. The first is the default language, the one of the folder docs/. Its pages
+// have no prefix, and the German ones are at /de-DE/. app.config.ts names the same two in duxt.locales.
 export const siteLocales = ['en-US', 'de-DE'] as const
 
 // The links to the imprint and the privacy policy. The image build sets placeholders. A build for

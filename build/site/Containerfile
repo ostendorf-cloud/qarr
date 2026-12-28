@@ -22,7 +22,9 @@ ENV QARR_SITE_URL=https://__ss_origin__.invalid/__ss_base__ \
     QARR_DOCS_URL=https://__ss_docs_url__.invalid \
     NUXT_APP_BASE_URL=/__ss_base__/
 # The result is in apps/site/.output/public.
-RUN pnpm --filter @qarr/site exec nuxt generate
+# The footer shows the version of the build.
+ARG VERSION=dev
+RUN VERSION="${VERSION}" pnpm --filter @qarr/site exec nuxt generate
 
 # The base image of the sibling project static-server, pinned by its digest.
 FROM ghcr.io/ostendorf-cloud/static-server:0.2.0@sha256:69f3a0e6c6db4a06445c52e0c62b2e328491bbfd7e4af2a6fedc4cf519808a26
@@ -43,7 +45,7 @@ COPY build/site/static-server.yaml /static-server.yaml
 # Set STATIC_SERVER_PUBLIC_URL when you start the container. Without it the site answers on
 # http://localhost:3000. Set STATIC_SERVER_VAR_IMPRINT_URL and STATIC_SERVER_VAR_PRIVACY_URL to
 # link the imprint and the privacy policy in the footer, and STATIC_SERVER_VAR_DOCS_URL to link the
-# documentation. A variable that is empty removes its link. The pages /imprint/ and /privacy/ of the
+# documentation in the header and the footer. A variable that is empty removes its link. The pages /imprint/ and /privacy/ of the
 # site show their text when the five STATIC_SERVER_VAR_OPERATOR_* values NAME, STREET, POSTAL_CODE,
 # CITY and EMAIL are set.
 

@@ -13,7 +13,10 @@ beforeEach(() => {
   settings = useRuntimeConfig().public as Record<string, unknown>
   original = { ...settings }
 })
-afterEach(() => Object.assign(settings, original))
+afterEach(() => {
+  Object.assign(settings, original)
+  process.env.APP_VERSION = 'dev'
+})
 
 async function footerLinks(): Promise<string[]> {
   const wrapper = await mountSuspended(SiteFooter)
@@ -45,10 +48,21 @@ describe('SiteFooter', () => {
     expect(links.some((link) => link.includes('privacy'))).toBe(false)
   })
 
-  it('has no navigation of legal pages without their addresses', async () => {
+  it('shows dev without a link in a build without a version, also without legal pages', async () => {
     settings.imprintUrl = ''
     settings.privacyUrl = ''
     const wrapper = await mountSuspended(SiteFooter)
-    expect(wrapper.find('nav[aria-label="Rechtliches"]').exists()).toBe(false)
+    const legal = wrapper.find('nav[aria-label="Rechtliches"]')
+    expect(legal.text()).toContain('dev')
+    expect(legal.text()).toContain('Entwicklungsversion')
+    expect(legal.find('a').exists()).toBe(false)
+  })
+
+  it('links the notes of a release', async () => {
+    process.env.APP_VERSION = '1.2.3'
+    const wrapper = await mountSuspended(SiteFooter)
+    const link = wrapper.find('a[href="https://github.com/ostendorf-cloud/qarr/releases/tag/v1.2.3"]')
+    expect(link.text()).toContain('v1.2.3')
+    expect(link.text()).toContain('Versionshinweise für Version 1.2.3')
   })
 })

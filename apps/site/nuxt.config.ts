@@ -11,6 +11,9 @@ export default defineNuxtConfig({
   devtools: { enabled: false },
   telemetry: false,
 
+  // The footer shows the version. Without one the build shows "dev".
+  vite: { define: { 'process.env.APP_VERSION': JSON.stringify(process.env.VERSION?.trim() || 'dev') } },
+
   // The shared UI library.
   extends: ['@ostendorf-cloud/ui'],
 

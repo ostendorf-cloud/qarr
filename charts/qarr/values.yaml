@@ -69,7 +69,7 @@ operator:
   # -- Contact for data protection.
   dataProtection: ""
 
-# -- Address of the documentation, which the footer of the site links. Empty means the site links the host of `docs` when `docs.enabled` and `docs.ingressHost` are set, and otherwise has no link. This value wins over the host of `docs`.
+# -- Address of the documentation, which the header and the footer of the site link. Empty means the site links the host of `docs` when `docs.enabled` and `docs.ingressHost` are set, and otherwise has no link. This value wins over the host of `docs`.
 docsUrl: ""
 
 # -- Host name of the site. The public address of the site is `https://` and this name, with `ingressPath`. Empty means the chart creates no Ingress and no HTTPRoute, and the image knows no public address.
