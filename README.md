@@ -52,7 +52,7 @@ The image reads these values when it starts. The same image runs on every host.
 | `STATIC_SERVER_PUBLIC_URL`      | The address the site is reached at. It becomes the canonical address |
 | `STATIC_SERVER_VAR_IMPRINT_URL` | The address of the imprint. The footer shows the link when it is set |
 | `STATIC_SERVER_VAR_PRIVACY_URL` | The address of the privacy policy, shown the same way                |
-| `STATIC_SERVER_VAR_DOCS_URL`    | The address of the documentation. The footer links it. Empty means no link |
+| `STATIC_SERVER_VAR_DOCS_URL`    | The address of the documentation. The header and the footer link it. Empty means no link |
 | `STATIC_SERVER_VAR_PRIVACY_SELF_HOSTING` | The privacy page says that the site runs on your own hardware in Germany |
 | `STATIC_SERVER_VAR_PRIVACY_HETZNER_HOSTING` | The privacy page says that it runs on a rented server in the European Union |
 | `STATIC_SERVER_VAR_PRIVACY_CLOUDFLARE` | The privacy page describes the proxy of Cloudflare |
