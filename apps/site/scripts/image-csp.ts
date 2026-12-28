@@ -106,6 +106,14 @@ try {
   } else if ((await docsLink.count()) !== 0) {
     problems.push('the footer links the documentation, which was not set')
   }
+  // The header links it too, next to the name.
+  const headerLink = page.getByRole('banner').getByRole('link', { name: 'Documentation' })
+  if (docs) {
+    if ((await headerLink.count()) !== 1 || (await headerLink.getAttribute('href')) !== docs)
+      problems.push(`the header does not link the documentation ${docs}`)
+  } else if ((await headerLink.count()) !== 0) {
+    problems.push('the header links the documentation, which was not set')
+  }
 
   // The legal pages under the policy, with the operator of the running image or without one.
   const operator = process.env.OPERATOR_NAME

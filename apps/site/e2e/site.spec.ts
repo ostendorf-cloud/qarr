@@ -287,8 +287,8 @@ for (const { locale, lang, text, png, copy, batch } of pages) {
       const themeButton = banner.getByRole('button', { name: /^(Darstellung|Theme)$/ })
       const items = page.getByRole('menuitemradio')
 
-      // The skip link and the name of the site come first.
-      for (let i = 0; i < 3; i++) await page.keyboard.press('Tab')
+      // The skip link, the name of the site and the link to the documentation come first.
+      for (let i = 0; i < 4; i++) await page.keyboard.press('Tab')
       await expect(languageButton).toBeFocused()
       await page.keyboard.press('Tab')
       await expect(themeButton).toBeFocused()

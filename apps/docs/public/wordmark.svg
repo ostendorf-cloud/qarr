@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 70 24" role="img" aria-label="qarr">
-  <g fill="#2563eb">
+  <g fill="oklch(0.52 0.2 262)">
     <path d="M2 2h8v8H2zM4 4v4h4V4z" fill-rule="evenodd" />
     <path d="M14 2h8v8h-8zM16 4v4h4V4z" fill-rule="evenodd" />
     <path d="M2 14h8v8H2zM4 16v4h4v-4z" fill-rule="evenodd" />

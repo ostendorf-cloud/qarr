@@ -25,7 +25,9 @@ ENV QARR_DOCS_SITE_URL=https://__ss_origin__.invalid/__ss_base__ \
 # The layer finds the root of the repository by a .git entry, and reads the pages and the contract
 # from there. The build reads no history, so an empty folder is enough.
 # The result is in apps/docs/.output/public.
-RUN mkdir .git && pnpm --filter @qarr/docs exec nuxt generate
+# The footer shows the version of the build.
+ARG VERSION=dev
+RUN mkdir .git && VERSION="${VERSION}" pnpm --filter @qarr/docs exec nuxt generate
 
 # The base image of the sibling project static-server, pinned by its digest.
 FROM ghcr.io/ostendorf-cloud/static-server:0.2.0@sha256:69f3a0e6c6db4a06445c52e0c62b2e328491bbfd7e4af2a6fedc4cf519808a26

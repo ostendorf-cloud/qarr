@@ -8,11 +8,9 @@
 // - Every address lists the alternate links of all its languages. The module knows only the
 //   languages that the content source pairs, so a page of the API reference has no link to its
 //   German version, while the head of the page has one.
-//
-// - Each sitemap lists only the addresses of its own language. The module also writes the other
-//   language and the pages of the layer without a prefix, and the build writes no page at the latter.
-//
-// Both languages have a prefix. An address without one is not a page of a language and is dropped.
+// - Each sitemap lists only the addresses of its own language. The module also writes the German
+//   addresses into the English file.
+// - The root of each language is left out, because it only leads on to the first page.
 import { readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
@@ -24,18 +22,19 @@ function plain(loc: string): string {
   return loc.replace(/(\/__ss_base__)+/g, '')
 }
 
-/**
- * Splits an address into the page and its language. Every language has a prefix, /de-DE/ and /en-US/.
- * An address without one has no language.
- */
-export function pageOf(loc: string, locales: string[]): { key: string; locale: string } | undefined {
+/** Splits an address into the page and its language. The default language has no prefix. */
+export function pageOf(
+  loc: string,
+  locales: string[],
+  defaultLocale: string,
+): { key: string; locale: string } {
   const address = plain(loc)
   const match = /^(https?:\/\/[^/]+)(\/[^/]+)?(\/.*)?$/.exec(address)
   const first = match?.[2]?.slice(1)
-  if (match && first && locales.includes(first)) {
+  if (match && first && locales.includes(first) && first !== defaultLocale) {
     return { key: `${match[1]}${match[3] ?? ''}`, locale: first }
   }
-  return undefined
+  return { key: address, locale: defaultLocale }
 }
 
 /** Writes the alternate links of every address of the sitemaps of the languages. Returns the new files. */
@@ -48,9 +47,8 @@ export function withAlternates(
   for (const text of files.values()) {
     for (const block of text.match(urlBlock) ?? []) {
       const loc = locOf.exec(block)?.[1]
-      const page = loc ? pageOf(loc, locales) : undefined
-      if (!loc || !page) continue
-      const { key, locale } = page
+      if (!loc) continue
+      const { key, locale } = pageOf(loc, locales, defaultLocale)
       const group = groups.get(key) ?? new Map<string, string>()
       group.set(locale, loc)
       groups.set(key, group)
@@ -63,10 +61,11 @@ export function withAlternates(
     const language = own !== undefined && locales.includes(own) ? own : undefined
     out.set(
       name,
-      text.replace(urlBlock, (block) => {
+      text.replace(/\s*<url>[\s\S]*?<\/url>/g, (block) => {
         const loc = locOf.exec(block)?.[1]
-        const page = loc ? pageOf(loc, locales) : undefined
-        if (!loc || !page || (language !== undefined && page.locale !== language)) return ''
+        if (!loc) return block
+        const page = pageOf(loc, locales, defaultLocale)
+        if (language !== undefined && page.locale !== language) return ''
         const group = groups.get(page.key)
         if (!group) return block
         const links = [...locales, 'x-default']
@@ -79,11 +78,24 @@ export function withAlternates(
             (link) =>
               `        <xhtml:link rel="alternate" href="${link.href}" hreflang="${link.hreflang}" />`,
           )
-        return `<url>\n        <loc>${loc}</loc>\n${links.join('\n')}\n    </url>`
+        return `\n    <url>\n        <loc>${loc}</loc>\n${links.join('\n')}\n    </url>`
       }),
     )
   }
   return out
+}
+
+/**
+ * Removes the root address of a language from a sitemap. The root of the documentation is a page
+ * that sends a visitor on to the first page of Getting started: it has no content of its own and
+ * no canonical link, so it does not belong into a sitemap.
+ */
+export function withoutRoots(text: string, locales: string[], defaultLocale: string): string {
+  return text.replace(/\s*<url>[\s\S]*?<\/url>/g, (block) => {
+    const loc = locOf.exec(block)?.[1]
+    if (!loc) return block
+    return /^https?:\/\/[^/]+$/.test(pageOf(loc, locales, defaultLocale).key) ? '' : block
+  })
 }
 
 /** Removes the sitemaps of other languages from the index. */
@@ -116,7 +128,9 @@ export async function fixSitemaps(
       files.set(join(folder, name), await readFile(join(folder, name), 'utf8'))
     }
   }
-  for (const [name, text] of withAlternates(files, locales, defaultLocale)) await writeFile(name, text)
+  for (const [name, text] of withAlternates(files, locales, defaultLocale)) {
+    await writeFile(name, withoutRoots(text, locales, defaultLocale))
+  }
   // The module writes the index twice: sitemap.xml and sitemap_index.xml.
   for (const name of ['sitemap_index.xml', 'sitemap.xml']) {
     const path = join(publicDir, name)

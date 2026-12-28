@@ -67,7 +67,7 @@ helm upgrade --install qarr oci://ghcr.io/ostendorf-cloud/charts/qarr \
 | docs.preStopSleepSeconds | int | `5` | Seconds the pod waits before it stops, so the Service stops sending requests to it first. |
 | docs.replicaCount | int | `1` | Number of pods of the documentation. |
 | docs.resources | object | `{}` | Resources of the container. |
-| docsUrl | string | `""` | Address of the documentation, which the footer of the site links. Empty means the site links the host of `docs` when `docs.enabled` and `docs.ingressHost` are set, and otherwise has no link. This value wins over the host of `docs`. |
+| docsUrl | string | `""` | Address of the documentation, which the header and the footer of the site link. Empty means the site links the host of `docs` when `docs.enabled` and `docs.ingressHost` are set, and otherwise has no link. This value wins over the host of `docs`. |
 | extraEnv | list | `[]` | Extra environment variables of the container. Use them for settings of static-server. |
 | fullnameOverride | string | `""` | Overrides the full name of the resources. |
 | httpRouteEnabled | bool | `false` | Creates an HTTPRoute for the host. |

@@ -22,7 +22,7 @@ export interface Settings {
   /** The imprint and the privacy policy, hosted by the operator. Empty means no link. */
   imprintUrl: string
   privacyUrl: string
-  /** The documentation site. The footer links it. Empty means no link. */
+  /** The documentation site. The header and the footer link it. Empty means no link. */
   docsUrl: string
   /** The base path in the files the build writes by hand: the root page. Empty at the root of a host. */
   basePath: string

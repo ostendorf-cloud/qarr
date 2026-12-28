@@ -279,7 +279,7 @@ tests:
           pattern: 'http://RELEASE-NAME-qarr-docs:3000'
       - matchRegex:
           path: spec.containers[0].args[0]
-          pattern: '/de-DE/ /en-US/'
+          pattern: '/healthz / /de-DE/ /getting-started/what-is-qarr/;'
       - equal:
           path: spec.containers[0].securityContext.readOnlyRootFilesystem
           value: true

@@ -1,8 +1,9 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script setup lang="ts">
-// The shared header of the UI library with the name of qarr. It stores the language a visitor picks
+// The shared header of the UI library with the name of qarr and the link to the documentation. It stores the language a visitor picks
 // (ui-locale). The locale is in the path, so a reload shows the same language.
 const { t, locale, locales } = useI18n()
+const settings = useSiteSettings()
 const localePath = useLocalePath()
 const switchLocalePath = useSwitchLocalePath()
 
@@ -27,6 +28,8 @@ const language = computed({
     v-model="language"
     :home-to="localePath('/')"
     :home-label="t('nav.home')"
+    :docs-url="settings.docsUrl"
+    :docs-label="t('nav.docs')"
     :nav-label="t('nav.label')"
     :locales="languages"
     :language-label="languageLabel"

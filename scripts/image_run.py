@@ -5,14 +5,15 @@ The image runs read-only as user 65532 without capabilities, on a free port. The
 twice. The site has an imprint and a privacy page of its own. In the first run it also gets made-up
 operator values and settings of the privacy page, and the script expects both pages in both
 languages to show the operator and the blocks on hosting, Cloudflare and server logs. In the second
-run it expects both pages to show their title and no operator. With the links of the imprint and
-the privacy policy it fetches `/de-DE/` and `/en-US/` and expects the footer to link both
-addresses. Without them it expects the footer to have no such link. The site also gets the address
-of the documentation and expects the footer to link it, and to have no such link without it. Both
-times it expects the security headers on the pages and a policy that names no other origin. The
-docs image also serves a root page that links both languages. Then it loads the site in Chromium
-under that policy (apps/site/scripts/image-csp.ts in both runs, apps/docs/scripts/image-csp.ts in
-the run with the links) and stops the container.
+run it expects both pages to show their title and no operator. In both languages it fetches the
+start page of the site and the first page of the docs. With the links of the imprint and the
+privacy policy it expects the footer to link both addresses, and without them to have no such link.
+The site also gets the address of the documentation and expects the header and the footer to link
+it, and to have no such link without it. Both times it expects the security headers on the pages
+and a policy that names no other origin. `/` and `/de-DE/` of the docs have to lead to the first
+page of their language. Then it loads the site in Chromium under that policy
+(apps/site/scripts/image-csp.ts in both runs, apps/docs/scripts/image-csp.ts in the run with the
+links) and stops the container.
 
 Usage:
     python scripts/image_run.py --engine podman [--kind site|docs] [--image qarr-site:local]
@@ -38,6 +39,11 @@ IMPRINT = "https://legal.example.test/imprint"
 PRIVACY = "https://legal.example.test/privacy"
 DOCS = "https://docs.example.test"
 PAGES = ("/de-DE/", "/en-US/")
+# The start of each language of the docs, and the page it leads to.
+DOCS_ROOTS = {
+    "/": "/getting-started/what-is-qarr",
+    "/de-DE/": "/de-DE/getting-started/what-is-qarr",
+}
 # Made-up values: no name and no address of a person is in the repository.
 OPERATOR = {
     "NAME": "Example Operator",
@@ -91,7 +97,7 @@ class Kind:
     pages: tuple[str, ...] = PAGES
 
 
-DOCS_PAGES = tuple(f"{page}getting-started/what-is-qarr" for page in PAGES)
+DOCS_PAGES = tuple(DOCS_ROOTS.values())
 KINDS = {
     "site": Kind("site", "qarr-site:local", "@qarr/site", True),
     "docs": Kind("docs", "qarr-docs:local", "@qarr/docs", False, DOCS_PAGES),
@@ -164,12 +170,12 @@ def run_command(
     return [*command, image]
 
 
-def footer_links(html: str) -> list[str]:
-    """The addresses of the links in the footer of a page."""
-    footer = re.search(r"<footer.*?</footer>", html, re.DOTALL)
-    if footer is None:
+def links_in(element: str, html: str) -> list[str]:
+    """The addresses of the links in the first header or footer of a page."""
+    part = re.search(rf"<{element}\b.*?</{element}>", html, re.DOTALL)
+    if part is None:
         return []
-    return re.findall(r'href="([^"]*)"', footer.group(0))
+    return re.findall(r'href="([^"]*)"', part.group(0))
 
 
 def check_page(
@@ -195,17 +201,21 @@ def check_page(
         problems.append(f"{path}: the policy allows inline code")
     if "__ss_" in html:
         problems.append(f"{path}: a placeholder of the build is left in the page")
-    links = footer_links(html)
+    links = links_in("footer", html)
     for address in (case.imprint, case.privacy):
         if address and address not in links:
             problems.append(f"{path}: the footer does not link {address}")
     if not case.imprint and not case.privacy and any("legal" in link for link in links):
         problems.append(f"{path}: the footer links a legal page that was not set")
     if kind.has_docs_link:
-        if case.docs and case.docs not in links:
-            problems.append(f"{path}: the footer does not link the documentation {case.docs}")
-        if not case.docs and any("docs." in link for link in links):
-            problems.append(f"{path}: the footer links the documentation, which was not set")
+        for element in ("header", "footer"):
+            links = links_in(element, html)
+            if case.docs and case.docs not in links:
+                problems.append(
+                    f"{path}: the {element} does not link the documentation {case.docs}"
+                )
+            if not case.docs and any("docs." in link for link in links):
+                problems.append(f"{path}: the {element} links the documentation, which was not set")
     return problems
 
 
@@ -235,20 +245,21 @@ def check_legal(path: str, status: int, html: str, case: Case) -> list[str]:
     return problems
 
 
-def check_root(status: int, headers: Mapping[str, str], html: str) -> list[str]:
-    """What is wrong with the root page of the docs, which only leads to a language."""
+def check_root(path: str, status: int, headers: Mapping[str, str], html: str) -> list[str]:
+    """What is wrong with the start of a language of the docs, which leads to its first page."""
     problems: list[str] = []
     if status != 200:
-        problems.append(f"/: answered {status}")
+        problems.append(f"{path}: answered {status}")
     lower = {key.lower() for key in headers}
     for header in REQUIRED_HEADERS:
         if header not in lower:
-            problems.append(f"/: the header {header} is missing")
-    for path in PAGES:
-        if f'href="{path}"' not in html:
-            problems.append(f"/: the page does not link {path}")
+            problems.append(f"{path}: the header {header} is missing")
+    target = DOCS_ROOTS[path]
+    refresh = re.search(r'<meta http-equiv="refresh" content="0; url=([^"]*)"', html)
+    if refresh is None or refresh.group(1).rstrip("/") != target:
+        problems.append(f"{path}: the page does not lead to {target}")
     if "__ss_" in html:
-        problems.append("/: a placeholder of the build is left in the page")
+        problems.append(f"{path}: a placeholder of the build is left in the page")
     return problems
 
 
@@ -328,8 +339,11 @@ def check_case(
                     + check_legal(path, status, html, case)
                 ]
         if kind.name == "docs":
-            status, headers, html = fetch(f"{url}/")
-            problems += [f"{case.name}: {line}" for line in check_root(status, headers, html)]
+            for path in DOCS_ROOTS:
+                status, headers, html = fetch(f"{url}{path}")
+                problems += [
+                    f"{case.name}: {line}" for line in check_root(path, status, headers, html)
+                ]
         if case.imprint or kind.name == "site":
             problems += browser_check(url, case, kind)
         return problems
@@ -377,7 +391,7 @@ def main(argv: Sequence[str]) -> int:
         return 1
     print(
         f"image run ({kind.name}): the pages answer with their headers, "
-        "the footer and the legal pages follow the settings"
+        "the links and the legal pages follow the settings"
     )
     return 0
 

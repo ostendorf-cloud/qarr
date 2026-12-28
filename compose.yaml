@@ -24,7 +24,7 @@ services:
       STATIC_SERVER_VAR_OPERATOR_POSTAL_CODE: "12345"
       STATIC_SERVER_VAR_OPERATOR_CITY: Example City
       STATIC_SERVER_VAR_OPERATOR_EMAIL: legal@example.test
-      # The footer links the local documentation below.
+      # The header and the footer link the local documentation below.
       STATIC_SERVER_VAR_DOCS_URL: http://localhost:${DOCS_PORT:-3302}
       STATIC_SERVER_LOG_LEVEL: info
     read_only: true
