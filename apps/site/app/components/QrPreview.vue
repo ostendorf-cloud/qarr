@@ -71,12 +71,20 @@ function save(blob: Blob, name: string): void {
   }
 }
 
+watch(
+  () => props.buildLink(),
+  () => {
+    copy.value = 'idle'
+  },
+)
+
 async function copyLink(): Promise<void> {
+  const link = props.buildLink()
   try {
-    await navigator.clipboard.writeText(props.buildLink())
-    copy.value = 'done'
+    await navigator.clipboard.writeText(link)
+    if (link === props.buildLink()) copy.value = 'done'
   } catch {
-    copy.value = 'failed'
+    if (link === props.buildLink()) copy.value = 'failed'
   }
 }
 </script>

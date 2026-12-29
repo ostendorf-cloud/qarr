@@ -332,7 +332,6 @@ test('switches the language and keeps the code in the link', async ({ page }) =>
   await page.goto('/de-DE/')
   await page.getByRole('textbox', { name: 'Text' }).fill('https://example.org')
   await expect(page.getByRole('img', { name: 'Der gezeichnete Code' })).toBeVisible()
-  // The address bar catches up after a short pause.
   await expect.poll(() => page.evaluate(() => window.location.hash)).toContain('%22v%22')
   await page.getByRole('button', { name: /Sprache/ }).click()
   await page.getByRole('menuitemradio', { name: 'English' }).click()
@@ -496,4 +495,124 @@ test.describe('a chosen language', () => {
     await page.goto('/')
     await expect(page).toHaveURL(/\/en-US\/$/)
   })
+})
+
+test('warns before reloading with a queued edit and reloads cleanly once saved', async ({ page }) => {
+  await page.clock.install()
+  await page.goto('/en-US/')
+  const text = page.getByRole('textbox', { name: 'Text' })
+  // Real input provides the user activation required for a beforeunload dialog.
+  await text.click()
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+  await text.pressSequentially('123456789')
+  await expect(page).toHaveURL(/12345678%22/)
+  await expect(text).toHaveValue('123456789')
+
+  await Promise.all([
+    page.waitForEvent('dialog', { timeout: 5000 }).then(async (dialog) => {
+      expect(dialog.type()).toBe('beforeunload')
+      await dialog.dismiss()
+    }),
+    page.evaluate(() => window.location.reload()),
+  ])
+  await expect(page).toHaveURL(/12345678%22/)
+  await expect(text).toHaveValue('123456789')
+
+  await page.clock.runFor(500)
+  await expect(page).toHaveURL(/123456789%22/)
+  await page.clock.resume()
+  await page.reload()
+  await expect(text).toHaveValue('123456789')
+})
+
+test('keeps the pending edit when switching languages', async ({ page }) => {
+  await page.goto('/en-US/')
+  const text = page.getByRole('textbox', { name: 'Text' })
+  await text.fill('first')
+  await expect(page).toHaveURL(/first/)
+  await text.fill('latest')
+  await page.getByRole('button', { name: /Language:/ }).click()
+  await page.getByRole('menuitemradio', { name: 'Deutsch' }).click()
+  await expect(page).toHaveURL(/\/de-DE/)
+  await expect(text).toHaveValue('latest')
+  await page.goBack()
+  await expect(page).toHaveURL(/\/en-US/)
+  await expect(text).toHaveValue('latest')
+})
+
+test('switches languages in-app and keeps the latest text after a burst of edits', async ({ page }) => {
+  await page.addInitScript(() => {
+    // Model WebKit's shared limit for History API writes in a single document.
+    let writes = 0
+    for (const method of ['replaceState', 'pushState'] as const) {
+      const original = history[method].bind(history)
+      history[method] = (...args) => {
+        if (++writes > 100) throw new DOMException('History write quota exceeded', 'SecurityError')
+        original(...args)
+      }
+    }
+  })
+  await page.goto('/en-US/')
+  const navigations: string[] = []
+  page.on('request', (request) => {
+    if (request.isNavigationRequest()) navigations.push(request.url())
+  })
+  const text = page.getByRole('textbox', { name: 'Text' })
+  const input = await text.elementHandle()
+  await page.getByRole('button', { name: /Language:/ }).click()
+  const german = page.getByRole('menuitemradio', { name: 'Deutsch' })
+  const target = await german.elementHandle()
+  await input.evaluate(async (input, languageItem) => {
+    if (!(input instanceof HTMLTextAreaElement)) throw new Error('Expected the QR text area')
+    for (let count = 1; count <= 120; count++) {
+      input.value = 'a'.repeat(count)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      await Promise.resolve()
+    }
+    languageItem.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  }, target)
+  await expect(page).toHaveURL(/\/de-DE/)
+  await expect(text).toHaveValue('a'.repeat(120))
+  await page.goBack()
+  await expect(page).toHaveURL(/\/en-US/)
+  await expect(text).toHaveValue('a'.repeat(120))
+  expect(navigations).toEqual([])
+})
+
+test('allows a language change with a malformed fragment', async ({ page }) => {
+  await page.goto('/en-US/')
+  await page.getByLabel('What the code says').waitFor()
+  await page.evaluate(() => history.replaceState(history.state, '', '#%ZZ'))
+  await page.getByRole('button', { name: /Language:/ }).click()
+  await page.getByRole('menuitemradio', { name: 'Deutsch' }).click()
+  await expect(page).toHaveURL(/\/de-DE/)
+})
+
+test('fits a dense code and the form on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 720 })
+  await page.goto('/en-US/')
+  await page.getByRole('textbox', { name: 'Text' }).fill('a'.repeat(650))
+  await drawnCode(page)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
+})
+
+test('clears the copy confirmation when the link changes', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.goto('/en-US/')
+  const text = page.getByRole('textbox', { name: 'Text' })
+  await text.fill('first')
+  await page.getByRole('button', { name: 'Copy link' }).click()
+  await expect(page.getByText('Link copied')).toBeVisible()
+  await text.fill('latest')
+  await expect(page.getByText('Link copied')).toHaveCount(0)
+})
+
+test('updates the template list when another tab saves a style', async ({ page, context }) => {
+  await page.goto('/en-US/')
+  const other = await context.newPage()
+  await other.goto('/en-US/')
+  await expect(other.getByText('No templates saved yet.')).toBeVisible()
+  await page.getByLabel('Name of the template').fill('Demo')
+  await page.getByRole('button', { name: 'Save current style' }).click()
+  await expect(other.getByText('Demo', { exact: true })).toBeVisible()
 })

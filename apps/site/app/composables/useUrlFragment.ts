@@ -6,20 +6,17 @@
  *
  * On creation it restores text and style from whatever fragment the page
  * was opened with, so a shared link reproduces the style it was copied
- * from. From then on it keeps the fragment current as either one changes,
- * so the address bar always holds a link to what the page shows right now,
- * with no separate "copy link" step to remember.
+ * from. From then on it updates the fragment as either one changes, with
+ * no separate "copy link" step to remember.
  *
  * The address bar is updated with `history.replaceState`, never by
  * assigning `location.hash` and never with `pushState`: both of those add a
  * new entry to the browser's history, which would turn every keystroke into
- * something a "back" press has to undo one at a time. `replaceState` never
- * adds an entry, however often it runs. The debounce on top of it exists
- * only to stop a fast typist from asking the browser to rewrite the address
- * bar on every keystroke; it changes nothing about whether history grows.
+ * something a "back" press has to undo one at a time.
  */
 
 import { onScopeDispose, ref, watch, type Ref } from 'vue'
+import type { RouterHistory } from 'vue-router'
 
 import { decodeFragment, encodeFragment, fragmentLength, type Guided } from '~/utils/url/fragment'
 import type { AllFields, Kind } from '~/utils/qr/guided'
@@ -37,15 +34,23 @@ export function guidedOf(state: GuidedState | undefined): Guided | null {
   return { kind: state.kind.value, fields: state.fields.value[state.kind.value] }
 }
 
-/** How long to wait, after the last change, before the address bar catches up. */
-const SYNC_DELAY_MS = 400
-
 export interface UrlFragmentState {
   /** The length of the fragment the current text and style encode to. */
   length: Ref<number>
 }
 
+// WebKit shares a budget of 100 history writes per 30 seconds with navigation.
+// Allow short bursts immediately for reloads, then write at most twice a second.
+const EDIT_BURST = 8
+const EDIT_INTERVAL_MS = 500
+const historyWrites = new WeakMap<RouterHistory, { nextWrite: number; flush?: () => void }>()
+
+export function flushPendingUrlFragment(routerHistory: RouterHistory): void {
+  historyWrites.get(routerHistory)?.flush?.()
+}
+
 export function useUrlFragment(
+  routerHistory: RouterHistory,
   text: Ref<string>,
   style: Ref<Style>,
   guided?: GuidedState,
@@ -63,27 +68,66 @@ export function useUrlFragment(
   }
 
   const length = ref(fragmentLength(text.value, style.value, guidedOf(guided)))
-  let timer: ReturnType<typeof setTimeout> | undefined
+  const writes = historyWrites.get(routerHistory) ?? { nextWrite: -Infinity }
+  historyWrites.set(routerHistory, writes)
+  let pending: { fragment: string; href: string; timer: ReturnType<typeof setTimeout> } | undefined
+
+  function warnBeforeUnload(event: BeforeUnloadEvent): void {
+    // Let the browser offer to stay while the current edit is missing from the URL.
+    event.preventDefault()
+    event.returnValue = true
+  }
+
+  function clearPending(): void {
+    if (!pending) return
+    clearTimeout(pending.timer)
+    pending = undefined
+    window.removeEventListener('beforeunload', warnBeforeUnload)
+  }
+
+  function write(fragment: string, now: number): void {
+    if (currentFragment() === fragment) return
+    // Keep the router's copy of this entry current too. Otherwise the next
+    // navigation writes the old address back into the entry used by Back.
+    const path = routerHistory.location.split('#')[0]
+    routerHistory.replace(fragment ? path + '#' + fragment : path)
+    writes.nextWrite =
+      Math.max(writes.nextWrite, now - (EDIT_BURST - 1) * EDIT_INTERVAL_MS) + EDIT_INTERVAL_MS
+  }
+
+  function flush(): void {
+    if (!pending) return
+    const { fragment, href } = pending
+    clearPending()
+    // Back or another navigation may already have moved to a different entry.
+    if (window.location.href === href) write(fragment, performance.now())
+  }
+
+  writes.flush = flush
+  onScopeDispose(() => {
+    clearPending()
+    if (writes.flush === flush) delete writes.flush
+  })
 
   function sync(): void {
     const fragment = encodeFragment(text.value, style.value, guidedOf(guided))
     length.value = fragment.length
-    const target = fragment
-      ? `${window.location.pathname}${window.location.search}#${fragment}`
-      : `${window.location.pathname}${window.location.search}`
-    history.replaceState(null, '', target)
+    clearPending()
+    if (currentFragment() === fragment) return
+    const now = performance.now()
+    if (now >= writes.nextWrite) {
+      write(fragment, now)
+      return
+    }
+    pending = {
+      fragment,
+      href: window.location.href,
+      timer: setTimeout(flush, Math.ceil(writes.nextWrite - now)),
+    }
+    window.addEventListener('beforeunload', warnBeforeUnload)
   }
 
-  watch(
-    [text, style, ...(guided ? [guided.kind, guided.fields] : [])],
-    () => {
-      clearTimeout(timer)
-      timer = setTimeout(sync, SYNC_DELAY_MS)
-    },
-    { deep: true },
-  )
-
-  onScopeDispose(() => clearTimeout(timer))
+  watch([text, style, ...(guided ? [guided.kind, guided.fields] : [])], sync, { deep: true })
 
   return { length }
 }

@@ -10,7 +10,7 @@ import {
   MAX_TEMPLATES,
   type Template,
 } from '~/utils/templates/schema'
-import { createTemplateStore, type Failure } from '~/utils/templates/store'
+import { createTemplateStore, LIST_KEY, type Failure } from '~/utils/templates/store'
 
 // Saved templates: the colors, the shape and the logo under a name, kept in the local storage of
 // this browser. Nothing is sent anywhere.
@@ -40,7 +40,10 @@ onMounted(() => {
   store = createTemplateStore()
   available.value = store.available
   templates.value = store.list()
+  window.addEventListener('storage', onStorage)
 })
+
+onUnmounted(() => window.removeEventListener('storage', onStorage))
 
 const name = ref('')
 const message = ref('')
@@ -74,6 +77,13 @@ function fail(reason: Failure): void {
 
 function refresh(): void {
   templates.value = store.list()
+}
+
+function onStorage(event: StorageEvent): void {
+  if (event.key !== LIST_KEY && event.key !== null) return
+  refresh()
+  if (!templates.value.some((entry) => entry.id === renaming.value)) renaming.value = null
+  if (!templates.value.some((entry) => entry.id === confirming.value)) confirming.value = null
 }
 
 function save(): void {
