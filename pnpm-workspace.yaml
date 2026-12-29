@@ -17,7 +17,7 @@ minimumReleaseAgeExclude:
 # glob comes from js-beautify through @vue/test-utils, in the tests only (GHSA-c6wh-w8c3-cv3g and GHSA-qxr8-q827-836c, fixed in 14.0.6).
 overrides:
   zod@<4: ^4.6.6
-  glob@<14.0.6: ^14.0.9
+  glob@<14.0.6: ^15.0.0
   tar@<8: ^8.0.2
   minimatch@<11.0.8: ^11.0.8
 allowBuilds:
