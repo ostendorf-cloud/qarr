@@ -72,6 +72,19 @@ export function useUrlFragment(
   historyWrites.set(routerHistory, writes)
   let pending: { fragment: string; href: string; timer: ReturnType<typeof setTimeout> } | undefined
 
+  function warnBeforeUnload(event: BeforeUnloadEvent): void {
+    // Let the browser offer to stay while the current edit is missing from the URL.
+    event.preventDefault()
+    event.returnValue = true
+  }
+
+  function clearPending(): void {
+    if (!pending) return
+    clearTimeout(pending.timer)
+    pending = undefined
+    window.removeEventListener('beforeunload', warnBeforeUnload)
+  }
+
   function write(fragment: string, now: number): void {
     if (currentFragment() === fragment) return
     // Keep the router's copy of this entry current too. Otherwise the next
@@ -84,24 +97,22 @@ export function useUrlFragment(
 
   function flush(): void {
     if (!pending) return
-    const { fragment, href, timer } = pending
-    clearTimeout(timer)
-    pending = undefined
+    const { fragment, href } = pending
+    clearPending()
     // Back or another navigation may already have moved to a different entry.
     if (window.location.href === href) write(fragment, performance.now())
   }
 
   writes.flush = flush
   onScopeDispose(() => {
-    if (pending) clearTimeout(pending.timer)
+    clearPending()
     if (writes.flush === flush) delete writes.flush
   })
 
   function sync(): void {
     const fragment = encodeFragment(text.value, style.value, guidedOf(guided))
     length.value = fragment.length
-    if (pending) clearTimeout(pending.timer)
-    pending = undefined
+    clearPending()
     if (currentFragment() === fragment) return
     const now = performance.now()
     if (now >= writes.nextWrite) {
@@ -113,6 +124,7 @@ export function useUrlFragment(
       href: window.location.href,
       timer: setTimeout(flush, Math.ceil(writes.nextWrite - now)),
     }
+    window.addEventListener('beforeunload', warnBeforeUnload)
   }
 
   watch([text, style, ...(guided ? [guided.kind, guided.fields] : [])], sync, { deep: true })

@@ -497,14 +497,32 @@ test.describe('a chosen language', () => {
   })
 })
 
-test('keeps the latest edit when reloading before the address bar catches up', async ({ page }) => {
+test('warns before reloading with a queued edit and reloads cleanly once saved', async ({ page }) => {
+  await page.clock.install()
   await page.goto('/en-US/')
   const text = page.getByRole('textbox', { name: 'Text' })
-  await text.fill('first')
-  await expect(page).toHaveURL(/first/)
-  await text.fill('latest')
+  // Real input provides the user activation required for a beforeunload dialog.
+  await text.click()
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+  await text.pressSequentially('123456789')
+  await expect(page).toHaveURL(/12345678%22/)
+  await expect(text).toHaveValue('123456789')
+
+  await Promise.all([
+    page.waitForEvent('dialog', { timeout: 5000 }).then(async (dialog) => {
+      expect(dialog.type()).toBe('beforeunload')
+      await dialog.dismiss()
+    }),
+    page.evaluate(() => window.location.reload()),
+  ])
+  await expect(page).toHaveURL(/12345678%22/)
+  await expect(text).toHaveValue('123456789')
+
+  await page.clock.runFor(500)
+  await expect(page).toHaveURL(/123456789%22/)
+  await page.clock.resume()
   await page.reload()
-  await expect(text).toHaveValue('latest')
+  await expect(text).toHaveValue('123456789')
 })
 
 test('keeps the pending edit when switching languages', async ({ page }) => {
