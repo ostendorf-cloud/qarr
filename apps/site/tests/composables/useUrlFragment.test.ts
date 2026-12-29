@@ -27,6 +27,7 @@ beforeEach(() => {
 afterEach(() => {
   routerHistory.destroy()
   vi.restoreAllMocks()
+  vi.useRealTimers()
 })
 
 describe('useUrlFragment', () => {
@@ -77,6 +78,30 @@ describe('useUrlFragment', () => {
     expect(history.length).toBe(lengthBefore)
     expect(decodeFragment(window.location.hash.slice(1))?.text).toBe('hello')
     scope.stop()
+  })
+
+  it('writes the latest queued edit once and cancels pending writes when the page leaves', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+    const { text, scope } = mount('', defaultStyle())
+    const replaceSpy = vi.spyOn(history, 'replaceState')
+
+    for (let count = 1; count <= 120; count++) {
+      text.value = 'a'.repeat(count)
+      await nextTick()
+    }
+
+    expect(replaceSpy.mock.calls.length).toBeLessThan(100)
+    expect(decodeFragment(window.location.hash.slice(1))?.text).not.toBe(text.value)
+    const writes = replaceSpy.mock.calls.length
+    await vi.advanceTimersByTimeAsync(500)
+    expect(replaceSpy).toHaveBeenCalledTimes(writes + 1)
+    expect(decodeFragment(window.location.hash.slice(1))?.text).toBe(text.value)
+
+    text.value = 'queued before leaving'
+    await nextTick()
+    scope.stop()
+    await vi.advanceTimersByTimeAsync(500)
+    expect(replaceSpy).toHaveBeenCalledTimes(writes + 1)
   })
 
   it('never reaches the network while it restores or syncs the fragment', async () => {

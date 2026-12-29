@@ -522,6 +522,45 @@ test('keeps the pending edit when switching languages', async ({ page }) => {
   await expect(text).toHaveValue('latest')
 })
 
+test('switches languages in-app and keeps the latest text after a burst of edits', async ({ page }) => {
+  await page.addInitScript(() => {
+    // Model WebKit's shared limit for History API writes in a single document.
+    let writes = 0
+    for (const method of ['replaceState', 'pushState'] as const) {
+      const original = history[method].bind(history)
+      history[method] = (...args) => {
+        if (++writes > 100) throw new DOMException('History write quota exceeded', 'SecurityError')
+        original(...args)
+      }
+    }
+  })
+  await page.goto('/en-US/')
+  const navigations: string[] = []
+  page.on('request', (request) => {
+    if (request.isNavigationRequest()) navigations.push(request.url())
+  })
+  const text = page.getByRole('textbox', { name: 'Text' })
+  const input = await text.elementHandle()
+  await page.getByRole('button', { name: /Language:/ }).click()
+  const german = page.getByRole('menuitemradio', { name: 'Deutsch' })
+  const target = await german.elementHandle()
+  await input.evaluate(async (input, languageItem) => {
+    if (!(input instanceof HTMLTextAreaElement)) throw new Error('Expected the QR text area')
+    for (let count = 1; count <= 120; count++) {
+      input.value = 'a'.repeat(count)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      await Promise.resolve()
+    }
+    languageItem.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  }, target)
+  await expect(page).toHaveURL(/\/de-DE/)
+  await expect(text).toHaveValue('a'.repeat(120))
+  await page.goBack()
+  await expect(page).toHaveURL(/\/en-US/)
+  await expect(text).toHaveValue('a'.repeat(120))
+  expect(navigations).toEqual([])
+})
+
 test('allows a language change with a malformed fragment', async ({ page }) => {
   await page.goto('/en-US/')
   await page.getByLabel('What the code says').waitFor()

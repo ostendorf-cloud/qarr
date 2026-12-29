@@ -1,11 +1,14 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script setup lang="ts">
+import { flushPendingUrlFragment } from '~/composables/useUrlFragment'
+
 // The shared header of the UI library with the name of qarr and the link to the documentation. It stores the language a visitor picks
 // (ui-locale). The locale is in the path, so a reload shows the same language.
 const { t, locale, locales } = useI18n()
 const settings = useSiteSettings()
 const localePath = useLocalePath()
 const switchLocalePath = useSwitchLocalePath()
+const routerHistory = useRouter().options.history
 
 const languages = computed(() => locales.value.map(({ code, name }) => ({ code, name: name ?? code })))
 const languageLabel = computed(() => {
@@ -15,6 +18,8 @@ const languageLabel = computed(() => {
 const language = computed({
   get: () => locale.value,
   set: (code: string) => {
+    // Save any queued edit to the current entry before the router pushes the next one.
+    flushPendingUrlFragment(routerHistory)
     // The switch keeps the page, and the fragment with it: the fragment holds the code.
     // The router encodes the fragment again, so it gets it decoded.
     let hash = ''
