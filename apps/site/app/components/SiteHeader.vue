@@ -17,8 +17,13 @@ const language = computed({
   set: (code: string) => {
     // The switch keeps the page, and the fragment with it: the fragment holds the code.
     // The router encodes the fragment again, so it gets it decoded.
-    const hash = decodeURIComponent(window.location.hash)
-    void navigateTo({ path: switchLocalePath(code as typeof locale.value), hash })
+    let hash = ''
+    try {
+      hash = decodeURIComponent(window.location.hash)
+    } catch {
+      // A malformed escape cannot hold a share link.
+    }
+    void navigateTo({ path: switchLocalePath(code as typeof locale.value).split('#')[0], hash })
   },
 })
 </script>

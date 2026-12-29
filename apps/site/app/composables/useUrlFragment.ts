@@ -14,12 +14,13 @@
  * assigning `location.hash` and never with `pushState`: both of those add a
  * new entry to the browser's history, which would turn every keystroke into
  * something a "back" press has to undo one at a time. `replaceState` never
- * adds an entry, however often it runs. The debounce on top of it exists
- * only to stop a fast typist from asking the browser to rewrite the address
- * bar on every keystroke; it changes nothing about whether history grows.
+ * adds an entry, however often it runs.
+ * Write in the same update as the edit because a reload can start before
+ * a timer fires, and the browser has already chosen the URL by unload.
  */
 
-import { onScopeDispose, ref, watch, type Ref } from 'vue'
+import { ref, watch, type Ref } from 'vue'
+import type { RouterHistory } from 'vue-router'
 
 import { decodeFragment, encodeFragment, fragmentLength, type Guided } from '~/utils/url/fragment'
 import type { AllFields, Kind } from '~/utils/qr/guided'
@@ -37,15 +38,13 @@ export function guidedOf(state: GuidedState | undefined): Guided | null {
   return { kind: state.kind.value, fields: state.fields.value[state.kind.value] }
 }
 
-/** How long to wait, after the last change, before the address bar catches up. */
-const SYNC_DELAY_MS = 400
-
 export interface UrlFragmentState {
   /** The length of the fragment the current text and style encode to. */
   length: Ref<number>
 }
 
 export function useUrlFragment(
+  routerHistory: RouterHistory,
   text: Ref<string>,
   style: Ref<Style>,
   guided?: GuidedState,
@@ -63,27 +62,18 @@ export function useUrlFragment(
   }
 
   const length = ref(fragmentLength(text.value, style.value, guidedOf(guided)))
-  let timer: ReturnType<typeof setTimeout> | undefined
 
   function sync(): void {
     const fragment = encodeFragment(text.value, style.value, guidedOf(guided))
     length.value = fragment.length
-    const target = fragment
-      ? `${window.location.pathname}${window.location.search}#${fragment}`
-      : `${window.location.pathname}${window.location.search}`
-    history.replaceState(null, '', target)
+    if (currentFragment() === fragment) return
+    // Keep the router's copy of this entry current too. Otherwise the next
+    // navigation writes the old address back into the entry used by Back.
+    const path = routerHistory.location.split('#')[0]
+    routerHistory.replace(fragment ? path + '#' + fragment : path)
   }
 
-  watch(
-    [text, style, ...(guided ? [guided.kind, guided.fields] : [])],
-    () => {
-      clearTimeout(timer)
-      timer = setTimeout(sync, SYNC_DELAY_MS)
-    },
-    { deep: true },
-  )
-
-  onScopeDispose(() => clearTimeout(timer))
+  watch([text, style, ...(guided ? [guided.kind, guided.fields] : [])], sync, { deep: true })
 
   return { length }
 }

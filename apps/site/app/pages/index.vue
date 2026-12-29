@@ -25,7 +25,7 @@ const code = useQrCode()
 // Later visits of the page, such as a language change, read the address.
 const opened = useState<string>('initial-fragment', () => '')
 const fragment = import.meta.client
-  ? useUrlFragment(code.text, code.style, code, opened.value || undefined)
+  ? useUrlFragment(useRouter().options.history, code.text, code.style, code, opened.value || undefined)
   : { length: ref(0) }
 opened.value = ''
 // The server renders the page with no code, the browser restores one from the fragment. The
@@ -65,13 +65,13 @@ onMounted(() => code.redraw())
 
     <ClientOnly>
       <template #fallback>
-        <div class="grid gap-6 lg:grid-cols-2" aria-busy="true">
+        <div class="grid grid-cols-1 gap-6 lg:grid-cols-2" aria-busy="true">
           <UiSkeleton class="h-96 w-full" />
           <UiSkeleton class="h-96 w-full" />
         </div>
         <UiSkeleton class="mt-6 h-64 w-full" />
       </template>
-      <div class="grid gap-6 lg:grid-cols-2">
+      <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div class="flex flex-col gap-6">
           <UiCard as="section" :aria-labelledby="'form-title'">
             <UiCardHeader>

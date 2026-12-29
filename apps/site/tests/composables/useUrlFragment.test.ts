@@ -1,28 +1,32 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { effectScope, nextTick, ref } from 'vue'
+import { createWebHistory } from 'vue-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { decodeFragment, encodeFragment } from '~/utils/url/fragment'
 import { defaultStyle, type Style } from '~/utils/qr/style'
 import { useUrlFragment } from '~/composables/useUrlFragment'
 
+let routerHistory: ReturnType<typeof createWebHistory>
+
 function mount(text: string, style: Style) {
   const textRef = ref(text)
   const styleRef = ref(style)
   const scope = effectScope()
-  const state = scope.run(() => useUrlFragment(textRef, styleRef))
+  routerHistory = createWebHistory()
+  const state = scope.run(() => useUrlFragment(routerHistory, textRef, styleRef))
   if (!state) throw new Error('useUrlFragment produced nothing')
   return { text: textRef, style: styleRef, length: state.length, scope }
 }
 
 beforeEach(() => {
   history.replaceState(null, '', '/')
-  vi.useFakeTimers()
 })
 
 afterEach(() => {
-  vi.useRealTimers()
+  routerHistory.destroy()
+  vi.restoreAllMocks()
 })
 
 describe('useUrlFragment', () => {
@@ -46,18 +50,17 @@ describe('useUrlFragment', () => {
     expect(style.value).toEqual(defaultStyle())
   })
 
-  it('keeps the address bar current after a change settles', async () => {
+  it('keeps the address bar current before a reload', async () => {
     const { text, scope } = mount('', defaultStyle())
 
     text.value = 'https://qarr.example/start'
     await nextTick()
-    vi.advanceTimersByTime(400)
 
     expect(decodeFragment(window.location.hash.slice(1))?.text).toBe('https://qarr.example/start')
     scope.stop()
   })
 
-  it('coalesces several quick changes into one address bar update, not one per keystroke', async () => {
+  it('replaces the current entry during quick edits without adding history', async () => {
     const { text, scope } = mount('', defaultStyle())
     const replaceSpy = vi.spyOn(history, 'replaceState')
     const pushSpy = vi.spyOn(history, 'pushState')
@@ -66,10 +69,10 @@ describe('useUrlFragment', () => {
     for (const typed of ['h', 'he', 'hel', 'hell', 'hello']) {
       text.value = typed
       await nextTick()
+      expect(decodeFragment(window.location.hash.slice(1))?.text).toBe(typed)
     }
-    vi.advanceTimersByTime(400)
 
-    expect(replaceSpy).toHaveBeenCalledTimes(1)
+    expect(replaceSpy).toHaveBeenCalledTimes(5)
     expect(pushSpy).not.toHaveBeenCalled()
     expect(history.length).toBe(lengthBefore)
     expect(decodeFragment(window.location.hash.slice(1))?.text).toBe('hello')
@@ -94,7 +97,6 @@ describe('useUrlFragment', () => {
       const { text, scope } = mount('', defaultStyle())
       text.value = 'https://qarr.example/changed'
       await nextTick()
-      vi.advanceTimersByTime(400)
       scope.stop()
 
       expect(fetchSpy).not.toHaveBeenCalled()
@@ -116,7 +118,6 @@ describe('useUrlFragment', () => {
 
     text.value = 'https://qarr.example/start'
     await nextTick()
-    vi.advanceTimersByTime(400)
 
     expect(length.value).toBe(encodeFragment('https://qarr.example/start', defaultStyle()).length)
     scope.stop()

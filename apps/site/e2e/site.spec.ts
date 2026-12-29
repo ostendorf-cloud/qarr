@@ -332,7 +332,6 @@ test('switches the language and keeps the code in the link', async ({ page }) =>
   await page.goto('/de-DE/')
   await page.getByRole('textbox', { name: 'Text' }).fill('https://example.org')
   await expect(page.getByRole('img', { name: 'Der gezeichnete Code' })).toBeVisible()
-  // The address bar catches up after a short pause.
   await expect.poll(() => page.evaluate(() => window.location.hash)).toContain('%22v%22')
   await page.getByRole('button', { name: /Sprache/ }).click()
   await page.getByRole('menuitemradio', { name: 'English' }).click()
@@ -496,4 +495,67 @@ test.describe('a chosen language', () => {
     await page.goto('/')
     await expect(page).toHaveURL(/\/en-US\/$/)
   })
+})
+
+test('keeps the latest edit when reloading before the address bar catches up', async ({ page }) => {
+  await page.goto('/en-US/')
+  const text = page.getByRole('textbox', { name: 'Text' })
+  await text.fill('first')
+  await expect(page).toHaveURL(/first/)
+  await text.fill('latest')
+  await page.reload()
+  await expect(text).toHaveValue('latest')
+})
+
+test('keeps the pending edit when switching languages', async ({ page }) => {
+  await page.goto('/en-US/')
+  const text = page.getByRole('textbox', { name: 'Text' })
+  await text.fill('first')
+  await expect(page).toHaveURL(/first/)
+  await text.fill('latest')
+  await page.getByRole('button', { name: /Language:/ }).click()
+  await page.getByRole('menuitemradio', { name: 'Deutsch' }).click()
+  await expect(page).toHaveURL(/\/de-DE/)
+  await expect(text).toHaveValue('latest')
+  await page.goBack()
+  await expect(page).toHaveURL(/\/en-US/)
+  await expect(text).toHaveValue('latest')
+})
+
+test('allows a language change with a malformed fragment', async ({ page }) => {
+  await page.goto('/en-US/')
+  await page.getByLabel('What the code says').waitFor()
+  await page.evaluate(() => history.replaceState(history.state, '', '#%ZZ'))
+  await page.getByRole('button', { name: /Language:/ }).click()
+  await page.getByRole('menuitemradio', { name: 'Deutsch' }).click()
+  await expect(page).toHaveURL(/\/de-DE/)
+})
+
+test('fits a dense code and the form on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 720 })
+  await page.goto('/en-US/')
+  await page.getByRole('textbox', { name: 'Text' }).fill('a'.repeat(650))
+  await drawnCode(page)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
+})
+
+test('clears the copy confirmation when the link changes', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.goto('/en-US/')
+  const text = page.getByRole('textbox', { name: 'Text' })
+  await text.fill('first')
+  await page.getByRole('button', { name: 'Copy link' }).click()
+  await expect(page.getByText('Link copied')).toBeVisible()
+  await text.fill('latest')
+  await expect(page.getByText('Link copied')).toHaveCount(0)
+})
+
+test('updates the template list when another tab saves a style', async ({ page, context }) => {
+  await page.goto('/en-US/')
+  const other = await context.newPage()
+  await other.goto('/en-US/')
+  await expect(other.getByText('No templates saved yet.')).toBeVisible()
+  await page.getByLabel('Name of the template').fill('Demo')
+  await page.getByRole('button', { name: 'Save current style' }).click()
+  await expect(other.getByText('Demo', { exact: true })).toBeVisible()
 })
