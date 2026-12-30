@@ -214,7 +214,7 @@ try {
   await page.getByRole('menuitemradio', { name: 'Deutsch' }).click()
   await page.waitForURL((url) => url.pathname.replace(/\/$/, '') === `${base}/de-DE`)
   await page
-    .getByRole('heading', { level: 1, name: /QR-Codes mit eigenem Inhalt/ })
+    .getByRole('heading', { level: 1, name: 'QR-Code erstellen', exact: true })
     .waitFor({ timeout: 10_000 })
   await page.getByRole('button', { name: /^Darstellung/ }).click()
   await page.getByRole('menuitemradio', { name: 'Dunkel' }).click()

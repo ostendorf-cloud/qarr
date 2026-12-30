@@ -58,9 +58,10 @@ try {
   }
 
   // The root of each language leads to the first page of Getting started.
+  const firstGuide = '/getting-started/make-your-first-code'
   const roots: Record<string, string> = {
-    '/': '/getting-started/what-is-qarr',
-    '/de-DE': '/de-DE/getting-started/what-is-qarr',
+    '/': firstGuide,
+    '/de-DE': `/de-DE${firstGuide}`,
   }
   for (const path of [
     '/',
@@ -93,7 +94,7 @@ try {
     en: { prefix: '', name: 'English', menu: 'Change language', section: 'Getting started' },
     de: { prefix: '/de-DE', name: 'Deutsch', menu: 'Sprache wechseln', section: 'Erste Schritte' },
   }
-  for (const path of ['/getting-started/what-is-qarr', '/api/codes/createcode']) {
+  for (const path of [firstGuide, '/api/codes/createcode']) {
     for (const [from, to] of [
       [languages.en, languages.de],
       [languages.de, languages.en],
