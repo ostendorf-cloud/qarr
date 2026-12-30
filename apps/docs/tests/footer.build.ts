@@ -9,8 +9,16 @@ const html = (path: string) =>
 const version = process.env.VERSION?.trim()
 
 for (const prefix of ['', 'de-DE/']) {
+  test(`the ${prefix || 'en-US'} guide redirects keep the installation base path`, () => {
+    const target = `/__ss_base__/${prefix}getting-started/make-your-first-code`
+    assert.ok(html(`${prefix}getting-started/what-is-qarr/`).includes(`url=${target}"`))
+    const section = html(`${prefix}getting-started/`)
+    assert.ok(section.includes(`url=${target}"`))
+    assert.ok(section.includes(`location.replace("${target}"`))
+  })
+
   test(`the ${prefix || 'en-US'} home redirect leads to a guide with the product version`, () => {
-    const guide = `${prefix}getting-started/what-is-qarr`
+    const guide = `${prefix}getting-started/make-your-first-code`
     assert.ok(html(prefix).includes(`url=/__ss_base__/${guide}"`))
     const footers = html(`${guide}/`).match(/<footer\b.*?<\/footer>/gs) ?? []
     assert.equal(footers.length, 1)

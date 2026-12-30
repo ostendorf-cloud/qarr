@@ -3,8 +3,8 @@
     "name": "qarr"
   },
   "meta": {
-    "title": "qarr: QR codes with your own content, colors and logo",
-    "description": "Make a QR code from any text, style it, add your logo and export it as PNG or SVG. The code is drawn in your browser, what you type never reaches a server."
+    "title": "qarr: Make QR codes in your browser",
+    "description": "Make QR codes for links, Wi-Fi, contacts and more. Add your colors and logo, then download PNG or SVG. Your input stays in your browser."
   },
   "a11y": {
     "skip": "Skip to the content"
@@ -53,9 +53,13 @@
     "home": "To the start page"
   },
   "page": {
-    "title": "QR codes with your own content, colors and logo",
-    "lead": "The code is drawn in your browser. What you type never reaches a server.",
-    "address": "The settings of the code are part of the address of this page, after the #. Your browser does not send that part to the server."
+    "title": "Make a QR code",
+    "lead": "Generate QR codes in your browser. Your input stays on your device.",
+    "kinds": "Make codes for links, Wi-Fi, contacts, events and more.",
+    "style": "Add your colors and logo. Download a PNG or SVG.",
+    "batch": "Turn a CSV file into a ZIP of images or a PDF sheet.",
+    "example": "Example QR code for example.org",
+    "javascript": "Enable JavaScript to make a QR code in your browser."
   },
   "form": {
     "title": "Your code",
@@ -177,12 +181,12 @@
   },
   "preview": {
     "title": "Preview",
-    "empty": "Type a text or fill in the form to draw a code.",
+    "empty": "Enter text or fill in the form to see your code.",
     "failed": "This code cannot be drawn with these settings, or it does not read back. Change the text, the colors or the logo.",
     "canvas": "The drawn code",
     "summary": "Error correction level {level}, {modules} modules",
-    "verified": "This code was decoded back right after it was drawn.",
-    "adjusted": "The settings were adjusted so that the code still reads back.",
+    "verified": "qarr scanned this code successfully.",
+    "adjusted": "qarr adjusted the design so the code could be scanned.",
     "png": "Download PNG",
     "svg": "Download SVG"
   },
@@ -191,7 +195,7 @@
     "copy": "Copy link",
     "copied": "Link copied",
     "failed": "The link could not be copied. Copy the address from the address bar.",
-    "privacy": "The link holds the whole configuration, including the text. It is as private as the place you paste it.",
+    "privacy": "Anyone with the link can see what the code contains. Share it only with people you trust.",
     "long": "This link has {length} characters. Pasting it may look awkward in a chat message or a ticket.",
     "logo": "The logo is not part of the link."
   },

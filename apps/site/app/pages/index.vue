@@ -9,6 +9,7 @@ import { guidedOf } from '~/composables/useUrlFragment'
 // mounted, because the fragment never reaches the server.
 const { t, locale } = useI18n()
 const settings = useSiteSettings()
+const base = useRuntimeConfig().app.baseURL
 
 useHead(() =>
   buildHead({
@@ -16,6 +17,12 @@ useHead(() =>
     locale: locale.value,
     title: t('meta.title'),
     description: t('meta.description'),
+    image: {
+      url: `${settings.siteUrl}/social-preview.png`,
+      width: 1200,
+      height: 630,
+      alt: t('page.example'),
+    },
   }),
 )
 
@@ -28,8 +35,6 @@ const fragment = import.meta.client
   ? useUrlFragment(useRouter().options.history, code.text, code.style, code, opened.value || undefined)
   : { length: ref(0) }
 opened.value = ''
-// The server renders the page with no code, the browser restores one from the fragment. The
-// controls are rendered in the browser only, so both agree on the HTML they hydrate.
 
 function buildLink(): string {
   const encoded = encodeFragment(code.text.value, code.style.value, guidedOf(code))
@@ -56,42 +61,65 @@ onMounted(() => code.redraw())
 </script>
 
 <template>
-  <div class="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6">
-    <div class="flex flex-col gap-2">
-      <h1 class="text-3xl font-semibold tracking-tight">{{ t('page.title') }}</h1>
-      <p class="text-lg text-muted-foreground">{{ t('page.lead') }}</p>
-      <p class="text-sm text-muted-foreground">{{ t('page.address') }}</p>
+  <div class="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6">
+    <div class="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
+      <div class="flex flex-col gap-3">
+        <h1 class="text-3xl font-semibold tracking-tight">{{ t('page.title') }}</h1>
+        <p class="text-lg text-muted-foreground">{{ t('page.lead') }}</p>
+        <ul class="list-disc space-y-1 pl-5 text-sm">
+          <li>{{ t('page.kinds') }}</li>
+          <li>{{ t('page.style') }}</li>
+          <li>{{ t('page.batch') }}</li>
+        </ul>
+      </div>
+      <img
+        :src="`${base}example-code.png`"
+        :alt="t('page.example')"
+        width="266"
+        height="266"
+        class="size-24 rounded-md border [image-rendering:pixelated] sm:size-32"
+      />
     </div>
 
+    <noscript>{{ t('page.javascript') }}</noscript>
+
     <ClientOnly>
-      <template #fallback>
-        <div class="grid grid-cols-1 gap-6 lg:grid-cols-2" aria-busy="true">
-          <UiSkeleton class="h-96 w-full" />
-          <UiSkeleton class="h-96 w-full" />
-        </div>
-        <UiSkeleton class="mt-6 h-64 w-full" />
-      </template>
-      <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div class="flex flex-col gap-6">
-          <UiCard as="section" :aria-labelledby="'form-title'">
+      <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <UiCard as="section" :aria-labelledby="'form-title'">
+          <UiCardHeader>
+            <UiCardTitle id="form-title" as="h2">{{ t('form.title') }}</UiCardTitle>
+          </UiCardHeader>
+          <UiCardContent>
+            <QrForm
+              v-model:text="code.text.value"
+              v-model:qr-style="code.style.value"
+              v-model:kind="code.kind.value"
+              v-model:fields="code.fields.value"
+              :errors="code.errors.value"
+              :notice="code.notice.value"
+              :logo-blocked="code.kind.value === 'sepa'"
+              @switch-kind="code.switchKind"
+              @to-text="toText"
+            />
+          </UiCardContent>
+        </UiCard>
+
+        <div class="flex min-w-0 flex-col gap-6">
+          <UiCard as="section" :aria-labelledby="'preview-title'">
             <UiCardHeader>
-              <UiCardTitle id="form-title" as="h2">{{ t('form.title') }}</UiCardTitle>
+              <UiCardTitle id="preview-title" as="h2">{{ t('preview.title') }}</UiCardTitle>
             </UiCardHeader>
             <UiCardContent>
-              <QrForm
-                v-model:text="code.text.value"
-                v-model:qr-style="code.style.value"
-                v-model:kind="code.kind.value"
-                v-model:fields="code.fields.value"
-                :errors="code.errors.value"
-                :notice="code.notice.value"
-                :logo-blocked="code.kind.value === 'sepa'"
-                @switch-kind="code.switchKind"
-                @to-text="toText"
+              <QrPreview
+                :status="code.status.value"
+                :result="code.result.value"
+                :adjusted="code.adjusted.value"
+                :qr-style="code.drawStyle.value"
+                :build-link="buildLink"
+                :link-length="fragment.length.value"
               />
             </UiCardContent>
           </UiCard>
-
           <UiCard as="section" :aria-labelledby="'templates-title'">
             <UiCardHeader>
               <UiCardTitle id="templates-title" as="h2">{{ t('templates.title') }}</UiCardTitle>
@@ -105,22 +133,6 @@ onMounted(() => code.redraw())
             </UiCardContent>
           </UiCard>
         </div>
-
-        <UiCard as="section" :aria-labelledby="'preview-title'">
-          <UiCardHeader>
-            <UiCardTitle id="preview-title" as="h2">{{ t('preview.title') }}</UiCardTitle>
-          </UiCardHeader>
-          <UiCardContent>
-            <QrPreview
-              :status="code.status.value"
-              :result="code.result.value"
-              :adjusted="code.adjusted.value"
-              :qr-style="code.drawStyle.value"
-              :build-link="buildLink"
-              :link-length="fragment.length.value"
-            />
-          </UiCardContent>
-        </UiCard>
       </div>
 
       <UiCard as="section" :aria-labelledby="'batch-title'">

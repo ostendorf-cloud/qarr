@@ -41,8 +41,8 @@ DOCS = "https://docs.example.test"
 PAGES = ("/de-DE/", "/en-US/")
 # The start of each language of the docs, and the page it leads to.
 DOCS_ROOTS = {
-    "/": "/getting-started/what-is-qarr",
-    "/de-DE/": "/de-DE/getting-started/what-is-qarr",
+    "/": "/getting-started/make-your-first-code",
+    "/de-DE/": "/de-DE/getting-started/make-your-first-code",
 }
 # Made-up values: no name and no address of a person is in the repository.
 OPERATOR = {
