@@ -119,6 +119,28 @@ for (const { locale, lang, text, png, copy, batch } of pages) {
       await expect(page.locator('link[rel="alternate"][hreflang]')).toHaveCount(3)
     })
 
+    test('shows the product and its example without JavaScript', async ({ browser, baseURL }) => {
+      const context = await browser.newContext({ baseURL, javaScriptEnabled: false })
+      try {
+        const page = await context.newPage()
+        await page.goto(`/${locale}/`)
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+        const example = page.getByRole('img', { name: /example.org/ })
+        await expect(example).toBeVisible()
+        await expect.poll(() => example.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(266)
+        const notice = page.locator('noscript')
+        await expect(notice).toBeVisible()
+        expect(await notice.textContent()).toMatch(/Enable JavaScript|Aktiviere JavaScript/)
+        await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+          'content',
+          'https://qarr.de/social-preview.png',
+        )
+        expect((await page.request.get('/social-preview.png')).ok()).toBe(true)
+      } finally {
+        await context.close()
+      }
+    })
+
     test('puts the button of a new template on the line of its name field', async ({ page }) => {
       await page.goto(`/${locale}/`)
       const input = page.locator('form[data-name] input')
@@ -154,7 +176,7 @@ for (const { locale, lang, text, png, copy, batch } of pages) {
     }) => {
       await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: baseURL! })
       await page.goto(`/${locale}/`)
-      await expect(page.getByText(/Type a text|Gib einen Text ein/)).toBeVisible()
+      await expect(page.getByText(/fill in the form to see your code|um deinen Code zu sehen/)).toBeVisible()
 
       await page.getByRole('textbox', { name: text }).fill('https://example.org')
       const plain = await drawnCode(page)
@@ -327,6 +349,22 @@ for (const { locale, lang, text, png, copy, batch } of pages) {
     })
   })
 }
+
+test('skips to the editor without replacing the QR configuration in the address', async ({ page }) => {
+  await page.goto('/en-US/')
+  await page.getByRole('textbox', { name: 'Text' }).fill('https://example.org')
+  await drawnCode(page)
+  await expect(page).toHaveURL(/#.+/)
+  const shareUrl = page.url()
+
+  await page.getByRole('link', { name: 'Skip to the content' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('main')).toBeFocused()
+  await expect(page).toHaveURL(shareUrl)
+
+  await page.reload()
+  await expect(page.getByRole('textbox', { name: 'Text' })).toHaveValue('https://example.org')
+})
 
 test('switches the language and keeps the code in the link', async ({ page }) => {
   await page.goto('/de-DE/')

@@ -19,7 +19,7 @@ const base = {
 describe('QrPreview', () => {
   it('asks for a text while there is none', async () => {
     const wrapper = await mountSuspended(QrPreview, { props: base })
-    expect(wrapper.text()).toContain('Gib einen Text ein')
+    expect(wrapper.text()).toContain('Gib Text ein')
     expect(wrapper.find('canvas').exists()).toBe(false)
   })
 
@@ -36,10 +36,10 @@ describe('QrPreview', () => {
       props: { ...base, status: 'ready' as const, result, qrStyle: style },
     })
     expect(wrapper.find('canvas').attributes('aria-label')).toBe('Der gezeichnete Code')
-    expect(wrapper.text()).toContain('zurückgelesen')
+    expect(wrapper.text()).toContain('erfolgreich gescannt')
     const names = wrapper.findAll('button').map((button) => button.text())
     expect(names).toEqual(expect.arrayContaining(['PNG herunterladen', 'SVG herunterladen', 'Link kopieren']))
-    expect(wrapper.text()).toContain('so privat wie der Ort')
+    expect(wrapper.text()).toContain('Wer den Link hat, kann den Inhalt des Codes lesen')
   })
 
   it('warns when the link is longer than 600 characters, and not before', async () => {

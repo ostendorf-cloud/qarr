@@ -54,6 +54,7 @@ export function buildHead(input: HeadInput) {
       { property: 'og:image:height', content: String(image.height) },
       { property: 'og:image:alt', content: image.alt },
       { name: 'twitter:image', content: image.url },
+      { name: 'twitter:image:alt', content: image.alt },
     )
   }
   const link: LinkTag[] = [

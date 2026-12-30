@@ -3,8 +3,8 @@
     "name": "qarr"
   },
   "meta": {
-    "title": "qarr: QR-Codes mit eigenem Inhalt, eigenen Farben und Logo",
-    "description": "Erzeuge aus beliebigem Text einen QR-Code, gestalte ihn, füge dein Logo hinzu und exportiere ihn als PNG oder SVG. Der Code entsteht in deinem Browser, was du eingibst, erreicht keinen Server."
+    "title": "qarr: QR-Codes im Browser erstellen",
+    "description": "Erstelle QR-Codes für Links, WLAN, Kontakte und mehr. Gestalte sie mit deinen Farben und deinem Logo und lade PNG oder SVG herunter. Deine Eingaben bleiben im Browser."
   },
   "a11y": {
     "skip": "Zum Inhalt springen"
@@ -53,9 +53,13 @@
     "home": "Zur Startseite"
   },
   "page": {
-    "title": "QR-Codes mit eigenem Inhalt, eigenen Farben und Logo",
-    "lead": "Der Code entsteht in deinem Browser. Was du eingibst, erreicht keinen Server.",
-    "address": "Die Einstellungen des Codes stehen in der Adresse dieser Seite, hinter dem #. Dein Browser sendet diesen Teil nicht an den Server."
+    "title": "QR-Code erstellen",
+    "lead": "Deine QR-Codes entstehen im Browser. Deine Eingaben bleiben auf deinem Gerät.",
+    "kinds": "Erstelle Codes für Links, WLAN, Kontakte, Termine und mehr.",
+    "style": "Wähle Farben und Logo und lade deinen Code als PNG oder SVG herunter.",
+    "batch": "Erstelle aus einer CSV-Datei ein ZIP mit Bildern oder einen PDF-Bogen.",
+    "example": "Beispiel für einen QR-Code, der example.org öffnet",
+    "javascript": "Aktiviere JavaScript, um im Browser einen QR-Code zu erstellen."
   },
   "form": {
     "title": "Dein Code",
@@ -177,12 +181,12 @@
   },
   "preview": {
     "title": "Vorschau",
-    "empty": "Gib einen Text ein oder fülle das Formular aus, um einen Code zu zeichnen.",
+    "empty": "Gib Text ein oder fülle das Formular aus, um deinen Code zu sehen.",
     "failed": "Mit diesen Einstellungen lässt sich der Code nicht zeichnen oder er lässt sich nicht zurücklesen. Ändere den Text, die Farben oder das Logo.",
     "canvas": "Der gezeichnete Code",
     "summary": "Fehlerkorrektur Stufe {level}, {modules} Module",
-    "verified": "Dieser Code wurde gleich nach dem Zeichnen zurückgelesen.",
-    "adjusted": "Die Einstellungen wurden angepasst, damit sich der Code noch zurücklesen lässt.",
+    "verified": "qarr hat diesen Code erfolgreich gescannt.",
+    "adjusted": "qarr hat das Design angepasst, damit sich der Code scannen lässt.",
     "png": "PNG herunterladen",
     "svg": "SVG herunterladen"
   },
@@ -191,7 +195,7 @@
     "copy": "Link kopieren",
     "copied": "Link kopiert",
     "failed": "Der Link ließ sich nicht kopieren. Kopiere die Adresse aus der Adresszeile.",
-    "privacy": "Der Link enthält die ganze Konfiguration, auch den Text. Er ist so privat wie der Ort, an dem du ihn einfügst.",
+    "privacy": "Wer den Link hat, kann den Inhalt des Codes lesen. Teile ihn nur mit Personen, denen du vertraust.",
     "long": "Dieser Link hat {length} Zeichen. Er kann in einer Chatnachricht oder einem Ticket unhandlich wirken.",
     "logo": "Das Logo gehört nicht zum Link."
   },

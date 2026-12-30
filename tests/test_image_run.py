@@ -33,8 +33,8 @@ class DocsPagesTest(unittest.TestCase):
         self.assertEqual(
             DOCS_KIND.pages,
             (
-                "/getting-started/what-is-qarr",
-                "/de-DE/getting-started/what-is-qarr",
+                "/getting-started/make-your-first-code",
+                "/de-DE/getting-started/make-your-first-code",
             ),
         )
         self.assertEqual(SITE.pages, ("/de-DE/", "/en-US/"))
@@ -115,8 +115,8 @@ def redirect(target: str) -> str:
 
 
 class CheckRoot(unittest.TestCase):
-    ENGLISH = "/getting-started/what-is-qarr"
-    GERMAN = "/de-DE/getting-started/what-is-qarr"
+    ENGLISH = "/getting-started/make-your-first-code"
+    GERMAN = "/de-DE/getting-started/make-your-first-code"
 
     def test_the_start_of_each_language_leads_to_its_first_page(self) -> None:
         self.assertEqual(image_run.check_root("/", 200, HEADERS, redirect(self.ENGLISH)), [])
