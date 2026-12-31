@@ -1,23 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0
-# release-me opens and updates the release pull request. The merge of that pull request is the
-# approval: this workflow then tags the commit and creates the release as a draft. It builds,
-# signs and publishes the images of the site, of the API and of the docs with their SBOM and provenance, and the chart. Only when
-# both are there does it make the release public. Nobody runs a release by hand.
-#
-# A manual run with a tag repeats the publish for that existing tag, for example after a failure.
-# It works only on the default branch, and the tag must be on the default branch and have a
-# release. A repeat completes what is missing: an image that is in the registry is only signed if
-# it has no signature. A version in the registry is never overwritten. Every run builds the
-# content of the tag, but the images with the build recipe of the commit of the workflow
-# (build/site/Containerfile, build/api/Containerfile, build/docs/Containerfile), because a run can finish an earlier
-# release that failed, and the repair can be in that recipe. A push to main resumes a release
-# that is still a draft in the same way.
-#
-# Needs the variable GH_APP_RELEASE_CLIENT_ID and the secret GH_APP_RELEASE_PRIVATE_KEY of a GitHub App that is
-# installed on this repository with write access to contents, pull requests and issues.
-#
-# After the first release the packages qarr-site, qarr-api, qarr-docs and charts/qarr must be made public in the settings of GitHub, so that the images and the
-# chart can be pulled without a pull secret.
 name: release
 
 on:
@@ -25,12 +6,6 @@ on:
     branches: [main]
   pull_request:
     types: [labeled, unlabeled]
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: The existing release tag to publish, for example v1.2.3
-        required: true
-        type: string
 
 permissions:
   contents: read
@@ -46,7 +21,6 @@ jobs:
     timeout-minutes: 15
     # A label event only counts on a release pull request of this repository. The list is the
     # default of release-me.yaml, spelled out: a condition cannot read the configuration.
-    # A manual run skips this job.
     # The job mints the App token. Without the variable it is skipped, not failed, and nothing publishes.
     if: >-
       vars.GH_APP_RELEASE_CLIENT_ID != '' &&
@@ -87,172 +61,49 @@ jobs:
         with:
           token: ${{ steps.app-token.outputs.token }}
 
-  # Before anything is built: the tag is on main. On the path of a push the tag and the fact that
-  # a release was created come from the release step. A pull request event never reaches the
-  # publish jobs. A manual run publishes only when it was started on the default branch. The
-  # release job is skipped on a manual run, so the condition does not wait for it.
   preflight:
     needs: release
-    if: >-
-      !cancelled() &&
-      github.event_name != 'pull_request' &&
-      ((github.event_name == 'push' && needs.release.outputs.released == 'true') ||
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+    if: github.event_name == 'push' && needs.release.outputs.released == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    permissions:
-      contents: read
+    outputs:
+      revision: ${{ steps.source.outputs.revision }}
+      version: ${{ steps.source.outputs.version }}
     env:
-      RELEASE_TAG: ${{ inputs.tag || needs.release.outputs.tag }}
+      RELEASE_TAG: ${{ needs.release.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The whole history and every tag, to tell whether the tag is on main.
           fetch-depth: 0
           fetch-tags: true
           persist-credentials: false
       - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
           install_args: python task
-      - run: task release:verify
+      - id: source
+        run: task release:verify
 
-
-  site:
-    needs: [release, preflight]
-    if: >-
-      !cancelled() && github.event_name != 'pull_request' &&
-      needs.preflight.result == 'success'
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
+  images:
+    needs: preflight
     permissions:
       contents: read
       packages: write
       id-token: write
-    env:
-      RELEASE_TAG: ${{ inputs.tag || needs.release.outputs.tag }}
-      REPO_OWNER: ${{ github.repository_owner }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: refs/tags/${{ env.RELEASE_TAG }}
-          persist-credentials: false
-      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
-        with:
-          install_args: python task cosign gh
-      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      # A run can finish an earlier release that failed, and the repair can be in the build
-      # recipe. So every run takes the Containerfile from the commit of the workflow. The content
-      # of the site stays that of the tag, and HEAD stays on the tag, so the revision label is
-      # unchanged. When the tag is the commit of the workflow, the step changes nothing.
-      # The repository is public, so the fetch needs no credential.
-      - name: Take the build recipe from the commit of the workflow
-        run: |
-          git fetch --depth=1 origin "$GITHUB_SHA"
-          git checkout "$GITHUB_SHA" -- build/site/Containerfile
-      # The token asks the GitHub API whether the package exists, for a registry answer of denied.
-      - run: task release:image IMAGE=site PUBLISH=true
-        env:
-          GH_TOKEN: ${{ github.token }}
-
-  api:
-    needs: [release, preflight]
-    if: >-
-      !cancelled() && github.event_name != 'pull_request' &&
-      needs.preflight.result == 'success'
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    permissions:
-      contents: read
-      packages: write
-      id-token: write
-    env:
-      RELEASE_TAG: ${{ inputs.tag || needs.release.outputs.tag }}
-      REPO_OWNER: ${{ github.repository_owner }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: refs/tags/${{ env.RELEASE_TAG }}
-          persist-credentials: false
-      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
-        with:
-          install_args: python task cosign gh
-      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      # A run can finish an earlier release that failed, and the repair can be in the build
-      # recipe. So every run takes the Containerfile from the commit of the workflow. The content
-      # of the API stays that of the tag, and HEAD stays on the tag, so the revision label is
-      # unchanged. When the tag is the commit of the workflow, the step changes nothing.
-      # The repository is public, so the fetch needs no credential.
-      - name: Take the build recipe from the commit of the workflow
-        run: |
-          git fetch --depth=1 origin "$GITHUB_SHA"
-          git checkout "$GITHUB_SHA" -- build/api/Containerfile
-      # The token asks the GitHub API whether the package exists, for a registry answer of denied.
-      - run: task release:image IMAGE=api PUBLISH=true
-        env:
-          GH_TOKEN: ${{ github.token }}
-
-  docs:
-    needs: [release, preflight]
-    if: >-
-      !cancelled() && github.event_name != 'pull_request' &&
-      needs.preflight.result == 'success'
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    permissions:
-      contents: read
-      packages: write
-      id-token: write
-    env:
-      RELEASE_TAG: ${{ inputs.tag || needs.release.outputs.tag }}
-      REPO_OWNER: ${{ github.repository_owner }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: refs/tags/${{ env.RELEASE_TAG }}
-          persist-credentials: false
-      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
-        with:
-          install_args: python task cosign gh
-      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      # A run can finish an earlier release that failed, and the repair can be in the build
-      # recipe. So every run takes the Containerfile from the commit of the workflow. The content
-      # of the docs stays that of the tag, and HEAD stays on the tag, so the revision label is
-      # unchanged. When the tag is the commit of the workflow, the step changes nothing.
-      # The repository is public, so the fetch needs no credential.
-      - name: Take the build recipe from the commit of the workflow
-        run: |
-          git fetch --depth=1 origin "$GITHUB_SHA"
-          git checkout "$GITHUB_SHA" -- build/docs/Containerfile
-      # The token asks the GitHub API whether the package exists, for a registry answer of denied.
-      - run: task release:image IMAGE=docs PUBLISH=true
-        env:
-          GH_TOKEN: ${{ github.token }}
+    uses: ostendorf-cloud/workflows/.github/workflows/common-image.yaml@276a8791650b0023834d02d721ac3f2cc8f06e9b # v0.3.0
+    with:
+      ref: ${{ needs.preflight.outputs.revision }}
+      tags: '["${{ needs.preflight.outputs.version }}"]'
+      publish: true
+      images: >-
+        [
+          {"name":"ghcr.io/${{ github.repository_owner }}/qarr-site","context":".","file":"build/site/Containerfile","args":"VERSION=${{ needs.preflight.outputs.version }}\nREVISION=${{ needs.preflight.outputs.revision }}"},
+          {"name":"ghcr.io/${{ github.repository_owner }}/qarr-api","context":".","file":"build/api/Containerfile","args":"VERSION=${{ needs.preflight.outputs.version }}\nREVISION=${{ needs.preflight.outputs.revision }}"},
+          {"name":"ghcr.io/${{ github.repository_owner }}/qarr-docs","context":".","file":"build/docs/Containerfile","args":"VERSION=${{ needs.preflight.outputs.version }}\nREVISION=${{ needs.preflight.outputs.revision }}"}
+        ]
 
   # The chart comes after the images it points at.
   chart:
-    needs: [release, site, api, docs]
-    if: >-
-      !cancelled() && github.event_name != 'pull_request' &&
-      needs.site.result == 'success' && needs.api.result == 'success' &&
-      needs.docs.result == 'success'
+    needs: [release, images]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -260,7 +111,7 @@ jobs:
       packages: write
       id-token: write
     env:
-      RELEASE_TAG: ${{ inputs.tag || needs.release.outputs.tag }}
+      RELEASE_TAG: ${{ needs.release.outputs.tag }}
       REPO_OWNER: ${{ github.repository_owner }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -283,15 +134,12 @@ jobs:
   # The release becomes public only when the images and the chart are there.
   publish:
     needs: [release, chart]
-    if: >-
-      !cancelled() && github.event_name != 'pull_request' &&
-      needs.chart.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
     env:
-      RELEASE_TAG: ${{ inputs.tag || needs.release.outputs.tag }}
+      RELEASE_TAG: ${{ needs.release.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
