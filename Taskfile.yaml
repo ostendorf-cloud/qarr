@@ -455,13 +455,14 @@ tasks:
       - python scripts/release.py {{if eq .PUBLISH "true"}}--publish {{end}}chart
 
   release:image:
-    desc: Build a release image, IMAGE=site, IMAGE=api or IMAGE=docs, for amd64 and arm64. With PUBLISH=true push it with SBOM and provenance and sign it. Needs RELEASE_TAG and REPO_OWNER
+    desc: Build a release image locally for amd64 and arm64. Needs IMAGE, RELEASE_TAG and REPO_OWNER
     requires:
       vars: [IMAGE]
-    vars:
-      PUBLISH: '{{.PUBLISH | default "false"}}'
+    preconditions:
+      - sh: 'test "{{.PUBLISH | default "false"}}" != true'
+        msg: The shared image workflow publishes release images
     cmds:
-      - python scripts/release.py {{if eq .PUBLISH "true"}}--publish {{end}}image {{.IMAGE}}
+      - python scripts/release.py image {{.IMAGE}}
 
   release:next:
     desc: Show the next version and the changelog that the commits since the last tag demand. Writes nothing

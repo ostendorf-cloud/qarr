@@ -43,6 +43,12 @@ Each check is its own task named `check:<name>`. CI runs one job per check, name
 
 ## Releases
 
-Releases are cut with `release-me`. It keeps one release pull request open with the next version and the changelog. Merging that pull request tags the commit and creates the release as a draft. The workflow `release` then builds the images `ghcr.io/<owner>/qarr-site` and `ghcr.io/<owner>/qarr-api` for `linux/amd64` and `linux/arm64`, pushes it with an SBOM and a provenance attestation and signs it with keyless `cosign`. After the images it pushes the chart as `oci://ghcr.io/<owner>/charts/qarr` and signs it. When the images and the chart are there, the workflow makes the release public.
+`release-me` keeps a pull request open with the next version and the changelog. Merging it tags the commit and creates a draft GitHub release. The `release` workflow builds `qarr-site`, `qarr-api` and `qarr-docs` from that commit. Each image builds on separate native `linux/amd64` and `linux/arm64` runners. The shared workflow requires both digests and their attestations before it assembles and signs the image index in GHCR. Each index has the version tag without the leading `v`, with SBOM and provenance attestations for each platform. The workflow then pushes and signs `oci://ghcr.io/ostendorf-cloud/charts/qarr` before making the GitHub release public.
 
-Releases start once the variable `GH_APP_RELEASE_CLIENT_ID` and the secret `GH_APP_RELEASE_PRIVATE_KEY` of a GitHub App with write access to contents, pull requests and issues exist. After the first release the owner makes the packages `qarr-site`, `qarr-api` and `charts/qarr` public in the package settings.
+The `image-build` workflow builds all three images on both native runners for each pull request. It uses a read-only token and publishes nothing.
+
+If publishing fails, choose **Re-run failed jobs** in the original `release` run while its digest artifacts are available. When those artifacts expire, cut a new patch release.
+
+Cosign uses the OIDC issuer `https://token.actions.githubusercontent.com`. For images built by the shared workflow at v0.3.0, use the certificate identity `https://github.com/ostendorf-cloud/workflows/.github/workflows/common-image.yaml@276a8791650b0023834d02d721ac3f2cc8f06e9b` and check that the certificate names `ostendorf-cloud/qarr` and `refs/heads/main` as the caller repository and ref. Older images and the chart use `https://github.com/ostendorf-cloud/qarr/.github/workflows/release.yaml@refs/heads/main`.
+
+Releases start once the variable `GH_APP_RELEASE_CLIENT_ID` and the secret `GH_APP_RELEASE_PRIVATE_KEY` of a GitHub App with write access to contents, pull requests and issues exist. After the first release the owner makes the packages `qarr-site`, `qarr-api`, `qarr-docs` and `charts/qarr` public in the package settings.
