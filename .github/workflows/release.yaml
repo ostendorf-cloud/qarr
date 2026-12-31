@@ -80,11 +80,8 @@ jobs:
       - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
           install_args: python task
-      - run: task release:verify
       - id: source
-        run: |
-          revision=$(git rev-parse --verify "refs/tags/${RELEASE_TAG}^{commit}")
-          printf 'revision=%s\nversion=%s\n' "$revision" "${RELEASE_TAG#v}" >> "$GITHUB_OUTPUT"
+        run: task release:verify
 
   images:
     needs: preflight

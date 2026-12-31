@@ -10,6 +10,7 @@ from contextlib import redirect_stderr
 from datetime import UTC, datetime
 from io import StringIO
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -154,17 +155,67 @@ CHART = 'version: 1.2.3\nappVersion: "1.2.3"\n'
 
 
 class Verify(unittest.TestCase):
-    def test_a_tag_on_main_with_a_matching_chart_passes(self) -> None:
-        release.verify_tag(Recorder(answers={"git show": CHART}), "v1.2.3")
+    def test_a_protected_release_push_outputs_the_peeled_commit_and_version(self) -> None:
+        run = Recorder(
+            answers={
+                "git rev-parse --verify refs/tags/v1.2.3^{commit}": REVISION,
+                "git show": CHART,
+            }
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "output"
+            env = {
+                "GITHUB_ACTIONS": "true",
+                "GITHUB_WORKFLOW": "release",
+                "GITHUB_REF_PROTECTED": "true",
+                "GITHUB_OUTPUT": str(output),
+                "RELEASE_TAG": "v1.2.3",
+            }
+            with (
+                patch.dict("os.environ", env, clear=True),
+                patch.object(release, "subprocess_runner", run),
+            ):
+                self.assertEqual(release.main(["release.py", "verify"]), 0)
+            self.assertEqual(
+                output.read_text(encoding="utf-8"), f"revision={REVISION}\nversion=1.2.3\n"
+            )
+
+    def test_an_unprotected_push_or_invalid_tag_outputs_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "output"
+            for protected, tag, error in (
+                ("false", "v1.2.3", "requires protection on main"),
+                ("true", "latest", "is not a release tag"),
+            ):
+                with self.subTest(protected=protected, tag=tag):
+                    run = Recorder()
+                    env = {
+                        "GITHUB_ACTIONS": "true",
+                        "GITHUB_WORKFLOW": "release",
+                        "GITHUB_REF_PROTECTED": protected,
+                        "GITHUB_OUTPUT": str(output),
+                        "RELEASE_TAG": tag,
+                    }
+                    with (
+                        patch.dict("os.environ", env, clear=True),
+                        patch.object(release, "subprocess_runner", run),
+                        redirect_stderr(StringIO()) as stderr,
+                    ):
+                        self.assertEqual(release.main(["release.py", "verify"]), 1)
+                    self.assertIn(error, stderr.getvalue())
+                    self.assertFalse(output.exists())
+                    self.assertEqual(run.commands, [])
 
     def test_a_chart_of_another_version_fails(self) -> None:
-        run = Recorder(answers={"git show": 'version: 1.2.2\nappVersion: "1.2.3"\n'})
-        with self.assertRaises(ValueError):
+        run = Recorder(
+            answers={"git rev-parse": REVISION, "git show": 'version: 1.2.2\nappVersion: "1.2.3"\n'}
+        )
+        with self.assertRaisesRegex(ValueError, "version"):
             release.verify_tag(run, "v1.2.3")
 
     def test_a_tag_off_main_fails(self) -> None:
-        run = Recorder(fail={"git merge-base": ""}, answers={"git show": CHART})
-        with self.assertRaises(ValueError):
+        run = Recorder(fail={"git merge-base": ""}, answers={"git rev-parse": REVISION})
+        with self.assertRaisesRegex(ValueError, "is not an ancestor"):
             release.verify_tag(run, "v1.2.3")
 
 

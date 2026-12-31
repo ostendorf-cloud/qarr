@@ -266,15 +266,17 @@ def release_chart(
     sign_if_missing(run, reference, found[-1], repository)
 
 
-def verify_tag(run: Runner, tag: str) -> None:
-    """Before anything is built: the tag is a release tag on main and matches the chart."""
+def verify_tag(run: Runner, tag: str) -> tuple[str, str]:
+    """Return the commit and version of a release tag on main that matches the chart."""
     version = version_from_tag(tag)
+    revision = git_revision(run, f"refs/tags/{tag}^{{commit}}")
     try:
-        run(["git", "merge-base", "--is-ancestor", f"refs/tags/{tag}", "origin/main"], None, None)
+        run(["git", "merge-base", "--is-ancestor", revision, "origin/main"], None, None)
     except subprocess.CalledProcessError as error:
         raise ValueError(f"the tag {tag} is not an ancestor of main") from error
-    shown = run(["git", "show", f"refs/tags/{tag}:charts/qarr/Chart.yaml"], None, None)
+    shown = run(["git", "show", f"{revision}:charts/qarr/Chart.yaml"], None, None)
     check_chart_versions(shown, version)
+    return revision, version
 
 
 def publish_release(run: Runner, tag: str) -> None:
@@ -303,9 +305,9 @@ def subprocess_runner(
     return result.stdout
 
 
-def git_revision(run: Runner) -> str:
-    """The full hash of the commit that is checked out."""
-    revision = run(["git", "rev-parse", "HEAD"], None, None).strip()
+def git_revision(run: Runner, ref: str = "HEAD") -> str:
+    """The full hash resolved from a Git ref."""
+    revision = run(["git", "rev-parse", "--verify", ref], None, None).strip()
     if not re.fullmatch(r"[0-9a-f]{40}", revision):
         raise ValueError("git gave no commit hash")
     return revision
@@ -345,8 +347,15 @@ def main(argv: list[str]) -> int:
         elif args.step == "publish":
             publish_release(run, tag)
         else:
-            verify_tag(run, tag)
-    except (ValueError, subprocess.CalledProcessError) as error:
+            if env.get("GITHUB_REF_PROTECTED") != "true":
+                raise ValueError("the release push requires protection on main")
+            output = env.get("GITHUB_OUTPUT")
+            if not output:
+                raise ValueError("GITHUB_OUTPUT is required for release verification")
+            revision, version = verify_tag(run, tag)
+            with Path(output).open("a", encoding="utf-8") as outputs:
+                outputs.write(f"revision={revision}\nversion={version}\n")
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
         print(f"release: {error}", file=sys.stderr)
         return 1
     return 0

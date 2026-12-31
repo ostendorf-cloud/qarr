@@ -476,7 +476,7 @@ tasks:
       - python scripts/release.py publish
 
   release:verify:
-    desc: Check that RELEASE_TAG is a release tag on main and matches the version of the chart. Runs only in the release workflow
+    desc: Verify the release tag on protected main and expose its commit and chart version to the release workflow
     cmds:
       - python scripts/release.py verify
 
