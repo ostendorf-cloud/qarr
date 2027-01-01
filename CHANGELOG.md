@@ -1,5 +1,14 @@
 # Changelog
 
+## [v0.3.1](https://github.com/ostendorf-cloud/qarr/compare/v0.3.0...v0.3.1) (2027-01-01)
+
+### Bug Fixes
+
+- **site:** show the consumer dispute resolution note in the imprint ([#31](https://github.com/ostendorf-cloud/qarr/pull/31))
+- **web:** polish the QR generator and docs walkthrough ([#29](https://github.com/ostendorf-cloud/qarr/pull/29))
+- **site:** keep QR edits and controls in sync ([#27](https://github.com/ostendorf-cloud/qarr/pull/27))
+- **deps:** update minor and patch updates ([#22](https://github.com/ostendorf-cloud/qarr/pull/22))
+
 ## [v0.3.0](https://github.com/ostendorf-cloud/qarr/compare/v0.2.1...v0.3.0) (2026-12-28)
 
 ### Features
