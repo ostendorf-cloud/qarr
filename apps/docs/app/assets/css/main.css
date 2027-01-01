@@ -57,3 +57,12 @@
   --input: oklch(0.55 0.02 255);
   --ring: oklch(0.72 0.14 262);
 }
+
+/*
+ * The API reference layer of duxt writes its utilities outside of any cascade layer, so its `hidden`
+ * wins over the `has-[nav]:flex` with which the shared footer shows its links. Without this rule the
+ * links to the imprint and the privacy policy are in the page, but nobody sees them.
+ */
+footer .has-\[nav\]\:flex:has(nav) {
+  display: flex;
+}
