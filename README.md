@@ -77,11 +77,11 @@ The page calls no API. Scripts that need a code call `qarr-api`, a second servic
 
 | Route                | What it does                                                                     |
 | -------------------- | -------------------------------------------------------------------------------- |
-| `POST /api/v1/codes` | Draws a code from the JSON of a share link and answers it as a PNG or an SVG     |
+| `POST /v1/codes`     | Draws a code from the JSON of a share link and answers it as a PNG or an SVG     |
 
-The service itself serves `/v1/codes`. Only the chart routes `/api` on the host of the site to it and strips the prefix. Compose and `task dev` publish the service on its own port, where the path is `/v1/codes`. The contract is [api/openapi.yaml](api/openapi.yaml).
+The API has a host of its own, which the chart sets with `api.ingressHost`, for example `https://api.example.com/v1/codes`. When that value is empty, the chart routes `/api` on the host of the site to the service and strips the prefix, so the address is `https://<host>/api/v1/codes`. Compose and `task dev` publish the service on its own port. The record is [decisions/0005](decisions/0005-the-api-has-a-host-of-its-own.md). The contract is [api/openapi.yaml](api/openapi.yaml).
 
-The example calls the local service of `task up`. Behind the chart, the URL is `https://<host>/api/v1/codes`.
+The example calls the local service of `task up`.
 
 ```sh
 curl -sS -X POST http://localhost:3301/v1/codes \
@@ -124,7 +124,7 @@ An invalid setting stops the start with an error that names it. An error about a
 
 ### MCP
 
-An agent can make codes through the Model Context Protocol at `POST /api/v1/mcp` (`/v1/mcp` in the service). The endpoint is stateless and answers one JSON body per call. qarr stores nothing: no code, no text, no token. An agent skill that explains the tools is [skills/qarr/SKILL.md](skills/qarr/SKILL.md). The record is [decisions/0004](decisions/0004-the-mcp-endpoint-reads-static-tokens-from-a-mounted-file.md).
+An agent can make codes through the Model Context Protocol at `POST /v1/mcp`, on the same host as the API. The endpoint is stateless and answers one JSON body per call. qarr stores nothing: no code, no text, no token. An agent skill that explains the tools is [skills/qarr/SKILL.md](skills/qarr/SKILL.md). The record is [decisions/0004](decisions/0004-the-mcp-endpoint-reads-static-tokens-from-a-mounted-file.md).
 
 | Tool                | Scope   | What it does                                                                     |
 | ------------------- | ------- | -------------------------------------------------------------------------------- |

@@ -143,7 +143,7 @@ api:
   # -- Name of an existing Secret with the keys in its entry `api-keys`, one per line. The chart mounts it as a file and never holds a key. Empty means the API is closed. Make a key with `openssl rand -base64 32`.
   keysSecret: ""
   mcp:
-    # -- Name of an existing Secret with the tokens of the MCP endpoint (`/api/v1/mcp`) in its entry `mcp-tokens`, one line per token: `name scope expires sha256`, for example `agent write 2027-06-30T00:00:00Z <64 hex digits>`. The scope is `read` or `write`, the expiry is RFC 3339 and the hash is the SHA-256 of the whole token, `qarr_` included. The chart mounts the Secret as a file and never holds a token. Empty means the endpoint is closed and answers every call with 401. Mint a token and its line with `t="qarr_$(openssl rand -base64 32 \| tr '+/' '-_' \| tr -d '=\n')"; echo "agent write 2027-06-30T00:00:00Z $(printf %s "$t" \| openssl dgst -sha256 -r \| cut -d' ' -f1)"`, and hand `$t` to the agent. With tokens the log level must be `info` or `debug`, because the audit line of a call is an info line.
+    # -- Name of an existing Secret with the tokens of the MCP endpoint (`/v1/mcp`) in its entry `mcp-tokens`, one line per token: `name scope expires sha256`, for example `agent write 2027-06-30T00:00:00Z <64 hex digits>`. The scope is `read` or `write`, the expiry is RFC 3339 and the hash is the SHA-256 of the whole token, `qarr_` included. The chart mounts the Secret as a file and never holds a token. Empty means the endpoint is closed and answers every call with 401. Mint a token and its line with `t="qarr_$(openssl rand -base64 32 \| tr '+/' '-_' \| tr -d '=\n')"; echo "agent write 2027-06-30T00:00:00Z $(printf %s "$t" \| openssl dgst -sha256 -r \| cut -d' ' -f1)"`, and hand `$t` to the agent. With tokens the log level must be `info` or `debug`, because the audit line of a call is an info line.
     tokensSecret: ""
     # -- Browser origins that may call the MCP endpoint, each as `scheme://host[:port]`, for example `https://claude.ai`. A call without an `Origin` header is not from a page and is not checked. Any other origin gets 403. Empty allows no page.
     origins: []
@@ -153,8 +153,14 @@ api:
   logLevel: info
   # -- Resources of the container.
   resources: {}
-  # -- Annotations of the Ingress of the API. The Ingress routes the path `/api` below the path of the site. The controller must remove that prefix before the call reaches the Service, so set the annotations that do it for your controller.
+  # -- Host name of the API, for example `api.qarr.example.com`. The API then answers at `https://` and this name, at `/v1/codes` and `/v1/mcp`, and no longer below `/api` on the host of the site. `ingressEnabled` and `httpRouteEnabled` create its Ingress and its HTTPRoute. Empty means the API is at `/api` below the path of the site.
+  ingressHost: ""
+  # -- Annotations of the Ingress of the API. Without `api.ingressHost` the Ingress routes the path `/api` below the path of the site, and the controller must remove that prefix before the call reaches the Service: set the annotations that do it for your controller. With `api.ingressHost` there is no prefix to remove.
   ingressAnnotations: {}
+  # -- Name of the secret with the certificate of `api.ingressHost`. Empty means the Ingress of that host has no TLS section. Without `api.ingressHost` the Ingress uses `ingressTlsSecret`.
+  ingressTlsSecret: ""
+  # -- Gateways the HTTPRoute of `api.ingressHost` attaches to, as `parentRefs` entries. Empty means the ones of `httpRouteParentRefs`.
+  httpRouteParentRefs: []
   # -- Extra environment variables of the container. The settings the chart owns are refused.
   extraEnv: []
 

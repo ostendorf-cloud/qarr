@@ -75,7 +75,7 @@ tasks:
     vars:
       SCHEMAS: "https://raw.githubusercontent.com/datreeio/CRDs-catalog/3b743852b824013b4c6f16fbe7668882adb3e9af/{{`{{.Group}}`}}/{{`{{.ResourceKind}}`}}_{{`{{.ResourceAPIVersion}}`}}.json"
     cmds:
-      - for: [minimal-values.yaml, all-values.yaml, httproute-values.yaml]
+      - for: [minimal-values.yaml, all-values.yaml, httproute-values.yaml, api-host-values.yaml]
         cmd: helm template site charts/qarr --values charts/qarr/ci/{{.ITEM}} | kubeconform -strict -summary -kubernetes-version 1.33.0 -schema-location default -schema-location "{{.SCHEMAS}}" -
 
   check:chart-lint:

@@ -2,6 +2,7 @@
 suite: the routes of the API
 templates:
   - api-ingress.yaml
+  - api-httproute.yaml
   - httproute.yaml
 tests:
   - it: creates no Ingress of the API by default
@@ -120,3 +121,131 @@ tests:
       - lengthEqual:
           path: spec.rules
           count: 1
+
+  - it: creates no HTTPRoute of its own for the API without api.ingressHost
+    template: api-httproute.yaml
+    set:
+      httpRouteEnabled: true
+      ingressHost: qarr.example.test
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: routes the whole host of the API to its Service without a rewrite
+    template: api-httproute.yaml
+    set:
+      httpRouteEnabled: true
+      ingressHost: qarr.example.test
+      api.ingressHost: api.qarr.example.test
+      httpRouteParentRefs:
+        - name: gateway
+    asserts:
+      - equal:
+          path: spec.hostnames
+          value: [api.qarr.example.test]
+      - equal:
+          path: spec.parentRefs
+          value:
+            - name: gateway
+      - equal:
+          path: spec.rules
+          value:
+            - matches:
+                - path:
+                    type: PathPrefix
+                    value: /
+              backendRefs:
+                - name: RELEASE-NAME-qarr-api
+                  port: 8080
+
+  - it: attaches the HTTPRoute of the API to its own Gateways
+    template: api-httproute.yaml
+    set:
+      httpRouteEnabled: true
+      api.ingressHost: api.qarr.example.test
+      httpRouteParentRefs:
+        - name: gateway
+      api.httpRouteParentRefs:
+        - name: api-gateway
+    asserts:
+      - equal:
+          path: spec.parentRefs
+          value:
+            - name: api-gateway
+
+  - it: has no rule for /api on the host of the site when the API has its own host
+    template: httproute.yaml
+    set:
+      httpRouteEnabled: true
+      ingressHost: qarr.example.test
+      api.ingressHost: api.qarr.example.test
+    asserts:
+      - lengthEqual:
+          path: spec.rules
+          count: 1
+      - equal:
+          path: spec.rules[0].backendRefs[0].port
+          value: 3000
+
+  - it: moves the Ingress of the API to its own host with its own certificate
+    template: api-ingress.yaml
+    set:
+      ingressEnabled: true
+      ingressHost: qarr.example.test
+      ingressPath: /qarr
+      ingressTlsSecret: qarr-tls
+      api.ingressHost: api.qarr.example.test
+      api.ingressTlsSecret: qarr-api-tls
+    asserts:
+      - equal:
+          path: spec.rules
+          value:
+            - host: api.qarr.example.test
+              http:
+                paths:
+                  - path: /
+                    pathType: Prefix
+                    backend:
+                      service:
+                        name: RELEASE-NAME-qarr-api
+                        port:
+                          name: http
+      - equal:
+          path: spec.tls
+          value:
+            - hosts: [api.qarr.example.test]
+              secretName: qarr-api-tls
+
+  - it: never uses the certificate of the site for the host of the API
+    template: api-ingress.yaml
+    set:
+      ingressEnabled: true
+      ingressHost: qarr.example.test
+      ingressTlsSecret: qarr-tls
+      api.ingressHost: api.qarr.example.test
+    asserts:
+      - notExists:
+          path: spec.tls
+
+  - it: creates no route on the host of the API when the API is off
+    templates:
+      - api-ingress.yaml
+      - api-httproute.yaml
+    set:
+      ingressEnabled: true
+      httpRouteEnabled: true
+      api.ingressHost: api.qarr.example.test
+      api.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: refuses the host of the site as the host of the API
+    template: api-httproute.yaml
+    set:
+      httpRouteEnabled: true
+      ingressHost: qarr.example.test
+      api.ingressHost: QARR.example.test
+    asserts:
+      - failedTemplate:
+          errorMessage: "api.ingressHost: the API needs a host of its own here. Leave it empty to serve the API below /api on ingressHost"

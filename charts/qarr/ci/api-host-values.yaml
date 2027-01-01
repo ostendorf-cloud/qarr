@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: Apache-2.0
+# HTTPRoutes for the site and for the API on a host of its own, each at its own listener.
+ingressHost: qarr.example.test
+httpRouteEnabled: true
+httpRouteParentRefs:
+  - name: gateway
+    namespace: gateway-system
+    sectionName: site
+api:
+  keysSecret: qarr-api-keys
+  ingressHost: api.qarr.example.test
+  httpRouteParentRefs:
+    - name: gateway
+      namespace: gateway-system
+      sectionName: api

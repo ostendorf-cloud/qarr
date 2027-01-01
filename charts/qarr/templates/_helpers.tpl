@@ -142,9 +142,25 @@ readOnlyRootFilesystem: true
 {{- end -}}
 {{- end }}
 
-{{/* The path of the API: `/api` below the path of the site. The service itself serves /v1/codes, the route removes this prefix. */}}
+{{/* The path of the API on the host of the site: `/api` below the path of the site. The service itself serves /v1/codes, the route removes this prefix. Not used when the API has a host of its own. */}}
 {{- define "qarr.apiPath" -}}
 {{- printf "%s/api" (include "qarr.path" .) -}}
+{{- end }}
+
+{{/* The public address of the API: its own host, else the path on the host of the site. Empty without a host. */}}
+{{- define "qarr.apiPublicUrl" -}}
+{{- if .Values.api.ingressHost -}}
+{{- printf "https://%s" .Values.api.ingressHost -}}
+{{- else if .Values.ingressHost -}}
+{{- printf "https://%s%s" .Values.ingressHost (include "qarr.apiPath" .) -}}
+{{- end -}}
+{{- end }}
+
+{{/* Fails when the API and the site share one host by name: api.ingressHost is for a host of its own. */}}
+{{- define "qarr.checkApiHost" -}}
+{{- if and .Values.api.ingressHost .Values.ingressHost (eq (lower .Values.api.ingressHost) (lower .Values.ingressHost)) }}
+{{- fail "api.ingressHost: the API needs a host of its own here. Leave it empty to serve the API below /api on ingressHost" }}
+{{- end }}
 {{- end }}
 
 {{/* Fails when api.extraEnv sets a setting that the chart owns, so the value would silently lose. Argument: the list. */}}
