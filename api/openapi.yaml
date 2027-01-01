@@ -14,8 +14,10 @@ info:
     name: Apache-2.0
     identifier: Apache-2.0
 servers:
+  - url: https://api.example.com
+    description: The host of the API, an example. The chart sets it with api.ingressHost.
   - url: /api
-    description: The path on the host of the site. The service itself serves /v1/codes.
+    description: The path on the host of the site, for an installation where the API has no host of its own.
 security:
   - bearer: []
 tags:
