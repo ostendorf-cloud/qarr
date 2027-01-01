@@ -1,10 +1,14 @@
 {{- /* SPDX-License-Identifier: Apache-2.0 */ -}}
 {{- /*
-A second Ingress for the path /api below the path of the site. The service serves /v1/codes and does not
-know where it is mounted, so the controller must remove the prefix: api.ingressAnnotations carry that
+The Ingress of the API. With api.ingressHost it routes that whole host, and no prefix is involved.
+Without it, it routes the path /api below the path of the site. The service serves /v1/codes and does not
+know where it is mounted, so the controller must then remove the prefix: api.ingressAnnotations carry that
 setting of the controller. The chart cannot name it, because every controller has its own.
 */ -}}
-{{- if and .Values.api.enabled .Values.ingressEnabled .Values.ingressHost }}
+{{- $host := default .Values.ingressHost .Values.api.ingressHost }}
+{{- if and .Values.api.enabled .Values.ingressEnabled $host }}
+{{- include "qarr.checkApiHost" . }}
+{{- $ownHost := not (empty .Values.api.ingressHost) }}
 {{- $ctx := dict "root" . "component" "api" }}
 apiVersion: networking.k8s.io/v1
 kind: Ingress
@@ -20,17 +24,17 @@ spec:
   {{- with .Values.ingressClassName }}
   ingressClassName: {{ . }}
   {{- end }}
-  {{- with .Values.ingressTlsSecret }}
+  {{- with ternary .Values.api.ingressTlsSecret .Values.ingressTlsSecret $ownHost }}
   tls:
     - hosts:
-        - {{ $.Values.ingressHost | quote }}
+        - {{ $host | quote }}
       secretName: {{ . }}
   {{- end }}
   rules:
-    - host: {{ .Values.ingressHost | quote }}
+    - host: {{ $host | quote }}
       http:
         paths:
-          - path: {{ include "qarr.apiPath" . }}
+          - path: {{ ternary "/" (include "qarr.apiPath" .) $ownHost }}
             pathType: Prefix
             backend:
               service:

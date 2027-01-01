@@ -5,6 +5,9 @@ No host is set, so the chart created no route. Reach the site through the Servic
   kubectl port-forward service/{{ include "qarr.resourceName" (dict "root" . "suffix" "") }} 3000:3000
 and open http://localhost:3000/. Set ingressHost and turn on ingressEnabled or httpRouteEnabled to publish it.
 {{- end }}
+{{- if and .Values.api.enabled (include "qarr.apiPublicUrl" .) }}
+The API answers at {{ include "qarr.apiPublicUrl" . }}/v1/codes once the route of your cluster points at it.
+{{- end }}
 {{- if and .Values.docs.enabled .Values.docs.ingressHost }}
 The documentation answers at {{ include "qarr.docsPublicUrl" . }}/ once the route of your cluster points at it.
 {{- else if .Values.docs.enabled }}

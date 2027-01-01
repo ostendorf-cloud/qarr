@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Every switch on: an Ingress with TLS, the legal links, the metrics policy, the API with keys and the MCP endpoint with tokens, and the docs on a host of their own.
+# Every switch on: an Ingress with TLS, the legal links, the metrics policy, the API with keys and the MCP endpoint with tokens, and the API and the docs on hosts of their own.
 imprintUrl: https://legal.example.test/imprint
 privacyUrl: https://legal.example.test/privacy
 privacySelfHosting: true
@@ -53,9 +53,10 @@ api:
     requests:
       cpu: 10m
       memory: 32Mi
-  # The controller removes the prefix /api before the call reaches the Service, here with Traefik.
+  ingressHost: api.qarr.example.test
+  ingressTlsSecret: qarr-api-tls
   ingressAnnotations:
-    traefik.ingress.kubernetes.io/router.middlewares: kube-system-qarr-strip-api@kubernetescrd
+    nginx.ingress.kubernetes.io/proxy-body-size: 1m
   extraEnv:
     - name: GOMEMLIMIT
       value: 64MiB
