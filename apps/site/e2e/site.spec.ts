@@ -480,6 +480,16 @@ for (const legal of legalPages) {
   }
 }
 
+for (const [locale, note] of [
+  ['de-DE', 'Streitbeilegungsverfahren'],
+  ['en-US', 'dispute resolution proceedings'],
+] as const) {
+  test(`the imprint in ${locale} has the note on consumer dispute resolution`, async ({ page }) => {
+    await page.goto(`/${locale}/imprint/`)
+    await expect(page.getByRole('main')).toContainText(note)
+  })
+}
+
 test('the root address sends the visitor to a language', async ({ page }) => {
   await page.goto('/')
   await expect(page).toHaveURL(/\/(de-DE|en-US)\/$/)
