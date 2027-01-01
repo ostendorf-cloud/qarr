@@ -1,5 +1,11 @@
 # Changelog
 
+## [v0.4.0](https://github.com/ostendorf-cloud/qarr/compare/v0.3.1...v0.4.0) (2027-01-01)
+
+### Features
+
+- **chart:** give the API a host of its own ([#32](https://github.com/ostendorf-cloud/qarr/pull/32))
+
 ## [v0.3.1](https://github.com/ostendorf-cloud/qarr/compare/v0.3.0...v0.3.1) (2027-01-01)
 
 ### Bug Fixes
