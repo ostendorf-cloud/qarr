@@ -490,6 +490,16 @@ for (const [locale, note] of [
   })
 }
 
+for (const [locale, contract] of [
+  ['de-DE', 'Mit Cloudflare besteht ein Vertrag über Auftragsverarbeitung.'],
+  ['en-US', 'A data processing agreement is in place with Cloudflare.'],
+] as const) {
+  test(`the privacy page in ${locale} names the contract with Cloudflare`, async ({ page }) => {
+    await page.goto(`/${locale}/privacy/`)
+    await expect(page.getByRole('main')).toContainText(contract)
+  })
+}
+
 test('the root address sends the visitor to a language', async ({ page }) => {
   await page.goto('/')
   await expect(page).toHaveURL(/\/(de-DE|en-US)\/$/)
