@@ -1,5 +1,11 @@
 # Changelog
 
+## [v0.4.1](https://github.com/ostendorf-cloud/qarr/compare/v0.4.0...v0.4.1) (2027-01-02)
+
+### Bug Fixes
+
+- **deps:** update @ostendorf-cloud/ui to 0.21.0 ([#34](https://github.com/ostendorf-cloud/qarr/pull/34))
+
 ## [v0.4.0](https://github.com/ostendorf-cloud/qarr/compare/v0.3.1...v0.4.0) (2027-01-01)
 
 ### Features
